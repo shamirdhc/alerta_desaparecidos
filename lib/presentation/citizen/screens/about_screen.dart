@@ -325,9 +325,9 @@ class _AboutScreenState extends State<AboutScreen>
           const SizedBox(height: 25),
 
           _buildInfoRow(
-            Icons.person_rounded,
-            'Nombre del Desarrollador',
-            'Shamir Deyvis\nHUERTA CCARHUAS',
+            Icons.badge,
+            'Grado y Nombre',
+            'S2 PNP Shamir Deyvis\nHUERTA CCARHUAS',
           ),
 
           _buildInfoRow(
@@ -392,9 +392,9 @@ class _AboutScreenState extends State<AboutScreen>
           const SizedBox(height: 25),
 
           _buildInfoRow(
-            Icons.person_rounded,
-            'Colaborador',
-            'Noé\nHURTADO CCARHUAS',
+            Icons.badge,
+            'Grado y Nombre',
+            'S2 PNP Noé\nHURTADO CCARHUAS',
           ),
 
           _buildInfoRow(
