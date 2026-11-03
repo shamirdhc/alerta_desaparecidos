@@ -366,7 +366,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       await ShareHelper.shareCase(
         context: context,
         message: socialText,
-        subject: 'Alerta PNP: Se busca a $nombreCompleto',
+        subject: 'Alerta de Búsqueda: Se busca a $nombreCompleto',
         imageUrl: imageUrl,
       );
     } catch (e) {
@@ -458,7 +458,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'Tu aporte llega a los agentes PNP a cargo',
+                                  'Tu aporte ayuda en la búsqueda comunitaria',
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     color: Color(0xFF64748B),
@@ -603,7 +603,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                         controller: contactoController,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                          hintText: 'Ej: 999888777 (Solo si deseas que la PNP te consulte)',
+                          hintText: 'Ej: 999888777 (Opcional, por si se requiere contactarte)',
                           prefixIcon: const Icon(Icons.phone_outlined, size: 20),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           filled: true,
@@ -625,7 +625,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                 )
                               : const Icon(Icons.send_rounded, color: Colors.white),
                           label: Text(
-                            isSubmitting ? 'Enviando información...' : 'Enviar Pista a la PNP',
+                            isSubmitting ? 'Enviando información...' : 'Aportar Pista o Información',
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -699,7 +699,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                         'timestamp': FieldValue.serverTimestamp(),
                                         'createdAt': DateTime.now().toIso8601String(),
                                         'estado_moderacion': 'pendiente',
-                                        'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 PNP',
+                                        'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
                                       });
                                     }
 
@@ -714,12 +714,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                       'contacto': contacto,
                                       'fechaRegistro': FieldValue.serverTimestamp(),
                                       'estado': 'pendiente',
-                                      'unidadACargo': widget.desaparecido.unidadACargo ?? 'Línea 114 PNP',
+                                      'unidadACargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
                                     });
 
                                     if (mounted) {
                                       Navigator.pop(bottomSheetContext);
-                                      _showSuccessMessage('¡Pista enviada! La Policía Nacional agradece tu colaboración 🤝');
+                                      _showSuccessMessage('¡Pista enviada! Muchas gracias por colaborar en la búsqueda 🤝');
                                     }
                                   } catch (e) {
                                     debugPrint('Error al enviar pista: $e');
@@ -770,7 +770,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             : '👤';
     final String telContactoInfo = (_comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto)
         ? '${_comisariaInfo!.nombreOficial}: ${_comisariaInfo!.telefono}'
-        : 'Línea Gratuita 114 PNP / Central 105';
+        : 'Línea Gratuita 114 / Central 105';
 
     return '🚨 *URGENTE - PERSONA DESAPARECIDA* 🚨\n\n'
         '$sexoIcon *${widget.desaparecido.nombres} ${widget.desaparecido.apellidos}*$edad\n\n'
@@ -778,8 +778,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         '📍 *Última ubicación conocida:*\n${_formatLocation()}\n\n'
         '${widget.desaparecido.detallesAdicionales != null && widget.desaparecido.detallesAdicionales!.isNotEmpty ? '📝 *Información importante:*\n${widget.desaparecido.detallesAdicionales}\n\n' : ''}'
         '📞 *¿Lo has visto? Contacta:*\n$telContactoInfo\n\n'
-        '🚓 *Línea PNP Desaparecidos: 114 | Emergencias: 105*\n\n'
-        '🌐 *Ficha oficial con foto y mapa en tiempo real:*\nhttps://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
+        '🚨 *Línea de Ayuda Desaparecidos: 114 | Emergencias: 105*\n\n'
+        '🌐 *Ficha de alerta con foto y mapa interactivo:*\nhttps://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
         '🙏 *¡TU AYUDA ES VITAL!*\n'
         '💚 *Comparte este mensaje*\n'
         '👀 *Mantente alerta*\n'
@@ -801,7 +801,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             : '👤';
     final String telContactoInfo = (_comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto)
         ? '${_comisariaInfo!.nombreOficial}: ${_comisariaInfo!.telefono}'
-        : 'Línea Gratuita 114 PNP / Central 105';
+        : 'Línea Gratuita 114 / Central 105';
 
     return '🚨 #URGENTE #PersonaDesaparecida #AyudaAEncontrar\n\n'
         '🔍 *BÚSQUEDA ACTIVA* 🔍\n\n'
@@ -810,8 +810,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         '📍 Última ubicación: ${_formatLocation()}\n\n'
         '${widget.desaparecido.detallesAdicionales != null && widget.desaparecido.detallesAdicionales!.isNotEmpty ? '📝 Información clave: ${widget.desaparecido.detallesAdicionales}\n\n' : ''}'
         '📞 Información: $telContactoInfo\n'
-        '🚓 PNP: Línea 114 / 105\n\n'
-        '🌐 Ficha oficial y mapa interactivo: https://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
+        '🚨 Ayuda y Emergencias: 114 / 105\n\n'
+        '🌐 Ficha de alerta y mapa interactivo: https://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
         '🔄 *¡COMPARTE AHORA!* 🔄\n'
         '👥 *Etiqueta a tus contactos*\n'
         '📢 *Difunde en tus historias*\n'
@@ -970,7 +970,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     final uri114 = Uri.parse('tel:114');
     if (await canLaunchUrl(uri114)) {
       await launchUrl(uri114);
-      _showSuccessMessage('Comunicando con Línea Gratuita 114 PNP... 📞');
+      _showSuccessMessage('Comunicando con Línea Gratuita 114... 📞');
       return;
     }
 
@@ -986,7 +986,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Contacto Policial Oficial',
+                'Contacto de Auxilio',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
@@ -1011,7 +1011,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             Text(
               _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto
                   ? '📞 Teléfono de guardia: ${_comisariaInfo!.telefono}'
-                  : 'ℹ️ Esta dependencia policial rural no cuenta con celular directo registrado en el prontuario. Te recomendamos llamar de inmediato a la Línea 114 PNP o a la Central 105.',
+                  : 'ℹ️ Esta dependencia no cuenta con teléfono directo registrado. Te recomendamos llamar a la Línea Gratuita 114 o a la Central 105.',
               style: TextStyle(
                 color: _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto ? Colors.green[800] : Colors.grey[800],
                 fontSize: 12.5,
@@ -1037,7 +1037,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           else
             ElevatedButton.icon(
               icon: const Icon(Icons.emergency, size: 15),
-              label: const Text('Llamar 114 PNP'),
+              label: const Text('Llamar Línea 114'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
               onPressed: () {
                 Navigator.pop(ctx);
@@ -1057,7 +1057,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri);
-        _showSuccessMessage('Llamando a la PNP (114)... 🚓');
+        _showSuccessMessage('Llamando al 114... 📞');
       } else {
         _showErrorMessage('No se pudo iniciar la llamada');
       }
@@ -1109,7 +1109,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       SpectatorModeService.showLimitationModal(
         context,
         actionTitle: 'Enviar Pistas o Comentarios',
-        description: 'Para garantizar la veracidad y seriedad de las pistas sobre personas desaparecidas, debes iniciar sesión con tu cuenta Google o llamar directamente a la Línea 114 de la PNP.',
+        description: 'Para garantizar la veracidad y seriedad de las pistas sobre personas desaparecidas, debes iniciar sesión con tu cuenta Google o llamar a la Línea Gratuita 114.',
       );
       return;
     }
@@ -1272,7 +1272,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       border: Border.all(color: const Color(0xFFFECACA)),
                     ),
                     child: const Text(
-                      'Norma Comunitaria PNP: No se permiten insultos, palabras soeces ni ofensas hacia la víctima o familias.',
+                      'Norma Comunitaria: No se permiten insultos, palabras soeces ni ofensas hacia la víctima o familias.',
                       style: TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
                     ),
                   ),
@@ -1313,7 +1313,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         'createdAt': DateTime.now().toIso8601String(),
         'estado_moderacion': 'aprobado', // Validado en ese instante por Gemini IA
         'moderado_por': 'gemini_ia',
-        'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 PNP',
+        'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
       };
 
       await FirebaseFirestore.instance
@@ -1337,7 +1337,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 Icon(Icons.auto_awesome_rounded, color: Color(0xFF10B981), size: 20),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text('Comentario verificado por IA PNP y publicado.'),
+                  child: Text('Comentario verificado por IA y publicado.'),
                 ),
               ],
             ),
@@ -1465,7 +1465,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               ),
               const SizedBox(height: 8),
               Text(
-                isNotaAlerta ? 'NOTA DE ALERTA PNP' : '$nombre $apellidos',
+                isNotaAlerta ? 'AFICHE DE ALERTA' : '$nombre $apellidos',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
@@ -1498,7 +1498,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     Text(
                       isNotaAlerta
                           ? 'Ficha oficial en proceso de digitalización'
-                          : 'Fotografía oficial registrada en PNP',
+                          : 'Fotografía registrada en la alerta',
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 11.5,
@@ -1510,7 +1510,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               ),
               const SizedBox(height: 12),
               Text(
-                'Registro Policial Nacional PNP',
+                'Ficha Nacional de Búsqueda',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.45),
                   fontSize: 11,
@@ -1670,7 +1670,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             Icon(Icons.person_search_rounded, size: 48, color: Colors.white60),
             SizedBox(height: 8),
             Text(
-              'Fotografía en procesamiento oficial PNP',
+              'Fotografía en procesamiento',
               style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ],
@@ -1680,107 +1680,133 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
     final int slideCount = (hasFoto && hasFicha) ? 2 : (!hasFoto && hasFicha ? 2 : 1);
 
-    return Container(
-      height: 310,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withOpacity(0.18), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 1. Selector Superior de Pestañas (Totalmente fuera de la imagen, no tapa nada)
+        if (slideCount > 1)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildImagePillTab(
+                    index: 0,
+                    icon: hasFoto ? Icons.face_rounded : Icons.person_off_rounded,
+                    label: hasFoto ? 'Fotografía' : 'Sin Foto',
+                    isSelected: _currentPage == 0,
+                    isDark: isDark,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _buildImagePillTab(
+                    index: 1,
+                    icon: Icons.assignment_rounded,
+                    label: 'Afiche de Alerta',
+                    isSelected: _currentPage == 1,
+                    isDark: isDark,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // PageView de Imágenes (Rostro vs Nota de Alerta)
-            PageView.builder(
-              controller: _pageController,
-              itemCount: slideCount,
-              onPageChanged: (i) => setState(() => _currentPage = i),
-              itemBuilder: (context, index) {
-                if (hasFoto && hasFicha) {
-                  if (index == 0) {
-                    return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
-                  } else {
-                    return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
-                  }
-                }
-                if (hasFoto && !hasFicha) {
-                  return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
-                }
-                // !hasFoto && hasFicha
-                if (index == 0) {
-                  return _buildNoPhotoAvailableSlide(isDark);
-                } else {
-                  return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
-                }
-              },
-            ),
 
-            // Botón Flotante Superior Derecho: Pantalla Completa
-            Positioned(
-              top: 10,
-              right: 10,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _openCurrentSlideFullScreen,
-                child: Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.55),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
-                  ),
-                  child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 20),
-                ),
+        // 2. Contenedor de Imagen 100% LIMPIO (Tap en cualquier parte agranda)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _openCurrentSlideFullScreen,
+          child: Container(
+            height: 330,
+            decoration: BoxDecoration(
+              color: _currentPage == 1 ? Colors.white : const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? Colors.white.withOpacity(0.18) : const Color(0xFFCBD5E1),
+                width: 1.5,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(19),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // PageView de Imágenes (Rostro vs Afiche)
+                  PageView.builder(
+                    controller: _pageController,
+                    itemCount: slideCount,
+                    onPageChanged: (i) => setState(() => _currentPage = i),
+                    itemBuilder: (context, index) {
+                      if (hasFoto && hasFicha) {
+                        if (index == 0) {
+                          return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
+                        } else {
+                          return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
+                        }
+                      }
+                      if (hasFoto && !hasFicha) {
+                        return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
+                      }
+                      // !hasFoto && hasFicha
+                      if (index == 0) {
+                        return _buildNoPhotoAvailableSlide(isDark);
+                      } else {
+                        return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
+                      }
+                    },
+                  ),
 
-            // Selector Rápido Inferior (Foto vs Nota Oficial PNP)
-            if (slideCount > 1)
-              Positioned(
-                bottom: 10,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.75),
-                      borderRadius: BorderRadius.circular(25),
-                      border: Border.all(color: Colors.white.withOpacity(0.2), width: 0.8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildImagePillTab(
-                          index: 0,
-                          icon: hasFoto ? Icons.face_rounded : Icons.person_off_rounded,
-                          label: hasFoto ? 'Fotografía' : 'Sin Foto Adjunta',
-                          isSelected: _currentPage == 0,
-                        ),
-                        const SizedBox(width: 4),
-                        _buildImagePillTab(
-                          index: 1,
-                          icon: Icons.assignment_rounded,
-                          label: 'Nota Oficial PNP',
-                          isSelected: _currentPage == 1,
-                        ),
-                      ],
+                  // Botón flotante inferior para indicar acción de agrandar
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.65),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white24, width: 0.8),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.fullscreen_rounded, color: Colors.white, size: 14),
+                          SizedBox(width: 3),
+                          Text(
+                            'Toca para agrandar',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1901,7 +1927,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           ),
           const SizedBox(height: 4),
           const Text(
-            'La PNP registró la denuncia policial con datos filiatorios pero sin foto de rostro.',
+            'El registro cuenta con datos descriptivos pero sin fotografía de rostro adjunta.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white70,
@@ -1919,7 +1945,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             },
             icon: const Icon(Icons.assignment_turned_in_rounded, size: 14, color: Colors.white),
             label: const Text(
-              'Ver Nota de Alerta Oficial PNP',
+              'Ver Afiche de Alerta',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
@@ -1938,8 +1964,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     required IconData icon,
     required String label,
     required bool isSelected,
+    required bool isDark,
   }) {
-    return GestureDetector(
+    return InkWell(
       onTap: () {
         _pageController.animateToPage(
           index,
@@ -1947,24 +1974,45 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           curve: Curves.easeInOut,
         );
       },
+      borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF0284C7) : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected
+              ? (isDark ? const Color(0xFF0284C7) : const Color(0xFF0C4A6E))
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: isSelected ? Colors.white : Colors.white70),
-            const SizedBox(width: 4),
+            Icon(
+              icon,
+              size: 14,
+              color: isSelected
+                  ? Colors.white
+                  : (isDark ? Colors.white60 : const Color(0xFF475569)),
+            ),
+            const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white70,
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
               ),
             ),
           ],
@@ -2174,8 +2222,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   const SizedBox(width: 4),
                   Text(
                     _showDetailedInfo
-                        ? 'Ocultar datos técnicos policiales'
-                        : '📋 Ver datos de comisaría y contacto policial',
+                        ? 'Ocultar datos de jurisdicción'
+                        : '📋 Ver datos de comisaría y auxilio',
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -2653,7 +2701,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                 Icon(Icons.auto_awesome, color: Color(0xFF16A34A), size: 10),
                                 SizedBox(width: 3),
                                 Text(
-                                  'IA PNP Activa',
+                                  'Asistente IA Activo',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF15803D),
@@ -2781,7 +2829,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Estás en Modo Espectador. Inicia sesión para publicar pistas o llama gratis a la PNP.',
+                      'Estás en Modo Espectador. Inicia sesión para aportar pistas o llama gratis a la Línea 114.',
                       style: TextStyle(
                         color: Colors.white70,
                         fontSize: 11,
@@ -2848,10 +2896,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     final dist = widget.desaparecido.distrito;
     final prov = widget.desaparecido.provincia;
     final String distFallback = (dist != null && dist.trim().isNotEmpty)
-        ? 'COMISARÍA PNP ${dist.trim().toUpperCase()}'
+        ? 'COMISARÍA ${dist.trim().toUpperCase()}'
         : ((prov != null && prov.trim().isNotEmpty)
-            ? 'COMISARÍA PNP ${prov.trim().toUpperCase()}'
-            : 'Comisaría PNP de la Jurisdicción');
+            ? 'COMISARÍA ${prov.trim().toUpperCase()}'
+            : 'Comisaría de la Jurisdicción');
 
     final String rawUnidad = widget.desaparecido.unidadACargo ?? '';
     final String uUp = rawUnidad.toUpperCase();
@@ -2888,7 +2936,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     final bool tieneTel = _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto;
     final String telefonoMostrar = tieneTel
         ? _comisariaInfo!.telefono
-        : 'Línea 114 PNP / Central 105';
+        : 'Línea 114 / Central 105';
 
     final String? direccion = (_comisariaInfo != null && _comisariaInfo!.direccion.trim().isNotEmpty)
         ? _comisariaInfo!.direccion
@@ -2928,7 +2976,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    strings.isQuechua ? 'POLISIYA WASI KAMACHIQ' : 'DEPENDENCIA POLICIAL A CARGO',
+                    strings.isQuechua ? 'POLISIYA WASI KAMACHIQ' : 'COMISARÍA O JURISDICCIÓN',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
@@ -2959,7 +3007,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                         Icon(Icons.verified, size: 11, color: Colors.white),
                         SizedBox(width: 3),
                         Text(
-                          'Directorio PNP',
+                          'Directorio',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,
@@ -3085,8 +3133,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                         icon: const Icon(Icons.phone_in_talk_rounded, size: 14, color: Colors.white),
                         label: Text(
                           strings.isQuechua
-                              ? (tieneTel ? 'CPNP-man qayay' : '114 PNP-man qayay')
-                              : (tieneTel ? 'Llamar a CPNP' : 'Llamar 114 PNP'),
+                              ? (tieneTel ? 'Kumisariyaman qayay' : '114-man qayay')
+                              : (tieneTel ? 'Llamar a Comisaría' : 'Llamar Línea 114'),
                           style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                         style: ElevatedButton.styleFrom(

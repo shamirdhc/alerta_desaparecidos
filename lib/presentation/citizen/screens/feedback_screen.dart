@@ -135,7 +135,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
       SpectatorModeService.showLimitationModal(
         context,
         actionTitle: 'Enviar Aporte Cívico',
-        description: 'Para enviar sugerencias o aportes cívicos a la PNP, inicia sesión con tu cuenta Google.',
+        description: 'Para enviar sugerencias o comentarios de mejora, inicia sesión con tu cuenta Google.',
       );
       return;
     }
@@ -312,10 +312,10 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             const SizedBox(height: 8),
             Text(
               _selectedPillar == 'bien'
-                  ? '¡Gracias por tus palabras de aliento! Tu apoyo impulsa a todo el equipo policial.'
+                  ? '¡Gracias por tus palabras de aliento! Tu apoyo impulsa a todo nuestro equipo.'
                   : _selectedPillar == 'fallando'
                       ? 'Tu reporte fue registrado para que el equipo técnico lo resuelva de inmediato.'
-                      : '¡Gran idea! Las mejores funciones de Alerta PNP nacen de sugerencias como la tuya.',
+                      : '¡Gran idea! Las mejores mejoras de la plataforma nacen de sugerencias como la tuya.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
@@ -338,7 +338,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                       color: Color(0xFF2563EB), size: 18),
                   SizedBox(width: 8),
                   Text(
-                    '🏅 Colaborador Cívico PNP',
+                    '🏅 Colaborador de la Comunidad',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -925,7 +925,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                         Icon(Icons.send_rounded, color: Colors.white, size: 20),
                         SizedBox(width: 10),
                         Text(
-                          'Enviar mi aporte a la PNP',
+                          'Enviar mi sugerencia o aporte',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -1097,7 +1097,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
               ),
               const SizedBox(height: 8),
               const Text(
-                'Tus opiniones, elogios e ideas para mejorar Alerta PNP aparecerán aquí con su estado de revisión por la Policía.',
+                'Tus opiniones, sugerencias e ideas de mejora aparecerán aquí con su estado de revisión.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
@@ -1236,7 +1236,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                           Text(
                             status == 'implementado'
                                 ? '¡Implementado! ✨'
-                                : 'Recibido por PNP',
+                                : 'Recibido',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
@@ -1307,7 +1307,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'Equipo Tecnológico PNP:',
+                                'Equipo de Desarrollo Cívico:',
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.bold,

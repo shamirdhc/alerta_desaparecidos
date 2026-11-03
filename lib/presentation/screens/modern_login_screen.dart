@@ -1725,7 +1725,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     return Column(
       children: [
         Text(
-          'Al continuar, aceptas nuestros términos de servicio y políticas PNP.',
+          'Al continuar, aceptas nuestros términos de servicio y normas de convivencia.',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.65),
             fontSize: 12,
@@ -1734,7 +1734,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         ),
         const SizedBox(height: 6),
         Text(
-          'Dirección de Seguridad Ciudadana • PNP',
+          'Plataforma Ciudadana Independiente • Perú',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.85),
             fontSize: 13,

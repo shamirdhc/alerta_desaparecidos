@@ -954,18 +954,18 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
   /// Compartir comisaría y coordenadas por WhatsApp o redes
   Future<void> _compartirComisaria(MininterComisariaModel c) async {
-    final mensaje = '🚨 *COMISARÍA CERCANA PNP*\n\n'
+    final mensaje = '🚨 *COMISARÍA CERCANA*\n\n'
         '🏢 *${c.nombre}*\n'
         '📍 *Ubicación:* ${c.direccion ?? "${c.distrito}, ${c.departamento}"}\n'
         '📏 *Distancia:* ${c.formattedDistancia}\n'
         '⏱️ *Tiempo estimado:* ${c.formattedTiempoAuto} (auto) / ${c.formattedTiempoPie} (a pie)\n'
         '🗺️ *Ruta Google Maps:* ${c.googleMapsUrl}\n'
-        '📞 *Central de Emergencias PNP:* 105';
+        '📞 *Central de Emergencias:* 105';
 
     await ShareHelper.shareCase(
       context: context,
       message: mensaje,
-      subject: 'Comisaría PNP Cercana - Alerta Desaparecidos',
+      subject: 'Comisaría Cercana - Alerta Desaparecidos',
     );
   }
 
@@ -1027,7 +1027,7 @@ class _ComisariasScreenState extends State<ComisariasScreen>
         // Tiles Cartográficas 100% libres de API Key y sin marcas de agua (OpenStreetMap Oficial)
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'pe.gob.pnp.alerta_desaparecidos',
+          userAgentPackageName: 'com.alertadesaparecidos.app',
           tileBuilder: (context, tileWidget, tile) {
             if (_mapStyle == 'dark') {
               return ColorFiltered(
@@ -2599,7 +2599,7 @@ class _ComisariasScreenState extends State<ComisariasScreen>
             ),
             const SizedBox(height: 24),
             const Text(
-              'CONECTANDO CON MININTER...',
+              'CONECTANDO CON DIRECTORIO...',
               style: TextStyle(
                 color: Color(0xFF00E5FF),
                 fontSize: 15,

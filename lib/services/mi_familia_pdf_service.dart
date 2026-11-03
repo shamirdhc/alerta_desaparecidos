@@ -129,7 +129,7 @@ class MiFamiliaPdfService {
                                 borderRadius: pw.BorderRadius.circular(3),
                               ),
                               child: pw.Text(
-                                'ALERTA NACIONAL DE BÚSQUEDA Y DIFUSIÓN CIUDADANA - PNP ALERTA',
+                                'ALERTA NACIONAL DE BÚSQUEDA Y DIFUSIÓN CIUDADANA',
                                 textAlign: pw.TextAlign.center,
                                 style: pw.TextStyle(font: fontBold, fontSize: 8.5, color: PdfColors.brown900),
                               ),
@@ -560,7 +560,7 @@ class MiFamiliaPdfService {
     final waNumber = telSanitized.length == 9 ? '51$telSanitized' : telSanitized;
     final qrData = telSanitized.isNotEmpty
         ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 AUXILIO SOS: He encontrado a ${familiar.nombreCompleto} quien porta este Carnet de Identificación y Auxilio. Por favor comunicarse urgente a este teléfono.')}'
-        : 'CREDENCIAL DE AUXILIO PNP ALERTA\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCondicion: ${familiar.condicionEspecial}\nCentral PNP: 105 - Linea 114';
+        : 'CREDENCIAL DE AUXILIO FAMILIAR\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCondicion: ${familiar.condicionEspecial}\nCentral: 105 - Linea 114';
 
     pdf.addPage(
       pw.Page(
@@ -804,7 +804,7 @@ class MiFamiliaPdfService {
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Módulo Mi Familia Segura - Policía Nacional del Perú', style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600)),
+                  pw.Text('Módulo Mi Familia Segura - Alerta Desaparecidos Perú', style: pw.TextStyle(font: fontRegular, fontSize: 7, color: PdfColors.grey600)),
                   pw.Text('pnpalerta.web.app', style: pw.TextStyle(font: fontBold, fontSize: 7, color: PdfColors.blue800)),
                 ],
               ),
@@ -867,7 +867,7 @@ class MiFamiliaPdfService {
                         ),
                         child: pw.ClipOval(child: pw.Image(pw.MemoryImage(logoAppBytes), fit: pw.BoxFit.contain)),
                       ),
-                    pw.Text('PNP ALERTA - ESCUDO SOS', style: pw.TextStyle(font: fontTitle, fontSize: 6.8, color: PdfColors.white)),
+                    pw.Text('ALERTA SOS FAMILIAR', style: pw.TextStyle(font: fontTitle, fontSize: 6.8, color: PdfColors.white)),
                   ],
                 ),
                 pw.Container(
@@ -999,7 +999,7 @@ class MiFamiliaPdfService {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text('EMERGENCIAS PNP: 105', style: pw.TextStyle(font: fontBold, fontSize: 5.5, color: PdfColors.grey300)),
+                pw.Text('EMERGENCIAS: 105', style: pw.TextStyle(font: fontBold, fontSize: 5.5, color: PdfColors.grey300)),
                 pw.Text('pnpalerta.web.app', style: pw.TextStyle(font: fontTitle, fontSize: 5.8, color: theme.colorAcento)),
               ],
             ),
@@ -1497,7 +1497,7 @@ class MiFamiliaPdfService {
     BrandedLoadingOverlay.show(
       context,
       message: 'Cargando Carnet SOS...',
-      submessage: 'Generando credencial oficial con protección PNP',
+      submessage: 'Generando credencial de emergencia familiar',
     );
     await Future.delayed(const Duration(milliseconds: 120));
     try {
@@ -1694,10 +1694,10 @@ class CarnetThemeConfig {
         return CarnetThemeConfig(
           tipo: CarnetTipoEstilo.infantilNina,
           tipoPerfil: 'CADETE ESPACIAL (NIÑA)',
-          subtituloBanner: 'Credencial Escudo SOS - Cadete de Emergencia PNP Alerta',
-          tituloAnverso: 'PNP ALERTA / ESCUDO SOS',
+          subtituloBanner: 'Credencial Escudo SOS - Tarjeta de Emergencia Familiar',
+          tituloAnverso: 'ALERTA SOS FAMILIAR',
           badgeAnverso: 'CADETE DE EMERGENCIA',
-          tituloReverso: 'PNP ALERTA / SOS NACIONAL',
+          tituloReverso: 'ALERTA FAMILIAR / SOS',
           instruccionPortador: 'INSTRUCCIÓN: Si te desorientas, mantén la calma y muestra este carnet a un Policía o Serenazgo.',
           instruccionAuxilio: 'SI ENCUENTRA A ESTA MENOR EXTRAVIADA:\n1. Mantén la calma y no te alejes del lugar seguro.\n2. Escanee el código QR para llamar a sus padres inmediatamente.\n3. Acérquela a la comisaría más cercana o llame al 105.',
           guiaTitulo: 'GUÍA DIDÁCTICA: CÓMO ENSEÑARLE A USAR ESTE CARNET A TU HIJA',
@@ -1728,10 +1728,10 @@ class CarnetThemeConfig {
         return CarnetThemeConfig(
           tipo: CarnetTipoEstilo.infantilNino,
           tipoPerfil: 'CADETE ESPACIAL (NIÑO)',
-          subtituloBanner: 'Credencial Escudo SOS - Cadete de Emergencia PNP Alerta',
-          tituloAnverso: 'PNP ALERTA / ESCUDO SOS',
+          subtituloBanner: 'Credencial Escudo SOS - Tarjeta de Emergencia Familiar',
+          tituloAnverso: 'ALERTA SOS FAMILIAR',
           badgeAnverso: 'CADETE DE EMERGENCIA',
-          tituloReverso: 'PNP ALERTA / SOS NACIONAL',
+          tituloReverso: 'ALERTA FAMILIAR / SOS',
           instruccionPortador: 'INSTRUCCIÓN: Si te desorientas, mantén la calma y muestra este carnet a un Policía o Serenazgo.',
           instruccionAuxilio: 'SI ENCUENTRA A ESTE MENOR EXTRAVIADO:\n1. Mantén la calma y no te alejes del lugar seguro.\n2. Escanee el código QR para llamar a sus padres inmediatamente.\n3. Acérquelo a la comisaría más cercana o llame al 105.',
           guiaTitulo: 'GUÍA DIDÁCTICA: CÓMO ENSEÑARLE A USAR ESTE CARNET A TU HIJO',

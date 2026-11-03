@@ -127,7 +127,7 @@ class _DirectorioSeguroScreenState extends State<DirectorioSeguroScreen>
                       title: strings.agendaPolicialTitle,
                       icon: Icons.contact_phone_rounded,
                       accentColor: const Color(0xFF0284C7),
-                      badge: 'PNP',
+                      badge: 'AUXILIO',
                       isDark: isDark,
                     ),
                     _buildTabItem(

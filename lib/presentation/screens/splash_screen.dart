@@ -40,7 +40,7 @@ class _SplashScreenState extends State<SplashScreen>
   final List<String> _inspirationalMessages = [
     "Cada minuto cuenta • Tu alerta salva vidas",
     "Conectando familias y comisarías en todo el Perú",
-    "Línea 114 PNP gratuita y activa las 24 horas",
+    "Línea 114 gratuita y activa las 24 horas",
     "Tecnología y solidaridad comunitaria",
     "Juntos somos la esperanza de encontrarlos",
   ];
@@ -675,7 +675,7 @@ class _SplashScreenState extends State<SplashScreen>
             ),
             SizedBox(width: 6),
             Text(
-              'Iniciando Red Nacional PNP en tiempo real...',
+              'Iniciando Red de Búsqueda Ciudadana...',
               style: TextStyle(
                 color: Color(0xFFE2E8F0),
                 fontSize: 11.5,

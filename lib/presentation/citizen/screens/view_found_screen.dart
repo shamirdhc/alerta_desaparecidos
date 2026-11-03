@@ -420,7 +420,7 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
         '💚 *¡GRAN NOTICIA! PERSONA LOCALIZADA Y A SALVO* 💚\n\n'
         '• Nombre: $fullName\n'
         '• Región: $location\n\n'
-        'Gracias al trabajo coordinado de la Policía Nacional del Perú y al apoyo de la ciudadanía, el caso ha sido resuelto favorablemente.\n\n'
+        'Gracias al apoyo solidario de la comunidad, el caso ha sido resuelto favorablemente.\n\n'
         '¡Celebramos cada reencuentro familiar!';
 
     await ShareHelper.shareCase(
@@ -1008,7 +1008,7 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'PNP Oficial',
+                          'Ficha Resuelta',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,

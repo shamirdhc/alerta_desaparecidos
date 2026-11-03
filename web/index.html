@@ -33,7 +33,7 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Alerta Desaparecidos - Plataforma Ciudadana</title>
+  <title>Alerta Desaparecidos Perú - Red Ciudadana</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- Aceleración de red y pre-conexión de CDNs críticos -->
@@ -193,10 +193,10 @@
     <div class="splash-content">
       <div class="splash-badge-container">
         <div class="splash-pulse-ring"></div>
-        <img src="icons/Icon-192.png" alt="PNP Alerta" class="splash-logo" onerror="this.style.display='none'">
+        <img src="icons/Icon-192.png" alt="Alerta Desaparecidos" class="splash-logo" onerror="this.style.display='none'">
       </div>
       <div class="splash-title">ALERTA DESAPARECIDOS</div>
-      <div class="splash-subtitle">POLICÍA NACIONAL DEL PERÚ</div>
+      <div class="splash-subtitle">RED CIUDADANA DE BÚSQUEDA • PERÚ</div>
       <div class="splash-progress-track">
         <div class="splash-progress-bar"></div>
       </div>
@@ -213,9 +213,9 @@
     (function() {
       try {
         if (window.history && window.history.pushState) {
-          window.history.pushState({ app: 'pnp_alerta_init' }, '', window.location.href);
+          window.history.pushState({ app: 'alerta_init' }, '', window.location.href);
           window.addEventListener('popstate', function (event) {
-            window.history.pushState({ app: 'pnp_alerta_active' }, '', window.location.href);
+            window.history.pushState({ app: 'alerta_active' }, '', window.location.href);
           });
         }
       } catch (err) {
@@ -289,7 +289,7 @@
       if (!("Notification" in window)) return;
       if (Notification.permission === "granted") {
         try {
-          const notification = new Notification(title || "🚨 ALERTA PNP", {
+          const notification = new Notification(title || "🚨 ALERTA DE BÚSQUEDA", {
             body: body || "Nueva alerta de persona desaparecida o pista ciudadana.",
             icon: iconUrl || "/icons/Icon-192.png",
             badge: "/favicon.png",

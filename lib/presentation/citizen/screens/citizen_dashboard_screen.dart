@@ -53,7 +53,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     ),
     DashboardModule(
       title: s.isQuechua ? 'Yachay\nGuíakuna' : 'Guías\nEducativas',
-      subtitle: s.isQuechua ? 'Videos yachaykuna' : 'Academia y Videos PNP',
+      subtitle: s.isQuechua ? 'Videos yachaykuna' : 'Guías y Videos de Búsqueda',
       icon: FontAwesomeIcons.graduationCap,
       color: const Color(0xFF0D9488), // Teal académico
       badgeText: s.isQuechua ? 'Yachay' : 'Videos y Guías',
@@ -85,10 +85,10 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     ),
     DashboardModule(
       title: s.isQuechua ? 'Kallpachasqa\nDirectorio' : 'Directorio\nSeguro',
-      subtitle: s.isQuechua ? 'Polisiya • CEM' : 'Agenda PNP • CEM',
+      subtitle: s.isQuechua ? 'Comisariyas • CEM' : 'Comisarías • CEM',
       icon: FontAwesomeIcons.addressBook,
       color: const Color(0xFF6366F1), // Indigo
-      badgeText: 'PNP • CEM',
+      badgeText: 'COMISARÍAS • CEM',
       index: 9,
     ),
     DashboardModule(
@@ -207,7 +207,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       if (mounted) {
         setState(() {
           _userName = session?['name'] ?? 'Ciudadano';
-          _userPhone = session?['phoneNumber'] ?? 'Alerta PNP';
+          _userPhone = session?['phoneNumber'] ?? 'Alerta Perú';
           _isLoadingUserData = false;
         });
       }
@@ -215,7 +215,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       if (mounted) {
         setState(() {
           _userName = 'Ciudadano';
-          _userPhone = 'Alerta PNP';
+          _userPhone = 'Alerta Perú';
           _isLoadingUserData = false;
         });
       }
@@ -230,7 +230,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Línea gratuita 114 PNP disponible en teléfonos móviles.')),
+            const SnackBar(content: Text('Línea gratuita 114 disponible en teléfonos móviles.')),
           );
         }
       }
@@ -734,8 +734,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
               Expanded(
                 child: _buildQuickShortcutTile(
                   context: context,
-                  title: s.isQuechua ? 'Directorio\nPNP' : 'Directorio\nPolicial',
-                  subtitle: s.isQuechua ? 'Waqyariykuna' : 'Agenda PNP',
+                  title: s.isQuechua ? 'Directorio\nComisarías' : 'Directorio\nde Auxilio',
+                  subtitle: s.isQuechua ? 'Waqyariykuna' : 'Comisarías',
                   badge: 'Nacional',
                   icon: Icons.contact_phone_rounded,
                   color: const Color(0xFF0284C7),

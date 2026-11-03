@@ -96,13 +96,13 @@ class AppStrings {
   String get enterSystem => isQuechua ? 'Yaykuy Sistemaman' : 'Ingresar a la Plataforma';
   String get institutionalInfo => isQuechua ? 'Sistemamanta Willakuy' : 'Acerca de la Plataforma';
   String get verifyingSession => isQuechua ? 'Sesionta qhawachkan...' : 'Verificando sesión segura...';
-  String get emergency114and105 => isQuechua ? '114 Utqay Qayana • 105 Central' : 'Líneas de Ayuda: 114 Desaparecidos • 105 Central PNP';
+  String get emergency114and105 => isQuechua ? '114 Utqay Qayana • 105 Central' : 'Líneas de Ayuda: 114 Desaparecidos • 105 Emergencias';
   String get directionTrata => 'Puente Ciudadano de Búsqueda y Apoyo';
 
   // --- CITIZEN DASHBOARD ---
   String get activeNationalNetwork => isQuechua ? 'Perú Suyuntin Llikacha' : 'Red Nacional Activa';
   String get welcomeGreeting => isQuechua ? 'Allinllachu,' : 'Bienvenido/a,';
-  String get central114Pnp => isQuechua ? 'Central 114 PNP' : 'Central 114 PNP';
+  String get central114Pnp => isQuechua ? 'Central 114' : 'Línea de Ayuda 114';
   String get emergencyLine114Desc => isQuechua ? 'Utqay qayana hinaspa chinkasqa runakuna' : 'Línea de emergencia y personas desaparecidas';
   String get callAction => isQuechua ? 'Qayay' : 'Llamar';
   String get servicesAndQueries => isQuechua ? 'SERVICIOS Y CONSULTAS' : 'SERVICIOS Y CONSULTAS';
@@ -124,14 +124,14 @@ class AppStrings {
   String get denunciaEmergenciaTitle => isQuechua ? 'Utqay Willakuy' : 'Denuncia de Emergencia';
   String get denunciaEmergenciaDesc => isQuechua ? 'Kunanpacha utqay kaptinqa, kaykunaman qayay:' : 'Si es una emergencia inmediata, contacta directamente:';
   String get linea114Title => isQuechua ? '114 Qayana' : 'Línea 114';
-  String get linea114Subtitle => isQuechua ? 'PNP directa qayana' : 'Línea directa PNP';
+  String get linea114Subtitle => isQuechua ? 'Utqay qayana' : 'Línea gratuita de ayuda';
   String get whatsappTitle => 'WhatsApp';
   String get whatsappSubtitle => isQuechua ? 'Utqay willay' : 'Mensaje rápido';
   String get tutorialStepByStep => isQuechua ? 'Yachay Ñan (Paso a Paso)' : 'Tutorial Paso a Paso';
   String get tutorialStepByStepDesc => isQuechua ? 'Lliw qhaway willakunaykipaq' : 'Guía visual completa para denunciar';
   String get educationalVideosAction => isQuechua ? 'Yachachikuy Videokuna' : 'Ver Videos Educativos';
   String get educationalVideosActionDesc => isQuechua ? 'Videokunawan yachay' : 'Aprende con contenido visual';
-  String get pnpPortalTitle => isQuechua ? 'PNP Oficial Portal' : 'Portal Oficial PNP';
+  String get pnpPortalTitle => isQuechua ? 'Portal Nacional' : 'Portal Nacional de Búsqueda';
   String get pnpPortalSubtitle => isQuechua ? 'Perú Suyupi Chinkasqa Runakunapa Registron' : 'Registro Nacional de Personas Desaparecidas';
   String get pnpPortalDesc => isQuechua
       ? 'Oficial registrota qhaway chinkasqa runakunata maskanapaq según Decreto Legislativo N° 1428.'
@@ -170,7 +170,7 @@ class AppStrings {
   String get buscarComisariaShort => isQuechua ? 'Kumisariya' : 'Comisaría';
   String get directorioSeguroTitle => isQuechua ? 'Kallpachasqa Directorio' : 'Directorio Seguro';
   String get directorioSeguroShort => isQuechua ? 'Directorio' : 'Directorio';
-  String get agendaPolicialTitle => isQuechua ? 'Polisiyakuna Agenda' : 'Agenda Policial';
+  String get agendaPolicialTitle => isQuechua ? 'Comisariyakuna Agenda' : 'Directorio de Comisarías y Auxilio';
   String get centralAuxilioSubtitle => isQuechua
       ? 'Perú Suyuntinpi Kumisariyakuna, CEM hinaspa Utqay Qayana'
       : 'Directorio Georreferenciado Nacional de Comisarías y Centros de Emergencia';
@@ -187,7 +187,7 @@ class AppStrings {
       : 'Atención multidisciplinaria legal y psicológica del MIMP 24/7.';
   String get emergencyHotlinesTitle => isQuechua ? 'Llakipi Utqay Qayanakuna' : 'Líneas Directas de Emergencia';
   String get linea100Title => isQuechua ? 'Línea 100 (Warmipaq)' : 'Línea 100 (Violencia Familiar)';
-  String get linea105Title => isQuechua ? '105 PNP Central' : '105 Central de Emergencias PNP';
+  String get linea105Title => isQuechua ? '105 Central' : '105 Central de Emergencias';
   String get linea114TitleFull => isQuechua ? '114 Chinkasqakunapaq' : '114 Personas Desaparecidas (Gratis)';
 
   // --- MI FAMILIA SEGURA (KIT DIGITAL PREVENTIVO) ---
@@ -242,7 +242,7 @@ class AppStrings {
       ? 'Kay plataformaqa Perú suyuntinpi chinkasqa runakunata utqaylla tarinapaqmi kamasqa kashan.'
       : 'Plataforma colaborativa e independiente dedicada a la búsqueda y localización de personas desaparecidas.';
   String get yourVoiceSavesLives => isQuechua ? 'Kunkaykiqa runapa kawsaynintam qispin' : 'Tu voz salva vidas';
-  String get coCreationBadge => isQuechua ? 'LLAQTAMASI KUSKA RUWAY PNP' : 'CO-CREACIÓN CIUDADANA PNP';
+  String get coCreationBadge => isQuechua ? 'LLAQTAMASI KUSKA RUWAY' : 'RED CIUDADANA DE BÚSQUEDA';
   String get sendYourIdea => isQuechua
       ? 'Willawayku imatataq allichasunman chinkasqakunata utqaylla tarinapaq.'
       : 'Dinos qué funciona, qué debemos corregir o qué nueva idea tienes para encontrar a nuestros desaparecidos más rápido.';
@@ -268,8 +268,8 @@ class AppStrings {
   String get citizenActionCenter => isQuechua ? 'LLAQTAMASI RURANA CHAWPI' : 'CENTRO DE ACCIÓN CIUDADANA';
   String get collaborateHint => isQuechua ? 'Yanapanaykipaq botonta ñit’iy 💙' : 'Toca cualquiera de los botones para colaborar 💙';
   String get didYouSeeItReport => isQuechua ? '¿RIKURQANKICHU? PAKASQA PISTATA QUY' : '¿LO VISTE? APORTAR PISTA CONFIDENCIAL';
-  String get anonymousNotice => isQuechua ? '100% Pakasqa hinaspa Amachasqa • PNP' : '100% Anónimo y Seguro • Protección PNP';
-  String get callStationDirect => isQuechua ? 'Kumisariyaman Qayay' : 'Llamar CPNP';
+  String get anonymousNotice => isQuechua ? '100% Pakasqa hinaspa Amachasqa' : '100% Anónimo y Seguro • Apoyo Comunitario';
+  String get callStationDirect => isQuechua ? 'Kumisariyaman Qayay' : 'Llamar Comisaría';
   String get viewMap => isQuechua ? 'Mapapi Qhaway' : 'Ver Mapa';
   String get allDependencies => isQuechua ? 'Llapankuna' : 'Todas';
   String get stations => isQuechua ? 'Kumisariyakuna' : 'Comisarías';
@@ -297,6 +297,6 @@ class AppStrings {
   String get estimatedArrival => isQuechua ? 'Chayanayki hora' : 'Hora estimada de llegada';
   String get plateHelperText => isQuechua 
       ? 'Plakata qillqay carromanta lluqsinaykipaq, mana allin kaptinqa policia usqhaylla maskananpaq.'
-      : 'Registrar la placa permite a la PNP y a tu familia rastrear el vehículo ante cualquier desviación de ruta.';
+      : 'Registrar la placa permite a las autoridades y a tu familia rastrear el vehículo ante cualquier desviación de ruta.';
 }
 

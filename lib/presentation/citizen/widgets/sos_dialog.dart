@@ -271,7 +271,7 @@ class _SosDialogState extends State<SosDialog> {
               Expanded(
                 child: _buildEmergencyPhoneCard(
                   number: '105',
-                  title: 'Policía Nacional',
+                  title: 'Central de Emergencias 105',
                   subtitle: 'Central de Emergencias',
                   icon: Icons.local_police_rounded,
                   color: const Color(0xFF1E3A8A),
@@ -283,7 +283,7 @@ class _SosDialogState extends State<SosDialog> {
                 child: _buildEmergencyPhoneCard(
                   number: '114',
                   title: 'Desaparecidos',
-                  subtitle: 'Línea Exclusiva PNP',
+                  subtitle: 'Central Telefónica 105',
                   icon: Icons.person_search_rounded,
                   color: const Color(0xFFDC2626),
                   onTap: () => _makeCall('114'),

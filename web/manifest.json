@@ -1,6 +1,6 @@
 {
-  "name": "Alerta Desaparecidos PNP — Chinkasqakuna Alerta",
-  "short_name": "Alerta PNP",
+  "name": "Alerta Desaparecidos Perú — Chinkasqakuna Alerta",
+  "short_name": "Alerta Desaparecidos",
   "description": "Red Nacional y Comunitaria de Búsqueda Temprana de Personas Desaparecidas, Radar GPS de Comisarías y Kit Familiar Preventivo SOS.",
   "start_url": "/?source=pwa",
   "scope": "/",

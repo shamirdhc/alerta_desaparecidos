@@ -121,7 +121,7 @@ class _FoundPersonDetailsScreenState extends State<FoundPersonDetailsScreen>
                     '💚 *¡GRAN NOTICIA! PERSONA LOCALIZADA Y A SALVO* 💚\n\n'
                     '• Nombre: $fullName\n'
                     '• Región: $location\n\n'
-                    'Gracias al trabajo coordinado de la Policía Nacional del Perú y al apoyo de la ciudadanía, el caso ha sido resuelto favorablemente.\n\n'
+                    'Gracias al apoyo solidario de la ciudadanía y a los esfuerzos comunitarios, esta persona ha sido localizada favorablemente.\n\n'
                     '¡Celebramos cada reencuentro familiar!';
                 final String? bestImageUrl = widget.desaparecido.fotoUrl?.isNotEmpty == true
                     ? widget.desaparecido.fotoUrl
@@ -211,7 +211,7 @@ class _FoundPersonDetailsScreenState extends State<FoundPersonDetailsScreen>
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            'Gracias al trabajo de la Policía Nacional del Perú',
+                            'Persona Localizada Exitosamente',
                             style: TextStyle(
                               fontSize: 16,
                               color: Colors.white,
@@ -359,7 +359,7 @@ class _FoundPersonDetailsScreenState extends State<FoundPersonDetailsScreen>
                                     },
                                     icon: const Icon(Icons.description_outlined, color: Colors.white, size: 18),
                                     label: const Text(
-                                      'Ver Ficha / Nota de Alerta Oficial PNP',
+                                      'Ver Ficha de Alerta',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.bold,
@@ -414,7 +414,7 @@ class _FoundPersonDetailsScreenState extends State<FoundPersonDetailsScreen>
                                 if (widget.desaparecido.unidadACargo != null && widget.desaparecido.unidadACargo!.isNotEmpty)
                                   _buildInfoRow(
                                     Icons.local_police_rounded,
-                                    'Unidad policial a cargo',
+                                    'Comisaría o Jurisdicción',
                                     widget.desaparecido.unidadACargo!,
                                     const Color(0xFF047857),
                                   ),

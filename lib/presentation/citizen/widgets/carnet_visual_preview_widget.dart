@@ -150,7 +150,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
         ringColor = const Color(0xFFF43F5E);
         pillBg = const Color(0xFF4C0519);
         badgePerfil = '👧 CADETE NIÑA';
-        tituloAnverso = 'PNP ALERTA / ESCUDO SOS';
+        tituloAnverso = 'ALERTA SOS FAMILIAR / ESCUDO';
         tituloCadete = 'CADETE DE EMERGENCIA';
       } else {
         // 👦 Cadete Niño: Obsidian Space & Electric Cyan Neon
@@ -160,7 +160,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
         ringColor = const Color(0xFF00E5FF);
         pillBg = const Color(0xFF1E293B);
         badgePerfil = '👦 CADETE NIÑO';
-        tituloAnverso = 'PNP ALERTA / ESCUDO SOS';
+        tituloAnverso = 'ALERTA SOS FAMILIAR / ESCUDO';
         tituloCadete = 'CADETE DE EMERGENCIA';
       }
     } else if (esJoven) {
@@ -187,7 +187,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
     final waNumber = telSanitized.length == 9 ? '51$telSanitized' : telSanitized;
     final qrData = telSanitized.isNotEmpty
         ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 AUXILIO SOS: He encontrado a ${familiar.nombreCompleto} quien porta este Carnet de Identificación y Auxilio. Por favor comunicarse urgente a este teléfono.')}'
-        : 'CREDENCIAL DE AUXILIO PNP ALERTA\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCondicion: ${familiar.condicionEspecial}\nCentral PNP: 105 - Linea 114';
+        : 'CREDENCIAL DE AUXILIO FAMILIAR\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCondicion: ${familiar.condicionEspecial}\nCentral: 105 - Linea 114';
 
     ImageProvider? fotoProvider;
     if (familiar.fotoBase64 != null && familiar.fotoBase64!.isNotEmpty) {
@@ -955,7 +955,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                       child: ClipOval(child: Image.asset('assets/icons/icon_police.png', fit: BoxFit.contain)),
                     ),
                     const SizedBox(width: 8),
-                    const Text('PNP ALERTA - ESCUDO SOS', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const Text('ALERTA SOS FAMILIAR', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white)),
                   ],
                 ),
                 Container(
@@ -1086,7 +1086,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'EMERGENCIAS PNP: 105',
+                  'EMERGENCIAS: 105',
                   style: TextStyle(fontSize: 8, color: Colors.white70),
                 ),
                 Text(
@@ -1147,7 +1147,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                       child: ClipOval(child: Image.asset('assets/icons/icon_police.png', fit: BoxFit.contain)),
                     ),
                     const SizedBox(width: 6),
-                    const Text('PNP ALERTA / SOS NACIONAL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const Text('ALERTA FAMILIAR / SOS', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
                   ],
                 ),
                 const Text('WHATSAPP SOS', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFF34D399))),
@@ -1194,7 +1194,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                         children: const [
                           Icon(Icons.local_police_rounded, size: 12, color: Colors.cyanAccent),
                           SizedBox(width: 4),
-                          Text('PNP: 105', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.cyanAccent)),
+                          Text('AUXILIO: 105', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.cyanAccent)),
                           SizedBox(width: 8),
                           Text('LÍNEA: 114', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.redAccent)),
                         ],

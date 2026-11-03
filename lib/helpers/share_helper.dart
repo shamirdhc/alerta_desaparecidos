@@ -19,13 +19,13 @@ class ShareHelper {
     const portalUrl = 'https://pnpalerta.web.app';
     final textWithPortal = message.contains(portalUrl)
         ? message
-        : '$message\n\n🌐 *Portal Oficial PNP:* $portalUrl';
+        : '$message\n\n🌐 *Alerta Desaparecidos Perú:* $portalUrl';
 
     // 1. Descargar la imagen de la Nota de Alerta Policial
     XFile? imageFile;
     if (imageUrl != null && imageUrl.isNotEmpty) {
       try {
-        _showToast(context, 'Preparando Nota de Alerta Policial...', isSuccess: true);
+        _showToast(context, 'Preparando afiche de búsqueda...', isSuccess: true);
         final response = await http
             .get(Uri.parse(imageUrl))
             .timeout(const Duration(seconds: 6));
@@ -33,18 +33,18 @@ class ShareHelper {
           if (kIsWeb) {
             imageFile = XFile.fromData(
               response.bodyBytes,
-              name: 'nota_alerta_policial_pnp.jpg',
+              name: 'afiche_alerta_desaparecido.jpg',
               mimeType: 'image/jpeg',
             );
           } else {
             final tempDir = await getTemporaryDirectory();
             final file = File(
-              '${tempDir.path}/nota_alerta_pnp_${DateTime.now().millisecondsSinceEpoch}.jpg',
+              '${tempDir.path}/afiche_alerta_${DateTime.now().millisecondsSinceEpoch}.jpg',
             );
             await file.writeAsBytes(response.bodyBytes);
             imageFile = XFile(
               file.path,
-              name: 'nota_alerta_policial_pnp.jpg',
+              name: 'afiche_alerta_desaparecido.jpg',
               mimeType: 'image/jpeg',
             );
           }
@@ -131,7 +131,7 @@ class ShareHelper {
     const portalUrl = 'https://pnpalerta.web.app';
     final textWithPortal = message.contains(portalUrl)
         ? message
-        : '$message\n\n🌐 *Portal Oficial PNP:* $portalUrl';
+        : '$message\n\n🌐 *Alerta Desaparecidos Perú:* $portalUrl';
 
     // 1. Descargar la imagen de la Nota de Alerta Policial
     XFile? imageFile;
@@ -145,18 +145,18 @@ class ShareHelper {
           if (kIsWeb) {
             imageFile = XFile.fromData(
               response.bodyBytes,
-              name: 'nota_alerta_policial_pnp.jpg',
+              name: 'afiche_alerta_desaparecido.jpg',
               mimeType: 'image/jpeg',
             );
           } else {
             final tempDir = await getTemporaryDirectory();
             final file = File(
-              '${tempDir.path}/nota_alerta_pnp_${DateTime.now().millisecondsSinceEpoch}.jpg',
+              '${tempDir.path}/afiche_alerta_${DateTime.now().millisecondsSinceEpoch}.jpg',
             );
             await file.writeAsBytes(response.bodyBytes);
             imageFile = XFile(
               file.path,
-              name: 'nota_alerta_policial_pnp.jpg',
+              name: 'afiche_alerta_desaparecido.jpg',
               mimeType: 'image/jpeg',
             );
           }

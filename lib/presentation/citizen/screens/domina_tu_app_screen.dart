@@ -130,11 +130,11 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
 
     if (pilar == 0) {
       titulo = '¡Ojo de Halcón Activado!';
-      sub = 'Ahora sabes cómo identificar alertas oficiales de personas desaparecidas y enviar pistas confidenciales seguras a la PNP sin revelar tu identidad.';
+      sub = 'Ahora sabes cómo identificar alertas de personas desaparecidas y enviar pistas seguras para ayudar en su búsqueda sin revelar tu identidad.';
       icon = Icons.search_rounded;
       accentColor = const Color(0xFF0284C7);
     } else if (pilar == 1) {
-      titulo = '¡Escudo Policial 360°!';
+      titulo = '¡Escudo Cívico 360°!';
       sub = 'Conoces cómo ubicar la comisaría más cercana por GPS y usar las líneas gratuitas de auxilio 105, 114 y 100 incluso sin saldo ni internet.';
       icon = Icons.local_police_rounded;
       accentColor = const Color(0xFF4F46E5);
@@ -416,7 +416,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Aprende de manera sencilla y en 3 pasos cómo proteger a tu familia y cómo colaborar con la Policía en cualquier momento.',
+            'Aprende de manera sencilla y en 3 pasos cómo proteger a tu familia y cómo colaborar en la búsqueda en cualquier momento.',
             style: TextStyle(
               color: Color(0xFF475569),
               fontSize: 15,
@@ -627,7 +627,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
       iconHeader = Icons.person_search_rounded;
       tituloContexto = '¿En qué momentos debes usar esta función y por qué?';
       subtextoContexto =
-          'Esta herramienta une la solidaridad ciudadana con la acción policial. Es vital en dos situaciones cotidianas:';
+          'Esta herramienta une la solidaridad ciudadana con la búsqueda activa. Es vital en dos situaciones cotidianas:';
       situaciones = [
         {
           'emoji': '🚨',
@@ -639,7 +639,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           'emoji': '👁️',
           'titulo': 'Cuando ves a alguien vulnerable o desorientado en la calle',
           'desc':
-              'En el transporte, paradero, mercado o plaza. Si ves a un menor de edad o abuelito que parece extraviado, puedes aportar datos a la Policía Nacional de forma 100% confidencial y sin dar tu nombre.',
+              'En el transporte, paradero, mercado o plaza. Si ves a un menor de edad o abuelito que parece extraviado, puedes aportar datos de forma 100% confidencial y sin dar tu nombre.',
         },
       ];
     } else if (_selectedPillar == 1) {
@@ -1057,11 +1057,11 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
       return '3. Aporta una Pista 100% Confidencial';
     } else if (_selectedPillar == 1) {
       if (_currentStep == 0) return '1. Radar GPS de Comisarías Cercanas';
-      if (_currentStep == 1) return '2. Contacto Directo con la Guardia PNP';
+      if (_currentStep == 1) return '2. Contacto Directo con la Central de Auxilio';
       return '3. Marcación Gratuita 105, 114 y 100 sin saldo';
     } else {
       if (_currentStep == 0) return '1. Registro Preventivo con Foto Reciente';
-      if (_currentStep == 1) return '2. Carnet Digital con Código QR Policial';
+      if (_currentStep == 1) return '2. Carnet Digital con Código QR de Emergencia';
       return '3. Genera el Afiche de Búsqueda Express';
     }
   }
@@ -1512,7 +1512,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   Icon(Icons.send_rounded, color: Colors.white, size: 16),
                   SizedBox(width: 6),
                   Text(
-                    'Enviar Pista a la Central PNP',
+                    'Enviar Pista de Ayuda',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
                   ),
                 ],
@@ -1720,9 +1720,9 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          _buildQuickCallItem(number: '105', title: 'Central PNP Emergencias', color: const Color(0xFFDC2626)),
+          _buildQuickCallItem(number: '105', title: 'Central 105 Emergencias', color: const Color(0xFFDC2626)),
           const SizedBox(height: 6),
-          _buildQuickCallItem(number: '114', title: 'Línea Desaparecidos PNP', color: const Color(0xFF0284C7)),
+          _buildQuickCallItem(number: '114', title: 'Línea 114 Desaparecidos', color: const Color(0xFF0284C7)),
           const SizedBox(height: 6),
           _buildQuickCallItem(number: '100', title: 'Centro Emergencia Mujer (CEM)', color: const Color(0xFFDB2777)),
         ],
@@ -1893,7 +1893,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                         children: [
                           Text('MATEO QUISPE', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w900, fontSize: 13)),
                           Text('Código de Emergencia:', style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
-                          Text('POLICÍA ESCANEA AQUÍ', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w900, fontSize: 10.5)),
+                          Text('AUTORIDAD O FAMILIA ESCANEA AQUÍ', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w900, fontSize: 10.5)),
                         ],
                       ),
                     ),
@@ -1939,7 +1939,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('MATEO (8 AÑOS)', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w900, fontSize: 12)),
-                          Text('Llamar urgente al 114 PNP o a su familia', style: TextStyle(color: Color(0xFF334155), fontSize: 10, fontWeight: FontWeight.w600)),
+                          Text('Llamar urgente al 114 o a su familia', style: TextStyle(color: Color(0xFF334155), fontSize: 10, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -2022,7 +2022,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
       } else if (_currentStep == 1) {
         topPos = 130;
         leftPos = 70;
-        mensaje = '👇 QR para la Policía';
+        mensaje = '👇 QR de Emergencia';
       } else {
         topPos = 175;
         leftPos = 75;

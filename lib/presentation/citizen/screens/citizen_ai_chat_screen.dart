@@ -1097,7 +1097,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               const Icon(Icons.play_circle_fill_rounded, size: 13, color: Color(0xFFE11D48)),
                               const SizedBox(width: 4),
                               Text(
-                                'Video Oficial PNP • ${subtopic.video!.duration} min',
+                                'Video Informativo • ${subtopic.video!.duration} min',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -1621,7 +1621,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(
-                              'VIDEO OFICIAL PNP',
+                              'GUÍA EN VIDEO',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w900,
@@ -2633,7 +2633,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
               // 2. Portal Nacional de Búsqueda
               ActionChip(
                 avatar: const Icon(Icons.language_rounded, size: 16, color: Color(0xFF2563EB)),
-                label: const Text('Portal Nacional PNP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                label: const Text('Portal de Desaparecidos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFDBEAFE),
                 side: BorderSide(color: const Color(0xFF2563EB).withOpacity(0.4)),
                 onPressed: () {

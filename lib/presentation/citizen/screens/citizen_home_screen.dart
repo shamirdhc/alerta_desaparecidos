@@ -630,7 +630,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
     if (isQuechua) {
       switch (selectedIndex) {
         case 0:
-          return 'QALLARIY • ALERTA PNP';
+          return 'QALLARIY • ALERTA PERÚ';
         case 1:
           return 'CHINKASQAKUNA';
         case 2:
@@ -648,15 +648,15 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         case 8:
           return 'SISTEMAMANTA';
         case 9:
-          return 'DIRECTORIO PNP';
+          return 'DIRECTORIO DE AUXILIO';
         default:
-          return 'QALLARIY • ALERTA PNP';
+          return 'QALLARIY • ALERTA PERÚ';
       }
     }
 
     switch (selectedIndex) {
       case 0:
-        return 'INICIO • ALERTA PNP';
+        return 'INICIO • ALERTA PERÚ';
       case 1:
         return 'DESAPARECIDOS';
       case 2:
@@ -674,9 +674,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
       case 8:
         return 'INSTITUCIONAL';
       case 9:
-        return 'DIRECTORIO PNP';
+        return 'DIRECTORIO DE AUXILIO';
       default:
-        return 'INICIO • ALERTA PNP';
+        return 'INICIO • ALERTA PERÚ';
     }
   }
 }
@@ -1237,7 +1237,7 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                           text: strings.isQuechua ? 'Kallpachasqa Directorio' : 'Directorio Seguro',
                           index: 9,
                           animationIndex: 3,
-                          badgeText: 'PNP • CEM',
+                          badgeText: 'COMISARÍAS • CEM',
                           badgeColor: const Color(0xFF6366F1),
                           onTap: () {
                             Navigator.pop(context);
@@ -1282,7 +1282,7 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                         _buildDrawerSectionHeader(
                           strings.isQuechua
                               ? 'YACHAY HINASPA PROTOCOLOS'
-                              : 'CAPACITACIÓN Y ORIENTACIÓN PNP',
+                              : 'GUÍAS Y PREVENCIÓN CIUDADANA',
                         ),
                         _buildModernDrawerItem(
                           icon: Icons.school_rounded,

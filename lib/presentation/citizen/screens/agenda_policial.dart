@@ -470,7 +470,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     } else if (prov.isNotEmpty) {
       fallback = 'Plaza Principal S/N, Provincia de $prov';
     } else {
-      fallback = 'Sede Policial Central';
+      fallback = 'Sede de Auxilio Central';
     }
 
     // Detectar si la dirección es genérica o repetitiva (ej. "ANDAHUAYLAS, ANDAHUAYLAS - APURÍMAC")
@@ -582,29 +582,29 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     final info = _extraerInfoDireccion(c);
     final String mapLink = (c.latitud != null && c.longitud != null && c.latitud != 0.0)
         ? 'https://www.google.com/maps/search/?api=1&query=${c.latitud},${c.longitud}'
-        : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('Comisaria PNP ${c.nombre}, ${c.distrito}, ${c.departamento}, Peru')}';
+        : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('Comisaria ${c.nombre}, ${c.distrito}, ${c.departamento}, Peru')}';
 
     final mensaje =
-        '🚨 *FICHA OFICIAL DE COMISARÍA PNP*\n\n'
+        '🚨 *DIRECTORIO DE COMISARÍA*\n\n'
         '👮 *Dependencia:* ${c.nombre}\n'
-        '🏢 *Unidad:* ${c.unidad.isNotEmpty ? c.unidad : 'POLICÍA NACIONAL DEL PERÚ'}\n'
+        '🏢 *Dependencia:* ${c.unidad.isNotEmpty ? c.unidad : 'Comisaría de la Jurisdicción'}\n'
         '🏠 *Dirección de Calle:* ${info.calle} ${info.esCalleExacta ? '(Calle Exacta)' : '(Referencial)'}\n'
         '🇵🇪 *Departamento:* ${info.departamento}\n'
         '🏛️ *Provincia:* ${info.provincia}\n'
         '📍 *Distrito:* ${info.distrito.isNotEmpty ? info.distrito : info.provincia}\n'
         '📞 *Teléfono Oficial:* ${c.telefono.isNotEmpty ? c.telefono : 'Central 105'}\n\n'
         '🗺️ *Abrir en Google Maps (GPS):* $mapLink\n\n'
-        '🛡️ *Sistema Nacional de Búsqueda y Localización PNP*\n'
+        '🛡️ *Alerta Desaparecidos Perú - Red Ciudadana*\n'
         '🌐 https://pnpalerta.web.app';
 
-    await Share.share(mensaje, subject: 'Información de Comisaría PNP: ${c.nombre}');
+    await Share.share(mensaje, subject: 'Información de Comisaría: ${c.nombre}');
   }
 
   Future<void> _compartirMininterComisaria(MininterComisariaModel c) async {
     HapticFeedback.selectionClick();
     final phone = (c.telefono != null && c.telefono!.trim().isNotEmpty) ? c.telefono!.trim() : 'Central 105';
     final mensaje =
-        '🚨 *COMISARÍA PNP MÁS CERCANA (GPS)*\n\n'
+        '🚨 *COMISARÍA MÁS CERCANA (GPS)*\n\n'
         '👮 *Dependencia:* ${c.nombre}\n'
         '🏢 *Tipo:* ${c.tipoSubtitulo}\n'
         '🏠 *Dirección:* ${c.direccion ?? '${c.distrito}, ${c.provincia}'}\n'
@@ -612,7 +612,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
         '📍 *Distancia:* ${c.formattedDistancia}\n'
         '📞 *Teléfono:* $phone\n\n'
         '🗺️ *Abrir en Google Maps:* ${c.googleMapsUrl}\n\n'
-        '🛡️ *Alerta Desaparecidos PNP*\n'
+        '🛡️ *Alerta Desaparecidos Perú*\n'
         '🌐 https://pnpalerta.web.app';
 
     await Share.share(mensaje, subject: 'Comisaría Cercana: ${c.nombre}');
@@ -624,7 +624,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
       url = 'https://www.google.com/maps/search/?api=1&query=${c.latitud},${c.longitud}';
     } else {
       final busqueda = Uri.encodeComponent(
-        'Comisaria PNP ${c.nombre}, ${c.distrito}, ${c.provincia}, ${c.departamento}, Peru',
+        'Comisaria ${c.nombre}, ${c.distrito}, ${c.provincia}, ${c.departamento}, Peru',
       );
       url = 'https://www.google.com/maps/search/?api=1&query=$busqueda';
     }
@@ -1118,7 +1118,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      'Agenda Policial PNP',
+                      'Directorio de Comisarías y Auxilio',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -1186,11 +1186,11 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
               style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 8),
-            _buildEmergencyPill(numero: '105', titulo: 'Emergencias PNP', color: const Color(0xFFEF4444)),
+            _buildEmergencyPill(numero: '105', titulo: 'Emergencias 105', color: const Color(0xFFEF4444)),
             const SizedBox(width: 6),
             _buildEmergencyPill(numero: '114', titulo: 'Desaparecidos', color: const Color(0xFFF59E0B)),
             const SizedBox(width: 6),
-            _buildEmergencyPill(numero: '1818', titulo: 'Central Mininter', color: const Color(0xFF3B82F6)),
+            _buildEmergencyPill(numero: '1818', titulo: 'Central de Auxilio 1818', color: const Color(0xFF3B82F6)),
             const SizedBox(width: 6),
             _buildEmergencyPill(numero: '100', titulo: 'Línea Mujer', color: const Color(0xFFA855F7)),
           ],
@@ -1917,7 +1917,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                           Icon(Icons.local_police_rounded, color: Color(0xFF059669), size: 13),
                           SizedBox(width: 4),
                           Text(
-                            'DEPENDENCIA OFICIAL PNP',
+                            'DEPENDENCIA DE AUXILIO',
                             style: TextStyle(
                               color: Color(0xFF059669),
                               fontSize: 10,
@@ -2145,7 +2145,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
       badgeBg = isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFD1FAE5);
       badgeText = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46);
       iconPrincipal = Icons.local_police_rounded;
-      categoriaLabel = 'COMISARÍA PNP';
+      categoriaLabel = 'COMISARÍA';
     }
 
     final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
@@ -2439,7 +2439,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
           ),
           SizedBox(height: 16),
           Text(
-            'Cargando Directorio Nacional PNP...',
+            'Cargando Directorio de Comisarías...',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
           ),
           SizedBox(height: 4),

@@ -174,11 +174,24 @@ class DesaparecidoLocalDataSource {
       whereArgs.addAll([pLike, pLike]);
     }
 
-    // 3. Filtro por búsqueda de texto
+    // 3. Filtro por búsqueda de texto (robusto, por partes de nombres, apellidos y sin sensibilidad a tildes)
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      final q = '%${searchQuery.trim().toUpperCase()}%';
-      whereClauses.add("(UPPER(nombres) LIKE ? OR UPPER(apellidos) LIKE ? OR dni LIKE ?)");
-      whereArgs.addAll([q, q, q]);
+      final tokens = searchQuery.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+      for (final rawToken in tokens) {
+        final normToken = rawToken
+            .toUpperCase()
+            .replaceAll('Á', 'A')
+            .replaceAll('É', 'E')
+            .replaceAll('Í', 'I')
+            .replaceAll('Ó', 'O')
+            .replaceAll('Ú', 'U');
+        final q = '%$normToken%';
+        whereClauses.add('''
+          (REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(COALESCE(nombres, '') || ' ' || COALESCE(apellidos, '')), 'Á', 'A'), 'É', 'E'), 'Í', 'I'), 'Ó', 'O'), 'Ú', 'U') LIKE ?
+           OR UPPER(COALESCE(dni, '')) LIKE ?)
+        ''');
+        whereArgs.addAll([q, q]);
+      }
     }
 
     // 4. Regla estricta de 8 meses (240 días)
@@ -263,9 +276,22 @@ class DesaparecidoLocalDataSource {
     }
 
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      final q = '%${searchQuery.trim().toUpperCase()}%';
-      whereClauses.add("(UPPER(nombres) LIKE ? OR UPPER(apellidos) LIKE ? OR dni LIKE ?)");
-      whereArgs.addAll([q, q, q]);
+      final tokens = searchQuery.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+      for (final rawToken in tokens) {
+        final normToken = rawToken
+            .toUpperCase()
+            .replaceAll('Á', 'A')
+            .replaceAll('É', 'E')
+            .replaceAll('Í', 'I')
+            .replaceAll('Ó', 'O')
+            .replaceAll('Ú', 'U');
+        final q = '%$normToken%';
+        whereClauses.add('''
+          (REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(COALESCE(nombres, '') || ' ' || COALESCE(apellidos, '')), 'Á', 'A'), 'É', 'E'), 'Í', 'I'), 'Ó', 'O'), 'Ú', 'U') LIKE ?
+           OR UPPER(COALESCE(dni, '')) LIKE ?)
+        ''');
+        whereArgs.addAll([q, q]);
+      }
     }
 
     final limiteOchoMesesMs = DateTime.now().subtract(const Duration(days: 240)).millisecondsSinceEpoch;

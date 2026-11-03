@@ -19,8 +19,8 @@ class AficheBusquedaPdfGenerator {
     Uint8List? fotoBytes,
   }) async {
     final pdf = pw.Document(
-      title: 'Alerta Desaparecidos PNP - $nombreCompleto',
-      author: 'Alerta Desaparecidos PNP (pnpalerta.web.app)',
+      title: 'Alerta de Búsqueda - $nombreCompleto',
+      author: 'Alerta Desaparecidos Perú (pnpalerta.web.app)',
     );
 
     final fontRegular = pw.Font.helvetica();
@@ -165,7 +165,7 @@ class AficheBusquedaPdfGenerator {
                             ),
                             pw.SizedBox(height: 4),
                             pw.Text(
-                              'LÍNEA GRATUITA PNP: 114 (24 HORAS)  |  CENTRAL: 105',
+                              'LÍNEA GRATUITA DE AYUDA: 114 (24 HORAS)  |  EMERGENCIAS: 105',
                               style: pw.TextStyle(
                                 font: fontBold,
                                 fontSize: 14,
@@ -174,7 +174,7 @@ class AficheBusquedaPdfGenerator {
                             ),
                             pw.SizedBox(height: 2),
                             pw.Text(
-                              'Unidad Policial a cargo: ${truncar(unidadPolicialCargo, 65)} • Tel: $telefonoContactoUnidad',
+                              'Dependencia de jurisdicción: ${truncar(unidadPolicialCargo, 65)} • Tel: $telefonoContactoUnidad',
                               style: pw.TextStyle(font: fontRegular, fontSize: 9.5),
                             ),
                             pw.Text(

@@ -492,11 +492,11 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     final fullName = '${d.nombres} ${d.apellidos}'.trim();
     final location = '${d.distrito ?? ''}, ${d.departamento ?? ''}'.trim();
     final message =
-        '🚨 *ALERTA PNP - PERSONA DESAPARECIDA* 🚨\n\n'
+        '🚨 *ALERTA DE BÚSQUEDA - PERSONA DESAPARECIDA* 🚨\n\n'
         '• Nombre: $fullName\n'
         '• Lugar: $location\n'
         '• Fecha: ${d.fechaDesaparicion != null ? '${d.fechaDesaparicion!.day}/${d.fechaDesaparicion!.month}/${d.fechaDesaparicion!.year}' : 'Reciente'}\n\n'
-        'Si tienes alguna pista o información sobre su paradero, comunícate de inmediato a la *Línea Gratuita 114* de la Policía Nacional del Perú o a través de la aplicación Alerta Desaparecidos.\n\n'
+        'Si tienes alguna pista o información sobre su paradero, comunícate de inmediato a la *Línea Gratuita 114* o a través de la plataforma Alerta Desaparecidos Perú.\n\n'
         '¡Tu ayuda puede salvar una vida!';
 
     final String? notaAlertaUrl = d.imagenFichaUrl?.isNotEmpty == true
@@ -506,7 +506,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     await ShareHelper.shareCase(
       context: context,
       message: message,
-      subject: 'Alerta PNP: $fullName',
+      subject: 'Alerta de Búsqueda: $fullName',
       imageUrl: notaAlertaUrl,
     );
   }
@@ -692,7 +692,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                         vm.desaparecidos.isEmpty) {
                       return const Center(
                         child: BrandedLoadingWidget(
-                          message: 'Consultando base de datos PNP...',
+                          message: 'Consultando base de datos de alertas...',
                           submessage: 'Sincronizando alertas oficiales en tiempo real',
                           size: 64,
                         ),
@@ -946,7 +946,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      strings.isQuechua ? 'Utqay Willakuykuna • PNP Alerta' : 'Casos Activos • Alerta Inmediata PNP',
+                      strings.isQuechua ? 'Utqay Willakuykuna • Maskay' : 'Casos Activos • Red Ciudadana de Búsqueda',
                       style: const TextStyle(
                         fontSize: 11,
                         color: Colors.white70,
@@ -1397,7 +1397,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     child: Text(
                       isMinor
                           ? (strings.isQuechua ? '• AMBER WILLAY • MENOR' : '• ALERTA AMBER • MENOR DE EDAD')
-                          : (strings.isQuechua ? '• UTQAY WILLAY • POLICIA' : '• CASO ACTIVO • ALERTA POLICIAL'),
+                          : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • ALERTA DE BÚSQUEDA'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,

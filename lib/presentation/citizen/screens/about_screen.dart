@@ -192,7 +192,7 @@ class _AboutScreenState extends State<AboutScreen>
         ),
         child: Column(
           children: [
-            // Logo PNP
+            // Logo del Aplicativo
             Container(
               width: 100,
               height: 100,
@@ -210,7 +210,7 @@ class _AboutScreenState extends State<AboutScreen>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(25),
                 child: Image.asset(
-                  'assets/icons/icon_police.png',
+                  'assets/icons/icon.png',
                   fit: BoxFit.contain,
                 ),
               ),
@@ -278,7 +278,7 @@ class _AboutScreenState extends State<AboutScreen>
           ),
           const SizedBox(height: 16),
           Text(
-            'Esta aplicación es una iniciativa ciudadana y tecnológica independiente creada para facilitar la difusión cívica y servir de puente entre la comunidad y los canales policiales de búsqueda.\n\nNO representa formalmente a la Policía Nacional del Perú ni a ninguna entidad estatal gubernamental como institución.',
+            'Esta aplicación es una iniciativa ciudadana y tecnológica independiente creada para facilitar la difusión cívica y servir de apoyo a las familias en la búsqueda de personas desaparecidas en el Perú.\n\nEs una plataforma civil y comunitaria independiente, sin fines de lucro, sin representación oficial del Estado ni de la Policía Nacional del Perú.',
             style: TextStyle(
               color: Colors.white.withOpacity(0.9),
               fontSize: 14,
@@ -325,33 +325,33 @@ class _AboutScreenState extends State<AboutScreen>
           const SizedBox(height: 25),
 
           _buildInfoRow(
-            Icons.badge,
-            'Grado y Nombre',
-            'S2 PNP Shamir Deyvis\nHUERTA CCARHUAS',
+            Icons.person_rounded,
+            'Nombre del Desarrollador',
+            'Shamir Deyvis\nHUERTA CCARHUAS',
           ),
 
           _buildInfoRow(
             Icons.terminal,
             'Rol en el Proyecto',
-            'Desarrollador y Creador del Sistema',
+            'Desarrollador y Creador de la Plataforma',
           ),
 
           _buildInfoRow(
-            Icons.work,
-            'Unidad Policial',
-            'Departamento de Investigación Contra la Trata de Personas y Tráfico Ilícito de Migrantes\n(DEPITPTIM Andahuaylas)',
+            Icons.volunteer_activism_rounded,
+            'Iniciativa',
+            'Tecnología Cívica para Búsqueda y Localización de Personas Desaparecidas',
           ),
 
           _buildInfoRow(
             Icons.location_on,
-            'Jurisdicción y Ubicación',
-            'Distrito Andahuaylas, Provincia Andahuaylas, Dpto. Apurímac',
+            'Origen del Proyecto',
+            'Andahuaylas, Apurímac, Perú',
           ),
 
           _buildInfoRow(
-            Icons.security,
-            'Institución',
-            'Policía Nacional del Perú',
+            Icons.public_rounded,
+            'Plataforma',
+            'Red Ciudadana y Comunitaria Independiente',
           ),
         ],
       ),
@@ -378,7 +378,7 @@ class _AboutScreenState extends State<AboutScreen>
               const SizedBox(width: 15),
               const Expanded(
                 child: Text(
-                  'Apoyo Logístico y Difusión',
+                  'Apoyo Comunitario y Difusión',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 22,
@@ -392,33 +392,33 @@ class _AboutScreenState extends State<AboutScreen>
           const SizedBox(height: 25),
 
           _buildInfoRow(
-            Icons.badge,
-            'Grado y Nombre',
-            'S2 PNP Noé\nHURTADO CCARHUAS',
+            Icons.person_rounded,
+            'Colaborador',
+            'Noé\nHURTADO CCARHUAS',
           ),
 
           _buildInfoRow(
             Icons.share,
             'Rol en el Proyecto',
-            'Apoyo Logístico y Difusión del Aplicativo',
+            'Coordinación de Difusión Ciudadana',
           ),
 
           _buildInfoRow(
-            Icons.local_police,
-            'Unidad Policial',
-            'Comisaría PNP Talavera',
+            Icons.diversity_3_rounded,
+            'Área de Colaboración',
+            'Enlace con Comunidades y Redes de Apoyo Familiar',
           ),
 
           _buildInfoRow(
             Icons.location_on,
-            'Jurisdicción y Ubicación',
-            'Distrito Talavera, Provincia Andahuaylas, Dpto. Apurímac',
+            'Ubicación',
+            'Andahuaylas, Apurímac, Perú',
           ),
 
           _buildInfoRow(
-            Icons.security,
-            'Institución',
-            'Policía Nacional del Perú',
+            Icons.handshake_rounded,
+            'Participación',
+            'Difusión y Soporte Cívico Independiente',
           ),
         ],
       ),
