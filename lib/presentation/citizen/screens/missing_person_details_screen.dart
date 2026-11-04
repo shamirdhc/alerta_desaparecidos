@@ -1857,35 +1857,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         width: double.infinity,
         height: double.infinity,
         color: const Color(0xFF0F172A),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Fondo ambiental difuminado para rellenar marcos sin distorsión
-            Opacity(
-              opacity: 0.2,
-              child: AppCachedImage(
-                imageUrl: photoUrl,
-                fit: BoxFit.cover,
-                memCacheWidth: 150,
-                memCacheHeight: 150,
-              ),
-            ),
-            // Fotografía principal centrada en alta definición, sin recortes ni deformaciones
-            Center(
-              child: AppCachedImage(
-                imageUrl: photoUrl,
-                fallbackImageUrl: widget.desaparecido.imagenFichaUrl,
-                fit: BoxFit.contain,
-                memCacheWidth: 1200,
-                memCacheHeight: 1600,
-                errorWidget: _buildImageErrorCard(
-                  isNotaAlerta: false,
-                  isDark: isDark,
-                  primaryColor: primaryColor,
-                ),
-              ),
-            ),
-          ],
+        child: AppCachedImage(
+          imageUrl: photoUrl,
+          fallbackImageUrl: widget.desaparecido.imagenFichaUrl,
+          fit: BoxFit.cover,
+          memCacheWidth: 1000,
+          memCacheHeight: 1200,
+          errorWidget: _buildImageErrorCard(
+            isNotaAlerta: false,
+            isDark: isDark,
+            primaryColor: primaryColor,
+          ),
         ),
       ),
     );
