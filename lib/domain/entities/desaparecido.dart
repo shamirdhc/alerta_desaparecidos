@@ -21,6 +21,7 @@ class Desaparecido extends Equatable {
   final String? fotoUrl;
   final String? imagenFichaUrl;
   final String? portalUrl;
+  final String? notaAlertaUrl;
   final DateTime? fechaCreacion;
   final DateTime? fechaActualizacion;
   final String? tipoAlerta; // 'AMBER', 'NOTA_MENOR', 'NOTA_MUJER', 'NOTA_HOMBRE', etc.
@@ -51,6 +52,7 @@ class Desaparecido extends Equatable {
     this.fotoUrl,
     this.imagenFichaUrl,
     this.portalUrl,
+    this.notaAlertaUrl,
     this.fechaCreacion,
     this.fechaActualizacion,
     this.tipoAlerta,
@@ -88,11 +90,21 @@ class Desaparecido extends Equatable {
 
   /// URL canónica al portal oficial de la PNP distinguiendo Alerta AMBER de Nota de Alerta ordinaria
   String get urlNotaAlertaOficial {
-    if (portalUrl != null && portalUrl!.trim().isNotEmpty) return portalUrl!;
-    final rawDni = (dni ?? id?.replaceFirst('pnp_', '').replaceAll('_', '') ?? '').trim();
-    if (isAlertaAmber && rawDni.isNotEmpty) {
-      return 'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta/$rawDni';
+    if (notaAlertaUrl != null && notaAlertaUrl!.trim().isNotEmpty) {
+      return notaAlertaUrl!;
     }
+    final rawCode = (id?.replaceFirst('pnp_', '').replaceAll('_', '') ?? '').trim();
+    final formattedCode = rawCode.isNotEmpty
+        ? (rawCode.toLowerCase().endsWith('%3d') ? rawCode : '$rawCode%3d')
+        : '';
+    if (isAlertaAmber && formattedCode.isNotEmpty) {
+      final path = isMenor ? 'nota_alerta_menor' : 'nota_alerta_mujer';
+      return 'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/$path/$formattedCode';
+    }
+    if (portalUrl != null && portalUrl!.trim().isNotEmpty && !portalUrl!.contains('/alerta/')) {
+      return portalUrl!;
+    }
+    final rawDni = (dni ?? rawCode).trim();
     final isHombre = (sexo ?? '').trim().toLowerCase() == 'masculino';
     final path = isMenor
         ? 'nota_alerta_menor'
@@ -194,6 +206,7 @@ class Desaparecido extends Equatable {
       fotoUrl: fotoUrl ?? this.fotoUrl,
       imagenFichaUrl: imagenFichaUrl ?? this.imagenFichaUrl,
       portalUrl: portalUrl ?? this.portalUrl,
+      notaAlertaUrl: notaAlertaUrl ?? this.notaAlertaUrl,
       fechaCreacion: fechaCreacion ?? this.fechaCreacion,
       fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
       tipoAlerta: tipoAlerta ?? this.tipoAlerta,
@@ -231,6 +244,7 @@ class Desaparecido extends Equatable {
       'foto_url': fotoUrl,
       'imagen_ficha_url': imagenFichaUrl,
       'portal_url': portalUrl,
+      'nota_alerta_url': notaAlertaUrl,
       'tipo_alerta': tipoAlerta,
       'fecha_creacion':
           fechaCreacion != null ? Timestamp.fromDate(fechaCreacion!) : null,
@@ -372,6 +386,7 @@ class Desaparecido extends Equatable {
       fotoUrl: parsedFoto,
       imagenFichaUrl: parsedFicha,
       portalUrl: _parseString(map['portal_url'] ?? map['url_portal_pnp'] ?? map['portalUrl']),
+      notaAlertaUrl: _parseString(map['nota_alerta_url'] ?? map['notaAlertaUrl']),
       fechaCreacion: _parseDateTime(map['fecha_creacion'] ?? map['fechaCreacion']),
       fechaActualizacion: _parseDateTime(map['fecha_actualizacion'] ?? map['fechaActualizacion']),
       tipoAlerta: _parseString(map['tipo_alerta'] ?? map['tipoAlerta']),
@@ -404,6 +419,7 @@ class Desaparecido extends Equatable {
     fotoUrl,
     imagenFichaUrl,
     portalUrl,
+    notaAlertaUrl,
     tipoAlerta,
     fechaCreacion,
     fechaActualizacion,

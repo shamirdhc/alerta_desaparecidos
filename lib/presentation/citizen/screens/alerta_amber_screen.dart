@@ -41,6 +41,9 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
   AmberSubFilter _currentFilter = AmberSubFilter.todas;
   String _searchQuery = '';
   Timer? _debounceTimer;
+  int _countTotal = 6;
+  int _countMenores = 5;
+  int _countMujeres = 1;
 
   @override
   void initState() {
@@ -114,7 +117,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                   child: StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
                         .collection('desaparecidos')
-                        .where('estado', isEqualTo: 'activo')
+                        .where('tipo_alerta', isEqualTo: 'AMBER')
                         .snapshots(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting &&
@@ -145,6 +148,21 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
 
                       // Filtro Estricto: SOLO Casos con Alerta AMBER legítima (D.L. 1428)
                       List<Desaparecido> amberCases = allCases.where((d) => d.isAlertaAmber).toList();
+
+                      final cTot = amberCases.length;
+                      final cMen = amberCases.where((d) => d.isMenor).length;
+                      final cMuj = amberCases.where((d) => !d.isMenor).length;
+                      if (_countTotal != cTot || _countMenores != cMen || _countMujeres != cMuj) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) {
+                            setState(() {
+                              _countTotal = cTot;
+                              _countMenores = cMen;
+                              _countMujeres = cMuj;
+                            });
+                          }
+                        });
+                      }
 
                       // Aplicar Sub-filtro Oficial PNP
                       if (_currentFilter == AmberSubFilter.menores) {
@@ -435,7 +453,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
             child: Row(
               children: [
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Llapan (5)' : 'Todas (5)',
+                  label: strings.isQuechua ? 'Llapan ($_countTotal)' : 'Todas ($_countTotal)',
                   subCountUrl: '/alerta_todo_emergencia',
                   isActive: _currentFilter == AmberSubFilter.todas,
                   badgeColor: const Color(0xFFF59E0B),
@@ -443,7 +461,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 const SizedBox(width: 6),
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Erqekuna (4)' : 'Menores (4)',
+                  label: strings.isQuechua ? 'Erqekuna ($_countMenores)' : 'Menores ($_countMenores)',
                   subCountUrl: '/alerta_menores_emergencia',
                   isActive: _currentFilter == AmberSubFilter.menores,
                   badgeColor: const Color(0xFF38BDF8),
@@ -451,7 +469,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 const SizedBox(width: 6),
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Warmikuna (1)' : 'Mujeres (1)',
+                  label: strings.isQuechua ? 'Warmikuna ($_countMujeres)' : 'Mujeres ($_countMujeres)',
                   subCountUrl: '/alerta_mujeres_emergencia',
                   isActive: _currentFilter == AmberSubFilter.mujeres,
                   badgeColor: const Color(0xFFEC4899),
@@ -909,69 +927,93 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
               ),
             ),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
+            child: Row(
               children: [
-                // Botón: Ver Ficha de Alerta
-                ElevatedButton.icon(
-                  onPressed: openDetails,
-                  icon: const Icon(Icons.bolt_rounded, size: 15, color: Colors.black),
-                  label: const Text(
-                    'Ver Alerta ⚡',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
+                // 1. Botón Principal: Ver Ficha Detallada
+                Expanded(
+                  child: SizedBox(
+                    height: 38,
+                    child: ElevatedButton.icon(
+                      onPressed: openDetails,
+                      icon: const Icon(Icons.bolt_rounded, size: 16, color: Colors.black),
+                      label: const Text(
+                        'Ver Ficha',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFF59E0B),
+                        foregroundColor: Colors.black,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF59E0B),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
                 ),
+                const SizedBox(width: 8),
 
-                // Botón: Ver Nota de Alerta Policial Oficial ↗
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final uri = Uri.parse(caso.urlNotaAlertaOficial);
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
-                    }
-                  },
-                  icon: const Icon(Icons.description_rounded, size: 14, color: Color(0xFF2563EB)),
-                  label: const Text(
-                    'Nota de Alerta PNP ↗',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF2563EB),
+                // 2. Botón Secundario: Nota de Alerta Policial Oficial (Directo)
+                Expanded(
+                  child: SizedBox(
+                    height: 38,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final uri = Uri.parse(caso.urlNotaAlertaOficial);
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      icon: const Icon(Icons.description_rounded, size: 15, color: Color(0xFF2563EB)),
+                      label: const Text(
+                        'Nota PNP ↗',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF2563EB),
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
                     ),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    side: const BorderSide(color: Color(0xFF2563EB)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
                 ),
+                const SizedBox(width: 8),
 
-                // Botón: Compartir
-                IconButton(
-                  onPressed: () async {
-                    final nombre = '${caso.nombres} ${caso.apellidos}'.trim();
-                    final shareText = '🚨 ¡ALERTA AMBER PERÚ (D.L. 1428)! Se busca urgentemente a $nombre ($ubicacion). Si tienes información, llama de inmediato al 114 de la PNP. Ver detalles: ${caso.urlNotaAlertaOficial}';
-                    await ShareHelper.shareCase(
-                      context: context,
-                      message: shareText,
-                      subject: 'ALERTA AMBER: Se busca a $nombre',
-                      imageUrl: caso.fotoUrl,
-                    );
-                  },
-                  icon: const Icon(Icons.share_rounded, size: 18),
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  tooltip: 'Compartir Alerta de Emergencia',
+                // 3. Botón Cuadrado Alineado: Compartir
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isDark ? Colors.white12 : Colors.grey.shade300,
+                      width: 1,
+                    ),
+                  ),
+                  child: IconButton(
+                    onPressed: () async {
+                      final nombre = '${caso.nombres} ${caso.apellidos}'.trim();
+                      final shareText = '🚨 ¡ALERTA AMBER PERÚ (D.L. 1428)! Se busca urgentemente a $nombre ($ubicacion). Si tienes información, llama de inmediato al 114 de la PNP. Ver detalles: ${caso.urlNotaAlertaOficial}';
+                      await ShareHelper.shareCase(
+                        context: context,
+                        message: shareText,
+                        subject: 'ALERTA AMBER: Se busca a $nombre',
+                        imageUrl: caso.fotoUrl,
+                      );
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 17),
+                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    tooltip: 'Compartir Alerta de Emergencia',
+                    padding: EdgeInsets.zero,
+                  ),
                 ),
               ],
             ),
