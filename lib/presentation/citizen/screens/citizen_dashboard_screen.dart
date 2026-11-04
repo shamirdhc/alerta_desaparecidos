@@ -7,6 +7,7 @@ import '../../../services/session_service.dart';
 import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
 import '../../../common/styles/app_colors.dart';
 import '../../../common/localization/app_strings.dart';
+import '../../../common/assets/app_assets.dart';
 import '../../common_widgets/glass_container.dart';
 import '../../common_widgets/scale_on_tap.dart';
 import 'directorio_cem_screen.dart';
@@ -33,7 +34,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   String _userZona = 'Perú';
   bool _isLoadingUserData = true;
 
-  // 🏛️ Lista estructurada y agrupada de módulos de alta gama y uso cotidiano
+  // 🏛️ Lista estructurada y agrupada de módulos con distintivos oficiales de alta fidelidad
   List<DashboardModule> _getModules(AppStrings s) => [
     DashboardModule(
       title: s.isQuechua ? 'Chinkasqa\nRunakuna' : 'Personas\nDesaparecidas',
@@ -42,6 +43,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFFE11D48), // Crimson Urgencia
       badgeText: s.isQuechua ? 'Urgente' : 'Alertas',
       index: 1,
+      assetIcon: AppAssets.badgeAmberAlert,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Tarisqa\nRunakuna' : 'Personas\nEncontradas',
@@ -50,6 +52,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF10B981), // Verde Esperanza
       badgeText: s.isQuechua ? 'Tarisqakuna' : 'Localizados',
       index: 2,
+      assetIcon: AppAssets.badgeLocalizadoExito,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Yachay\nGuíakuna' : 'Guías\nEducativas',
@@ -58,6 +61,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF0D9488), // Teal académico
       badgeText: s.isQuechua ? 'Yachay' : 'Videos y Guías',
       index: 3,
+      assetIcon: AppAssets.mockupAficheDigital,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Ayllu\nWaqaychay' : 'Mi Familia\nSegura',
@@ -66,6 +70,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFFEC4899), // Rose / Magenta
       badgeText: 'Kit Digital',
       index: 4,
+      assetIcon: AppAssets.iconCarnetSosFamilia,
     ),
     DashboardModule(
       title: s.isQuechua ? 'App Kamachiypaq\nYachay' : 'Domina tu App\n(Inducción)',
@@ -74,6 +79,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF0284C7), // Sky Blue
       badgeText: 'Inducción 🚀',
       index: 5,
+      assetIcon: AppAssets.iconRadarGps,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Kumisariya\nMaskhay' : 'Buscar Mi\nComisaría',
@@ -82,6 +88,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF0D9488), // Teal Policial
       badgeText: 'GPS Mapa',
       index: 6,
+      assetIcon: AppAssets.iconRadarGps,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Kallpachasqa\nDirectorio' : 'Directorio\nSeguro',
@@ -90,6 +97,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF6366F1), // Indigo
       badgeText: 'COMISARÍAS • CEM',
       index: 9,
+      assetIcon: AppAssets.iconLinea114,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Yuyaychaykuna\nBandeja' : 'Bandeja de\nSugerencias',
@@ -98,6 +106,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF8B5CF6), // Violet
       badgeText: s.isQuechua ? 'Llaqta' : 'Comunidad',
       index: 7,
+      assetIcon: AppAssets.thumbPistasComunidad,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Sistemamanta\nWillay' : 'Acerca de la\nPlataforma',
@@ -106,6 +115,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       color: const Color(0xFF475569), // Slate
       badgeText: 'Info',
       index: 8,
+      assetIcon: AppAssets.badgeVerificadoOficial,
     ),
   ];
 
@@ -327,7 +337,6 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     return FadeTransition(
       opacity: _headerAnimation,
       child: Container(
-        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           gradient: AppColors.policeHeroGradient,
           borderRadius: BorderRadius.circular(22),
@@ -339,7 +348,23 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
             ),
           ],
         ),
-        child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            // Micro-trama Guilloché de seguridad documental
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0.12,
+                child: Image.asset(
+                  AppAssets.textureGuilloche,
+                  fit: BoxFit.cover,
+                  repeat: ImageRepeat.repeat,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Badge superior: Red activa
@@ -380,17 +405,17 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                     ],
                   ),
                 ),
-                // Escudo PNP
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentColor.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    FontAwesomeIcons.shieldHalved,
-                    color: AppColors.accentColor,
-                    size: 16,
+                // Sello de Certificación Oficial
+                Tooltip(
+                  message: 'Red Ciudadana Certificada',
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF10B981), width: 1.2),
+                    ),
+                    child: Image.asset(AppAssets.badgeVerificadoOficial, width: 24, height: 24),
                   ),
                 ),
               ],
@@ -533,7 +558,10 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
           ],
         ),
       ),
-    );
+    ],
+  ),
+),
+);
   }
 
   Widget _buildEmergencyQuickActionBanner(bool isDark, AppStrings s) {
@@ -554,7 +582,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
@@ -570,11 +599,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                     ),
                   ],
                 ),
-                child: const Icon(
-                  Icons.phone_in_talk_rounded,
-                  color: Color(0xFFB45309),
-                  size: 24,
-                ),
+                padding: const EdgeInsets.all(4),
+                child: Image.asset(AppAssets.iconLinea114, fit: BoxFit.contain),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -943,7 +969,20 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
           ),
         ],
       ),
-      child: Material(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.12,
+              child: Image.asset(
+                AppAssets.textureTacticalDots,
+                fit: BoxFit.cover,
+                repeat: ImageRepeat.repeat,
+              ),
+            ),
+          ),
+          Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
@@ -1036,7 +1075,9 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
           ),
         ),
       ),
-    );
+          ],
+        ),
+      );
   }
 
   Widget _buildModulesGrid(bool isDark, AppStrings s) {
@@ -1095,16 +1136,19 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: EdgeInsets.all(module.assetIcon != null ? 5 : 9),
                 decoration: BoxDecoration(
                   color: module.color.withValues(alpha: isDark ? 0.22 : 0.12),
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: module.color.withValues(alpha: 0.35), width: 1),
                 ),
-                child: Icon(
-                  module.icon,
-                  color: module.color,
-                  size: 20,
-                ),
+                child: module.assetIcon != null
+                    ? Image.asset(module.assetIcon!, width: 28, height: 28, fit: BoxFit.contain)
+                    : Icon(
+                        module.icon,
+                        color: module.color,
+                        size: 20,
+                      ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -1234,6 +1278,7 @@ class DashboardModule {
   final Color color;
   final String badgeText;
   final int index;
+  final String? assetIcon;
 
   DashboardModule({
     required this.title,
@@ -1242,6 +1287,7 @@ class DashboardModule {
     required this.color,
     required this.badgeText,
     required this.index,
+    this.assetIcon,
   });
 }
 

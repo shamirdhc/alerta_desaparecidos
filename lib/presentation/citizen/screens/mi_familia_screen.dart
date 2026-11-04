@@ -988,12 +988,15 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      width: 46,
+                      height: 46,
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF59E0B).withOpacity(0.15),
                         shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFF59E0B), width: 1.2),
                       ),
-                      child: const Icon(Icons.shield_rounded, color: Color(0xFFF59E0B), size: 28),
+                      child: Image.asset(AppAssets.iconCarnetSosFamilia, fit: BoxFit.contain),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1477,14 +1480,13 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
                     Container(
                       width: 46,
                       height: 46,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Color(0xFF1E40AF),
+                        color: const Color(0xFF1E40AF),
+                        border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
                       ),
-                      padding: const EdgeInsets.all(2.5),
-                      child: ClipOval(
-                        child: Image.asset('assets/icons/icon_police.png', fit: BoxFit.contain),
-                      ),
+                      padding: const EdgeInsets.all(3),
+                      child: Image.asset(AppAssets.iconCarnetSosFamilia, fit: BoxFit.contain),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

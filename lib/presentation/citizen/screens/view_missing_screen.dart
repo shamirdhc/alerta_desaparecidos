@@ -1359,10 +1359,14 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     ),
                   ),
                   const SizedBox(width: 6),
+                  if (isMinor) ...[
+                    Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
+                    const SizedBox(width: 4),
+                  ],
                   Expanded(
                     child: Text(
                       isMinor
-                          ? (strings.isQuechua ? '• AMBER WILLAY • MENOR' : '• ALERTA AMBER • MENOR DE EDAD')
+                          ? (strings.isQuechua ? 'AMBER WILLAY • MENOR' : 'ALERTA AMBER • MENOR DE EDAD')
                           : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • ALERTA DE BÚSQUEDA'),
                       style: const TextStyle(
                         color: Colors.white,
@@ -1425,43 +1429,114 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     ),
                   ),
 
-                  // Badge < 72h Crítico (si aplica)
-                  if (desaparecido.fechaDesaparicion != null &&
-                      DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours >= 0 &&
-                      DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours < 72)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDC2626),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
+                  // Insignias Tácticas Oficiales en las esquinas de la fotografía
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Badge Hora Dorada (< 72h)
+                        if (desaparecido.fechaDesaparicion != null &&
+                            DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours >= 0 &&
+                            DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours < 72) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2626),
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7), width: 1),
                             ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.bolt_rounded, color: Colors.amberAccent, size: 12),
-                            SizedBox(width: 2),
-                            Text(
-                              '< 72h CRÍTICO',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(AppAssets.badgeHoraDorada, width: 15, height: 15),
+                                const SizedBox(width: 3.5),
+                                const Text(
+                                  '< 72h CRÍTICO',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+
+                        // Badge Alerta Amber (Menor de edad)
+                        if (isMinor)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFB45309),
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                              border: Border.all(color: const Color(0xFFFDE68A), width: 1),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
+                                const SizedBox(width: 3.5),
+                                const Text(
+                                  'ALERTA AMBER',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // Sello de Caso Oficial Verificado
+                  Positioned(
+                    bottom: 6,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.6), width: 0.8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(AppAssets.badgeVerificadoOficial, width: 12, height: 12),
+                          const SizedBox(width: 3),
+                          const Text(
+                            'PNP Verificado',
+                            style: TextStyle(
+                              color: Color(0xFF6EE7B7),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                  ),
 
                   // Contador Caso X de Y
                   Positioned(

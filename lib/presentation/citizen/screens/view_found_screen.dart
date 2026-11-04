@@ -672,7 +672,8 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: 0.2),
@@ -681,11 +682,8 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
                     width: 2,
                   ),
                 ),
-                child: const Icon(
-                  Icons.verified_rounded,
-                  color: Color(0xFFFFD700),
-                  size: 22,
-                ),
+                padding: const EdgeInsets.all(3),
+                child: Image.asset(AppAssets.badgeLocalizadoExito, fit: BoxFit.contain),
               ),
               const SizedBox(width: 12),
               Expanded(
