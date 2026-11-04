@@ -23,7 +23,9 @@ Widget buildWebOrNativeImage({
   // Con pointer-events: none garantizamos que las interrupciones o toques táctiles
   // (zoom, gestos, carrusel PageView) pasen fluidamente al motor de Flutter.
   final isPoliceUrl = imageUrl.contains('sistemas.policia.gob.pe') ||
-      imageUrl.contains('policia.gob.pe');
+      imageUrl.contains('policia.gob.pe') ||
+      imageUrl.contains('firebasestorage.googleapis.com') ||
+      imageUrl.contains('googleapis.com');
 
   if (isPoliceUrl) {
     final viewType = 'pnp-img-${imageUrl.hashCode.abs()}';

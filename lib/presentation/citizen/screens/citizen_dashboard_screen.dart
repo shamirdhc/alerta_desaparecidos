@@ -42,7 +42,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       icon: FontAwesomeIcons.bullhorn,
       color: const Color(0xFFD97706), // Gold Amber
       badgeText: 'D.L. 1428',
-      index: 10,
+      index: 0,
       assetIcon: AppAssets.badgeAmberAlert,
     ),
     DashboardModule(
@@ -352,7 +352,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   Widget _buildAmberAlertEmergencyBanner(bool isDark, AppStrings s) {
     return ScaleOnTap(
       onTap: () {
-        widget.onNavigateToModule(10);
+        widget.onNavigateToModule(0);
       },
       child: Container(
         width: double.infinity,

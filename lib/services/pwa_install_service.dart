@@ -6,7 +6,6 @@ import 'pwa_install/pwa_install_stub.dart'
     if (dart.library.js_interop) 'pwa_install/pwa_install_web.dart';
 
 class PwaInstallService {
-  static bool _hasAutoPromptedInThisSession = false;
   static const String _prefDismissedKey = 'pwa_auto_prompt_dismissed_at';
 
   /// Retorna true si la plataforma actual es Web
@@ -38,26 +37,9 @@ class PwaInstallService {
     BuildContext context, {
     Duration delay = const Duration(seconds: 3),
   }) async {
-    if (!kIsWeb) return;
-    if (_hasAutoPromptedInThisSession) return;
-    if (isAppInstalled) return;
-
-    // Verificar si el usuario ya lo descartó en las últimas 24 horas en este navegador
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final lastDismissedMs = prefs.getInt(_prefDismissedKey) ?? 0;
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
-      if (nowMs - lastDismissedMs < 24 * 60 * 60 * 1000) {
-        return;
-      }
-    } catch (_) {}
-
-    await Future.delayed(delay);
-    if (!context.mounted) return;
-    if (isAppInstalled) return;
-
-    _hasAutoPromptedInThisSession = true;
-    showAutoInstallBanner(context);
+    // UX de Emergencia: Deshabilitado el prompt emergente automático al inicio
+    // para nunca bloquear u oscurecer las alertas ciudadanas críticas.
+    return;
   }
 
   /// Despliega el banner emergente automático e interactivo

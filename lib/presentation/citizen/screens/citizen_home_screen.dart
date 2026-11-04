@@ -78,10 +78,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
       // UX Experto: No abrir el Drawer automáticamente encima del Inicio para no marear ni desorientar al usuario.
 
-      PwaInstallService.checkAndShowAutoInstallPrompt(
-        context,
-        delay: const Duration(seconds: 4),
-      );
+      // PwaInstallService se gestiona de forma no intrusiva mediante el botón del AppBar y Drawer
     });
   }
 
@@ -196,8 +193,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
-                                fontSize: 14.5,
-                                letterSpacing: 0.2,
+                                fontSize: 13.5,
+                                letterSpacing: 0.0,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -320,23 +317,20 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                         ),
                       ),
                       actions: [
-                        // Botón de Pánico SOS en AppBar
+                        // Botón de Pánico SOS en AppBar (Prioridad de Emergencia)
                         IconButton(
-                          icon: const Icon(Icons.emergency_rounded, color: Color(0xFFEF4444)),
+                          icon: const Icon(Icons.emergency_rounded, color: Color(0xFFEF4444), size: 22),
                           tooltip: 'Central de Auxilio SOS',
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          constraints: const BoxConstraints(),
                           onPressed: () => SosDialog.show(context),
                         ),
-                        // Opción de instalación de Aplicativo Web (PWA)
-                        if (PwaInstallService.isInstallOptionAvailable)
-                          IconButton(
-                            icon: const Icon(Icons.install_mobile_rounded, color: Color(0xFF38BDF8)),
-                            tooltip: 'Instalar Aplicativo Web',
-                            onPressed: () => PwaInstallService.promptOrGuideInstall(context),
-                          ),
+                        const SizedBox(width: 4),
                         // Selector táctico de idioma (Español / Runasimi Quechua)
                         const LanguageSelectorToggle(),
-                        // Widget de sol y luna para alternar y elegir tema visual
+                        // Widget de sol y luna para alternar tema visual
                         const ThemeSunMoonToggle(),
+                        const SizedBox(width: 4),
                       ],
                     ),
                   ),
@@ -586,13 +580,13 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
     final navItems = [
       AlToqueNavItem(
-        label: isQuechua ? 'Qallariy' : 'Inicio',
-        activeIcon: Icons.home_rounded,
-        inactiveIcon: Icons.home_rounded,
-        activeColor: const Color(0xFF3B82F6), // Azul Neón Eléctrico
+        label: isQuechua ? 'AMBER' : 'AMBER',
+        activeIcon: Icons.campaign_rounded,
+        inactiveIcon: Icons.campaign_rounded,
+        activeColor: const Color(0xFFF59E0B), // Oro Ámbar Neón Alerta Oficial
       ),
       AlToqueNavItem(
-        label: isQuechua ? 'Maskay' : 'Buscar',
+        label: isQuechua ? 'Maskay' : 'Desaparecidos',
         activeIcon: Icons.person_search_rounded,
         inactiveIcon: Icons.person_search_rounded,
         activeColor: const Color(0xFFEF4444), // Rojo Neón Alerta
@@ -631,7 +625,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
     if (isQuechua) {
       switch (selectedIndex) {
         case 0:
-          return 'QALLARIY • ALERTA PERÚ';
+          return 'AMBER WILLAKUY';
         case 1:
           return 'CHINKASQAKUNA';
         case 2:
@@ -651,15 +645,15 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         case 9:
           return 'DIRECTORIO DE AUXILIO';
         case 10:
-          return 'AMBER WILLAKUY (D.L. 1428)';
+          return 'QALLARIY PANEL';
         default:
-          return 'QALLARIY • ALERTA PERÚ';
+          return 'AMBER WILLAKUY';
       }
     }
 
     switch (selectedIndex) {
       case 0:
-        return 'INICIO • ALERTA PERÚ';
+        return 'ALERTA AMBER';
       case 1:
         return 'DESAPARECIDOS';
       case 2:
@@ -679,9 +673,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
       case 9:
         return 'DIRECTORIO DE AUXILIO';
       case 10:
-        return 'ALERTAS AMBER (D.L. 1428)';
+        return 'PANEL PRINCIPAL • MÓDULOS';
       default:
-        return 'INICIO • ALERTA PERÚ';
+        return 'ALERTA AMBER';
     }
   }
 }
@@ -705,11 +699,9 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
     return LazyIndexedStack(
       index: widget.selectedIndex,
       builders: [
-        // Index 0: Dashboard Principal
-        (context) => CitizenDashboardScreen(
-          onNavigateToModule: (int targetIndex) {
-            widget.onIndexChanged(targetIndex);
-          },
+        // Index 0: Módulo Exclusivo e Independiente: Alertas AMBER Perú (D.L. N° 1428) - PANTALLA PRINCIPAL
+        (context) => AlertaAmberScreen(
+          onNavigateToGeneralCatalog: () => widget.onIndexChanged(1),
         ),
         // Index 1: Personas Desaparecidas (Carga sólo al pulsar 'Buscar')
         (context) => const ViewMissingScreen(),
@@ -729,9 +721,11 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
         (context) => const AboutScreen(),
         // Index 9: Directorio Seguro (con Agenda Policial y Directorio CEM)
         (context) => const DirectorioSeguroScreen(),
-        // Index 10: Módulo Exclusivo e Independiente: Alertas AMBER Perú (D.L. N° 1428)
-        (context) => AlertaAmberScreen(
-          onNavigateToGeneralCatalog: () => widget.onIndexChanged(1),
+        // Index 10: Dashboard Principal de Módulos (Acceso General)
+        (context) => CitizenDashboardScreen(
+          onNavigateToModule: (int targetIndex) {
+            widget.onIndexChanged(targetIndex);
+          },
         ),
       ],
     );
@@ -1206,27 +1200,15 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                               : 'URGENCIA Y BÚSQUEDA ACTIVA',
                         ),
                         _buildModernDrawerItem(
-                          icon: Icons.space_dashboard_rounded,
-                          text: strings.isQuechua ? 'Qallariy Panel' : 'Inicio / Panel Principal',
+                          icon: Icons.campaign_rounded,
+                          text: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER (D.L. 1428)',
                           index: 0,
                           animationIndex: 0,
-                          badgeText: 'Principal',
-                          badgeColor: const Color(0xFF2563EB),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(0);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.campaign_rounded,
-                          text: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER Perú',
-                          index: 10,
-                          animationIndex: 1,
-                          badgeText: 'D.L. 1428',
+                          badgeText: 'Emergencia',
                           badgeColor: const Color(0xFFF59E0B),
                           onTap: () {
                             Navigator.pop(context);
-                            widget.onIndexChanged(10);
+                            widget.onIndexChanged(0);
                           },
                         ),
                         _buildModernDrawerItem(
@@ -1359,6 +1341,18 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                           onTap: () {
                             Navigator.pop(context);
                             widget.onIndexChanged(8);
+                          },
+                        ),
+                        _buildModernDrawerItem(
+                          icon: Icons.space_dashboard_rounded,
+                          text: strings.isQuechua ? 'Tukuy Módulokuna' : 'Panel General de Módulos',
+                          index: 10,
+                          animationIndex: 10,
+                          badgeText: 'Dashboard',
+                          badgeColor: const Color(0xFF2563EB),
+                          onTap: () {
+                            Navigator.pop(context);
+                            widget.onIndexChanged(10);
                           },
                         ),
 

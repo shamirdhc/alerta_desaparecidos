@@ -7,7 +7,6 @@ import '../../../common/assets/app_assets.dart';
 import '../../../common/styles/app_colors.dart';
 import '../../../common/localization/app_strings.dart';
 import '../../../helpers/share_helper.dart';
-import '../../common_widgets/app_cached_image.dart';
 import 'full_screen_image_screen.dart';
 import 'missing_person_details_screen.dart';
 
@@ -182,9 +181,12 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                         child: ListView.builder(
                           controller: _scrollController,
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                          itemCount: amberCases.length,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 135),
+                          itemCount: amberCases.length + 1,
                           itemBuilder: (context, index) {
+                            if (index == amberCases.length) {
+                              return const SizedBox(height: 110); // Margen extra respiratorio para evitar solapamiento con el dock
+                            }
                             final caso = amberCases[index];
                             return _buildOfficialAmberCard(
                               caso: caso,
@@ -236,6 +238,16 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
       ),
       child: Row(
         children: [
+          if (Navigator.canPop(context)) ...[
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              onPressed: () => Navigator.pop(context),
+              tooltip: 'Volver',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+            ),
+            const SizedBox(width: 8),
+          ],
           // Escudo / Distintivo Alerta Amber
           Container(
             width: 44,
@@ -299,7 +311,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 Text(
                   strings.isQuechua
                       ? 'Erqekuna warmikuna utqay maskanapaq'
-                      : 'Niñas, niños, adolescentes y mujeres víctimas de violencia',
+                      : 'Menores y mujeres en riesgo (D.L. 1428)',
                   style: const TextStyle(
                     fontSize: 10.5,
                     color: Colors.white70,
@@ -393,7 +405,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     decoration: InputDecoration(
                       hintText: strings.isQuechua
                           ? 'Maskhay sutinwan otaq suyupi...'
-                          : 'Buscar en Alertas AMBER por nombre, prenda o región...',
+                          : 'Buscar por nombre, vestimenta o región...',
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: isDark ? Colors.white38 : Colors.grey.shade500,
@@ -417,13 +429,13 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
           ),
           const SizedBox(height: 8),
 
-          // Sub-filtros Oficiales PNP (Todas / Menores / Mujeres)
+          // Sub-filtros Oficiales PNP compactos con conteo en vivo
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Llapan AMBER' : 'Todas las Alertas AMBER',
+                  label: strings.isQuechua ? 'Llapan (5)' : 'Todas (5)',
                   subCountUrl: '/alerta_todo_emergencia',
                   isActive: _currentFilter == AmberSubFilter.todas,
                   badgeColor: const Color(0xFFF59E0B),
@@ -431,7 +443,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 const SizedBox(width: 6),
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Erqekuna (D.L. 1428)' : 'Menores de Edad (D.L. 1428)',
+                  label: strings.isQuechua ? 'Erqekuna (4)' : 'Menores (4)',
                   subCountUrl: '/alerta_menores_emergencia',
                   isActive: _currentFilter == AmberSubFilter.menores,
                   badgeColor: const Color(0xFF38BDF8),
@@ -439,7 +451,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 const SizedBox(width: 6),
                 _buildSubFilterChip(
-                  label: strings.isQuechua ? 'Warmikuna (D.L. 1428)' : 'Mujeres en Riesgo (D.L. 1428)',
+                  label: strings.isQuechua ? 'Warmikuna (1)' : 'Mujeres (1)',
                   subCountUrl: '/alerta_mujeres_emergencia',
                   isActive: _currentFilter == AmberSubFilter.mujeres,
                   badgeColor: const Color(0xFFEC4899),
@@ -654,18 +666,30 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        AppCachedImage(
-                          imageUrl: caso.fotoUrl,
-                          fallbackImageUrl: caso.imagenFichaUrl,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 400,
-                          memCacheHeight: 550,
-                          errorWidget: Container(
-                            color: const Color(0xFF1E293B),
-                            child: const Center(
-                              child: Icon(Icons.person, color: Colors.white54, size: 40),
-                            ),
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final targetPhoto = (caso.fotoUrl != null && caso.fotoUrl!.isNotEmpty)
+                                ? caso.fotoUrl!
+                                : caso.imagenFichaUrl;
+                            if (targetPhoto != null && targetPhoto.isNotEmpty) {
+                              return Image.network(
+                                targetPhoto,
+                                fit: BoxFit.cover,
+                                errorBuilder: (ctx, err, st) => Container(
+                                  color: const Color(0xFF1E293B),
+                                  child: const Center(
+                                    child: Icon(Icons.person, color: Colors.white54, size: 40),
+                                  ),
+                                ),
+                              );
+                            }
+                            return Container(
+                              color: const Color(0xFF1E293B),
+                              child: const Center(
+                                child: Icon(Icons.person, color: Colors.white54, size: 40),
+                              ),
+                            );
+                          },
                         ),
                         Positioned(
                           right: 4,
@@ -693,10 +717,10 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                       // Nombre en Rojo Institucional
                       Text(
                         nombreCompleto,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFFDC2626), // Rojo oficial de alerta
+                          color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C), // Alto contraste WCAG
                           letterSpacing: -0.2,
                           height: 1.2,
                         ),
@@ -786,7 +810,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                                   color: Color(0xFF92400E),
                                   height: 1.25,
                                 ),
-                                maxLines: 2,
+                                maxLines: 4,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (senas.isNotEmpty) ...[
@@ -807,6 +831,63 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                         ),
                       ],
                     ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 2.5 Franja Táctica de Reporte Rápido Línea 114 PNP
+          Container(
+            margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: Colors.red.withValues(alpha: isDark ? 0.35 : 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                Image.asset(AppAssets.iconLinea114, width: 16, height: 16),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    strings.isQuechua
+                        ? '¿Rikurqankichu? Waqyay 114 PNP (Mana qollqellapaq)'
+                        : '¿Tienes información? Llama gratis al 114 PNP (24 horas)',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: _callLinea114,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_in_talk_rounded, color: Colors.white, size: 11),
+                        SizedBox(width: 3),
+                        Text(
+                          'LLAMAR',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
