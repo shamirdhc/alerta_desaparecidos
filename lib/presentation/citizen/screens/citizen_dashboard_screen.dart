@@ -11,6 +11,7 @@ import '../../../common/assets/app_assets.dart';
 import '../../common_widgets/glass_container.dart';
 import '../../common_widgets/scale_on_tap.dart';
 import 'directorio_cem_screen.dart';
+import 'view_missing_screen.dart';
 import '../widgets/sos_dialog.dart';
 
 class CitizenDashboardScreen extends StatefulWidget {
@@ -38,12 +39,12 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   List<DashboardModule> _getModules(AppStrings s) => [
     DashboardModule(
       title: s.isQuechua ? 'Chinkasqa\nRunakuna' : 'Personas\nDesaparecidas',
-      subtitle: s.isQuechua ? 'Kunan kasqankuna' : 'Ver casos activos',
+      subtitle: s.isQuechua ? 'Kunan kasqankuna' : 'Padrón General PNP',
       icon: FontAwesomeIcons.userMinus,
       color: const Color(0xFFE11D48), // Crimson Urgencia
-      badgeText: s.isQuechua ? 'Urgente' : 'Alertas',
+      badgeText: s.isQuechua ? 'Notas Alerta' : 'Notas Alerta',
       index: 1,
-      assetIcon: AppAssets.badgeAmberAlert,
+      assetIcon: AppAssets.badgeVerificadoOficial,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Tarisqa\nRunakuna' : 'Personas\nEncontradas',
@@ -280,6 +281,11 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
               // 🚨 Cinta de Acción Inmediata (Central 114 + Pistas)
               _buildEmergencyQuickActionBanner(isDark, s),
 
+              const SizedBox(height: 16),
+
+              // 🔴 MÓDULO EXCLUSIVO: ALERTA AMBER PERÚ (Emergencias D.L. 1428)
+              _buildAmberAlertEmergencyBanner(isDark, s),
+
               const SizedBox(height: 22),
 
               // 📊 Sección de Módulos Operativos
@@ -333,7 +339,204 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
 );
   }
 
-  Widget _buildExecutiveHeader(AppStrings s) {
+    /// 🚨 Módulo Oficial Exclusivo: ALERTA AMBER (Decreto Legislativo N° 1428)
+  /// Réplica exacta del módulo principal "/Desaparecidos/Index" de la Policía Nacional del Perú
+  Widget _buildAmberAlertEmergencyBanner(bool isDark, AppStrings s) {
+    return ScaleOnTap(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const ViewMissingScreen(
+              initialFilter: MissingQuickFilter.alertasAmber,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            colors: isDark
+                ? [
+                    const Color(0xFF1E1405), // Dark amber brown
+                    const Color(0xFF2E1B07),
+                    const Color(0xFF1A1207),
+                  ]
+                : [
+                    const Color(0xFFFFFBEB), // Warm amber cream
+                    const Color(0xFFFEF3C7),
+                    const Color(0xFFFDE68A),
+                  ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(
+            color: const Color(0xFFF59E0B),
+            width: 1.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.25 : 0.2),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            // Micro-textura sutil de seguridad
+            Positioned(
+              right: -10,
+              top: -10,
+              child: Opacity(
+                opacity: isDark ? 0.08 : 0.06,
+                child: Image.asset(
+                  AppAssets.textureGuilloche,
+                  width: 120,
+                  height: 120,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Row(
+                children: [
+                  // Icono Alerta Amber con pulso visual
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(10),
+                    child: Image.asset(
+                      AppAssets.badgeAmberAlert,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+
+                  // Textos explicativos
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDC2626),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                s.isQuechua ? 'UTQAY WILLAY' : 'D.L. N° 1428',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              s.isQuechua ? 'AMBER WILLAKUY' : 'MÓDULO OFICIAL',
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          s.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER Perú',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? Colors.white : const Color(0xFF78350F),
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.isQuechua
+                              ? 'Erqekuna warmikuna utqay maskanapaq'
+                              : 'Por desaparición de niñas, niños y mujeres víctimas de violencia',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF92400E),
+                            height: 1.25,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  // Botón de acción flecha / llamada a acción
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD97706),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFD97706).withValues(alpha: 0.35),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Ver',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(width: 3),
+                        Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 10),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+Widget _buildExecutiveHeader(AppStrings s) {
     return FadeTransition(
       opacity: _headerAnimation,
       child: Container(

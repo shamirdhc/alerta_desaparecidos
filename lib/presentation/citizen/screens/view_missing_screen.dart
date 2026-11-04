@@ -24,14 +24,20 @@ import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_imag
 
 enum MissingQuickFilter {
   todos,
+  alertasAmber, // Alertas AMBER Oficiales D.L. 1428 (Difusión Masiva)
+  menores,      // Menores de Edad (Notas de Alerta)
+  mujeres,      // Mujeres (Notas de Alerta)
+  recientes48h, // Últimas 48 Horas (Fase Crítica)
   miProvincia,
-  menoresAmber,
-  recientes48h,
   miDepartamento,
 }
 
 class ViewMissingScreen extends StatefulWidget {
-  const ViewMissingScreen({super.key});
+  final MissingQuickFilter initialFilter;
+  const ViewMissingScreen({
+    super.key,
+    this.initialFilter = MissingQuickFilter.todos,
+  });
 
   @override
   State<ViewMissingScreen> createState() => _ViewMissingScreenState();
@@ -54,7 +60,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
   String? _userProvincia;
   final String _fixedStatus = 'DESAPARECIDOS';
 
-  MissingQuickFilter _currentQuickFilter = MissingQuickFilter.todos;
+  late MissingQuickFilter _currentQuickFilter;
 
   // Variables de memoización para filtrado O(1) de alto rendimiento
   List<Desaparecido>? _cachedFilteredList;
@@ -68,6 +74,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
   @override
   void initState() {
     super.initState();
+    _currentQuickFilter = widget.initialFilter;
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 600),
       vsync: this,
@@ -179,7 +186,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       setState(() {
         _selectedDepartamento = canonDept;
         _selectedProvincia = null; // "Todas las provincias" por defecto al inicio
-        _currentQuickFilter = MissingQuickFilter.todos;
+        _currentQuickFilter = widget.initialFilter;
         _cachedFilteredList = null;
       });
       departamentoFueEstablecido = true;
@@ -189,7 +196,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       setState(() {
         _selectedDepartamento = 'Todos los departamentos';
         _selectedProvincia = null;
-        _currentQuickFilter = MissingQuickFilter.todos;
+        _currentQuickFilter = widget.initialFilter;
         _cachedFilteredList = null;
       });
     }
@@ -621,10 +628,17 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
           targetProv: _userProvincia!,
         );
       }).toList();
-    } else if (_currentQuickFilter == MissingQuickFilter.menoresAmber) {
+    } else if (_currentQuickFilter == MissingQuickFilter.alertasAmber) {
+      listToDisplay = listToDisplay.where((d) => d.isAlertaAmber).toList();
+    } else if (_currentQuickFilter == MissingQuickFilter.menores) {
       listToDisplay = listToDisplay.where((d) {
         final age = d.edadCalculada ?? _calculateAge(d.fechaNacimiento);
         return age != null && age > 0 && age < 18;
+      }).toList();
+    } else if (_currentQuickFilter == MissingQuickFilter.mujeres) {
+      listToDisplay = listToDisplay.where((d) {
+        final s = (d.sexo ?? '').trim().toLowerCase();
+        return s == 'femenino' || s == 'f' || s == 'mujer';
       }).toList();
     } else if (_currentQuickFilter == MissingQuickFilter.recientes48h) {
       final now = DateTime.now();
@@ -1099,6 +1113,87 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
             ),
           ),
 
+          // 🚨 Fila de Filtros Rápidos Oficiales (Alertas AMBER D.L. 1428, Todos, Menores, Mujeres, 48H)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: Row(
+              children: [
+                _buildFilterChip(
+                  label: strings.isQuechua ? '🚨 AMBER WILLAY' : '🚨 Alertas AMBER',
+                  customLeading: Image.asset(AppAssets.badgeAmberAlert, width: 14, height: 14),
+                  isActive: _currentQuickFilter == MissingQuickFilter.alertasAmber,
+                  badgeColor: const Color(0xFFF59E0B),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.alertasAmber
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.alertasAmber;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.allOption,
+                  icon: Icons.grid_view_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.todos,
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = MissingQuickFilter.todos;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? 'Erqekuna' : 'Menores de Edad',
+                  icon: Icons.child_care_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.menores,
+                  badgeColor: const Color(0xFF38BDF8),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.menores
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.menores;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? 'Warmikuna' : 'Mujeres',
+                  icon: Icons.female_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.mujeres,
+                  badgeColor: const Color(0xFFEC4899),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.mujeres
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.mujeres;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? '48 Orakuna' : 'Últimas 48h',
+                  icon: Icons.timer_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.recientes48h,
+                  badgeColor: const Color(0xFFEF4444),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.recientes48h
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.recientes48h;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+
           // Chips de Provincia si hay departamento seleccionado
           if (_selectedDepartamento != null &&
               _selectedDepartamento != 'Todos los departamentos' &&
@@ -1226,6 +1321,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
   Widget _buildFilterChip({
     required String label,
     IconData? icon,
+    Widget? customLeading,
     required bool isActive,
     required VoidCallback onTap,
     Color? badgeColor,
@@ -1256,7 +1352,10 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
+            if (customLeading != null) ...[
+              customLeading,
+              const SizedBox(width: 5),
+            ] else if (icon != null) ...[
               Icon(
                 icon,
                 size: 14,
@@ -1359,15 +1458,17 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     ),
                   ),
                   const SizedBox(width: 6),
-                  if (isMinor) ...[
+                  if (desaparecido.isAlertaAmber) ...[
                     Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
                     const SizedBox(width: 4),
                   ],
                   Expanded(
                     child: Text(
-                      isMinor
-                          ? (strings.isQuechua ? 'AMBER WILLAY • MENOR' : 'ALERTA AMBER • MENOR DE EDAD')
-                          : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • ALERTA DE BÚSQUEDA'),
+                      desaparecido.isAlertaAmber
+                          ? (strings.isQuechua ? '🚨 ALERTA AMBER PERÚ (D.L. 1428)' : '🚨 ALERTA AMBER (D.L. 1428)')
+                          : (isMinor
+                              ? (strings.isQuechua ? '• ERQE • NOTA DE ALERTA' : '• NOTA DE ALERTA • MENOR DE EDAD')
+                              : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • NOTA DE ALERTA PNP')),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
@@ -1473,12 +1574,14 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                           const SizedBox(width: 5),
                         ],
 
-                        // Badge Alerta Amber (Menor de edad)
-                        if (isMinor)
+                        // Distintivo Oficial: Alerta AMBER (D.L. 1428) o Nota de Alerta Menor
+                        if (desaparecido.isAlertaAmber)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFB45309),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
+                              ),
                               borderRadius: BorderRadius.circular(12),
                               boxShadow: [
                                 BoxShadow(
@@ -1492,7 +1595,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
+                                Image.asset(AppAssets.badgeAmberAlert, width: 14, height: 14),
                                 const SizedBox(width: 3.5),
                                 const Text(
                                   'ALERTA AMBER',
@@ -1500,6 +1603,30 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                                     color: Colors.white,
                                     fontSize: 9,
                                     fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (isMinor)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0F172A).withValues(alpha: 0.82),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFF38BDF8), width: 0.8),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.child_care_rounded, color: Color(0xFF38BDF8), size: 12),
+                                SizedBox(width: 3.5),
+                                Text(
+                                  'MENOR DE EDAD',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ],

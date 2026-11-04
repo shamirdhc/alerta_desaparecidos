@@ -1209,6 +1209,25 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                           },
                         ),
                         _buildModernDrawerItem(
+                          icon: Icons.campaign_rounded,
+                          text: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER Perú',
+                          index: -1,
+                          animationIndex: 1,
+                          badgeText: 'D.L. 1428',
+                          badgeColor: const Color(0xFFF59E0B),
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ViewMissingScreen(
+                                  initialFilter: MissingQuickFilter.alertasAmber,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        _buildModernDrawerItem(
                           icon: Icons.person_search_rounded,
                           text: strings.menuMissingPersons,
                           index: 1,

@@ -2347,9 +2347,147 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   ),
                 ),
               ],
+              const SizedBox(width: 6),
+              // Distintivo Oficial: Alerta AMBER (D.L. 1428) o Nota de Alerta Policial
+              if (widget.desaparecido.isAlertaAmber)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(AppAssets.badgeAmberAlert, width: 13, height: 13),
+                      const SizedBox(width: 4),
+                      const Text(
+                        'ALERTA AMBER (D.L. 1428)',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6), width: 0.8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(AppAssets.badgeVerificadoOficial, width: 12, height: 12),
+                      const SizedBox(width: 4),
+                      Text(
+                        widget.desaparecido.isMenor ? 'NOTA DE ALERTA MENOR' : 'NOTA DE ALERTA POLICIAL',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
+
+          // Banner de Emergencia Alerta AMBER oficial (D.L. 1428)
+          if (widget.desaparecido.isAlertaAmber) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Image.asset(AppAssets.badgeAmberAlert, width: 22, height: 22),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'DIFUSIÓN MASIVA DE EMERGENCIA (D.L. N° 1428)',
+                          style: TextStyle(
+                            color: Color(0xFF92400E),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Alerta oficial de máxima prioridad por desaparición de niña, niño, adolescente o mujer en riesgo inminente según el Sistema Nacional de Búsqueda PNP.',
+                    style: TextStyle(
+                      color: Color(0xFF78350F),
+                      fontSize: 11,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () async {
+                      final urlStr = widget.desaparecido.urlNotaAlertaOficial;
+                      final uri = Uri.parse(urlStr);
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.description_rounded, color: Colors.white, size: 14),
+                          SizedBox(width: 6),
+                          Text(
+                            'Ver Nota de Alerta Policial Formal ↗',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Nombre y Edad
           Row(

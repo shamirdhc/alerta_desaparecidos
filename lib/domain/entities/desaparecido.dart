@@ -23,6 +23,7 @@ class Desaparecido extends Equatable {
   final String? portalUrl;
   final DateTime? fechaCreacion;
   final DateTime? fechaActualizacion;
+  final String? tipoAlerta; // 'AMBER', 'NOTA_MENOR', 'NOTA_MUJER', 'NOTA_HOMBRE', etc.
   // Campos de Jerarquía Policial y Unidad a Cargo
   final String? unidadACargo;
   final String? depitptimId;
@@ -52,6 +53,7 @@ class Desaparecido extends Equatable {
     this.portalUrl,
     this.fechaCreacion,
     this.fechaActualizacion,
+    this.tipoAlerta,
     this.unidadACargo,
     this.depitptimId,
     this.depitptimNombre,
@@ -63,11 +65,34 @@ class Desaparecido extends Equatable {
   bool get tieneFoto => fotoUrl != null && fotoUrl!.trim().isNotEmpty;
   bool get tieneFicha => imagenFichaUrl != null && imagenFichaUrl!.trim().isNotEmpty;
 
-  /// URL canónica a la Nota de Alerta en el portal oficial de la PNP
+  /// Determina si el caso corresponde formalmente a una Alerta AMBER / Alerta de Emergencia
+  /// bajo el Decreto Legislativo N° 1428 (Máxima difusión pública nacional en portal PNP).
+  bool get isAlertaAmber {
+    if (tipoAlerta != null && tipoAlerta!.trim().toUpperCase() == 'AMBER') {
+      return true;
+    }
+    if (portalUrl != null && portalUrl!.contains('/alerta/')) {
+      return true;
+    }
+    if (detallesAdicionales != null) {
+      final det = detallesAdicionales!.toLowerCase();
+      if (det.contains('alerta amber') || det.contains('alerta de emergencia')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Indica si es menor de edad cronológico (menor de 18 años).
+  bool get isMenor => (edadCalculada != null && edadCalculada! > 0 && edadCalculada! < 18);
+
+  /// URL canónica al portal oficial de la PNP distinguiendo Alerta AMBER de Nota de Alerta ordinaria
   String get urlNotaAlertaOficial {
     if (portalUrl != null && portalUrl!.trim().isNotEmpty) return portalUrl!;
-    final rawDni = (dni ?? id?.replaceFirst('pnp_', '') ?? '').trim();
-    final isMenor = (edadCalculada != null && edadCalculada! < 18);
+    final rawDni = (dni ?? id?.replaceFirst('pnp_', '').replaceAll('_', '') ?? '').trim();
+    if (isAlertaAmber && rawDni.isNotEmpty) {
+      return 'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta/$rawDni';
+    }
     final isHombre = (sexo ?? '').trim().toLowerCase() == 'masculino';
     final path = isMenor
         ? 'nota_alerta_menor'
@@ -141,6 +166,7 @@ class Desaparecido extends Equatable {
     String? portalUrl,
     DateTime? fechaCreacion,
     DateTime? fechaActualizacion,
+    String? tipoAlerta,
     String? unidadACargo,
     String? depitptimId,
     String? depitptimNombre,
@@ -170,6 +196,7 @@ class Desaparecido extends Equatable {
       portalUrl: portalUrl ?? this.portalUrl,
       fechaCreacion: fechaCreacion ?? this.fechaCreacion,
       fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
+      tipoAlerta: tipoAlerta ?? this.tipoAlerta,
       unidadACargo: unidadACargo ?? this.unidadACargo,
       depitptimId: depitptimId ?? this.depitptimId,
       depitptimNombre: depitptimNombre ?? this.depitptimNombre,
@@ -204,6 +231,7 @@ class Desaparecido extends Equatable {
       'foto_url': fotoUrl,
       'imagen_ficha_url': imagenFichaUrl,
       'portal_url': portalUrl,
+      'tipo_alerta': tipoAlerta,
       'fecha_creacion':
           fechaCreacion != null ? Timestamp.fromDate(fechaCreacion!) : null,
       'fecha_actualizacion':
@@ -346,6 +374,7 @@ class Desaparecido extends Equatable {
       portalUrl: _parseString(map['portal_url'] ?? map['url_portal_pnp'] ?? map['portalUrl']),
       fechaCreacion: _parseDateTime(map['fecha_creacion'] ?? map['fechaCreacion']),
       fechaActualizacion: _parseDateTime(map['fecha_actualizacion'] ?? map['fechaActualizacion']),
+      tipoAlerta: _parseString(map['tipo_alerta'] ?? map['tipoAlerta']),
       unidadACargo: parsedUnidad,
       depitptimId: _parseString(map['depitptim_id'] ?? map['depitptimId']),
       depitptimNombre: _parseString(map['depitptim_nombre'] ?? map['depitptimNombre']),
@@ -375,6 +404,7 @@ class Desaparecido extends Equatable {
     fotoUrl,
     imagenFichaUrl,
     portalUrl,
+    tipoAlerta,
     fechaCreacion,
     fechaActualizacion,
     unidadACargo,
