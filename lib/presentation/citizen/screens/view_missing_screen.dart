@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:alerta_desaparecidos/helpers/share_helper.dart';
 import 'missing_person_details_screen.dart';
+import 'found_person_details_screen.dart';
 import 'full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
@@ -51,7 +52,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
   String? _selectedDepartamento;
   String? _selectedProvincia;
   String? _userProvincia;
-  final String _fixedStatus = 'DESAPARECIDOS';
+  String _currentStatusTab = 'DESAPARECIDOS';
 
   MissingQuickFilter _currentQuickFilter = MissingQuickFilter.todos;
 
@@ -246,7 +247,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       searchQuery: searchQuery,
       departamento: departamentoParaFiltrar,
       provincia: provinciaParaFiltrar,
-      status: _fixedStatus == 'DESAPARECIDOS' ? 'activo' : 'encontrado',
+      status: _currentStatusTab == 'DESAPARECIDOS' ? 'activo' : 'encontrado',
     );
   }
 
@@ -894,6 +895,145 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     );
   }
 
+  /// 🎛️ Selector Segmentado de Alto Rendimiento: Desaparecidos vs Localizados
+  Widget _buildStatusSegmentedSwitch(bool isDark, bool isQuechua) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      padding: const EdgeInsets.all(3.5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0B132B) : const Color(0xFFE2E8F0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          // Pestaña Desaparecidos
+          Expanded(
+            child: InkWell(
+              onTap: () {
+                if (_currentStatusTab != 'DESAPARECIDOS') {
+                  setState(() {
+                    _currentStatusTab = 'DESAPARECIDOS';
+                    _cachedFilteredList = null;
+                  });
+                  _fetchDataWithCurrentFilters();
+                }
+              },
+              borderRadius: BorderRadius.circular(11),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: _currentStatusTab == 'DESAPARECIDOS'
+                      ? const LinearGradient(
+                          colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: _currentStatusTab == 'DESAPARECIDOS'
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFE11D48).withValues(alpha: 0.35),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.crisis_alert_rounded,
+                      size: 15,
+                      color: _currentStatusTab == 'DESAPARECIDOS'
+                          ? Colors.white
+                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isQuechua ? 'CHINKASQAKUNA' : 'DESAPARECIDOS',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.3,
+                        color: _currentStatusTab == 'DESAPARECIDOS'
+                            ? Colors.white
+                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          // Pestaña Localizados / Encontrados
+          Expanded(
+            child: InkWell(
+              onTap: () {
+                if (_currentStatusTab != 'ENCONTRADOS') {
+                  setState(() {
+                    _currentStatusTab = 'ENCONTRADOS';
+                    _cachedFilteredList = null;
+                  });
+                  _fetchDataWithCurrentFilters();
+                }
+              },
+              borderRadius: BorderRadius.circular(11),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: _currentStatusTab == 'ENCONTRADOS'
+                      ? const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF059669)],
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: _currentStatusTab == 'ENCONTRADOS'
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 15,
+                      color: _currentStatusTab == 'ENCONTRADOS'
+                          ? Colors.white
+                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isQuechua ? 'TARISQAKUNA' : 'LOCALIZADOS',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.3,
+                        color: _currentStatusTab == 'ENCONTRADOS'
+                            ? Colors.white
+                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 🔴 Header de Emergencia Policial (Fijo)
   Widget _buildTopEmergencyHeader(AppStrings strings) {
     return Container(
@@ -1022,6 +1162,9 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // 🎛️ SELECTOR SEGMENTADO DESAPARECIDOS / LOCALIZADOS
+              _buildStatusSegmentedSwitch(isDark, strings.isQuechua),
+
           // Fila de Búsqueda y Selector de Departamento
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
@@ -1337,6 +1480,17 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
         : '';
 
     void openDetailsScreen({bool autoPista = false}) {
+      if (_currentStatusTab == 'ENCONTRADOS' || desaparecido.estado?.toLowerCase() == 'encontrado' || desaparecido.fechaEncontrado != null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => FoundPersonDetailsScreen(
+              desaparecido: desaparecido,
+            ),
+          ),
+        );
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute(
