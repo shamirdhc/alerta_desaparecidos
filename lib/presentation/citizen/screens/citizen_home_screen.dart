@@ -10,11 +10,16 @@ import '../../../services/spectator_mode_service.dart';
 import '../../../services/logout_service.dart';
 import '../../screens/welcome_screen.dart';
 import 'view_missing_screen.dart';
-import 'ayuda_comisarias_screen.dart';
+import 'view_found_screen.dart';
 import 'report_missing_screen.dart';
 import 'feedback_screen.dart';
 import 'about_screen.dart';
 import 'mi_familia_screen.dart';
+import 'comisarias_screen.dart';
+import 'directorio_seguro_screen.dart';
+import 'central_auxilio_screen.dart';
+import 'citizen_dashboard_screen.dart';
+import 'domina_tu_app_screen.dart';
 import '../widgets/sos_dialog.dart';
 import '../../../common/styles/app_colors.dart';
 import '../../../services/theme_service.dart';
@@ -340,7 +345,11 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
           ),
           drawer: CustomCitizenDrawer(
             selectedIndex: _selectedIndex,
-            onIndexChanged: _handleNavIndexChanged,
+            onIndexChanged: (index) {
+              setState(() {
+                _selectedIndex = index;
+              });
+            },
             scaffoldContext: context,
           ),
                     body: Column(
@@ -352,7 +361,11 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
               Expanded(
                 child: _CitizenHomeScreenBody(
                   selectedIndex: _selectedIndex,
-                  onIndexChanged: _handleNavIndexChanged,
+                  onIndexChanged: (index) {
+                    setState(() {
+                      _selectedIndex = index;
+                    });
+                  },
                 ),
               ),
             ],
@@ -530,54 +543,41 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
     );
   }
 
-  void _handleNavIndexChanged(int index) {
-    setState(() {
-      switch (index) {
-        case 0:
-        case 1:
-        case 2:
-          _selectedIndex = 0; // Pilar 1: Búsqueda (Desaparecidos + Localizados)
-          break;
-        case 3:
-        case 5:
-          _selectedIndex = 1; // Pilar 2: Reportar / Orientación
-          break;
-        case 4:
-          _selectedIndex = 2; // Pilar 3: Mi Familia Segura
-          break;
-        case 6:
-        case 9:
-          _selectedIndex = 3; // Pilar 4: Ayuda & Comisarías Unificado
-          break;
-        case 8:
-          _selectedIndex = 4; // Acerca de la Plataforma
-          break;
-        case 7:
-          _selectedIndex = 5; // Buzón de Sugerencias
-          break;
-        default:
-          _selectedIndex = index.clamp(0, 5);
-      }
-    });
-  }
-
   int _getDockIndex(int screenIndex) {
     switch (screenIndex) {
       case 0:
-        return 0; // Búsqueda (Desaparecidos + Localizados)
+        return 0; // Inicio (Dashboard)
       case 1:
-        return 1; // Reportar Desaparición
-      case 2:
+        return 1; // Buscar (Personas Desaparecidas)
+      case 4:
         return 2; // Mi Familia Segura
-      case 3:
-        return 3; // Ayuda y Comisarías Unificado
+      case 6:
+        return 3; // Buscar Mi Comisaría (Mapa GPS)
+      case 9:
+        return 4; // Directorio Seguro (Agenda PNP & CEM)
       default:
-        return -1; // Páginas secundarias (Acerca de, Sugerencias)
+        return -1; // Otros módulos (Encontrados, Guías, Domina tu App, Sugerencias, Acerca de)
     }
   }
 
   void _onDockItemTapped(int dockIndex) {
-    setState(() => _selectedIndex = dockIndex);
+    switch (dockIndex) {
+      case 0:
+        setState(() => _selectedIndex = 0);
+        break;
+      case 1:
+        setState(() => _selectedIndex = 1);
+        break;
+      case 2:
+        setState(() => _selectedIndex = 4); // Mi Familia Segura
+        break;
+      case 3:
+        setState(() => _selectedIndex = 6); // Buscar Mi Comisaría (Mapa GPS)
+        break;
+      case 4:
+        setState(() => _selectedIndex = 9); // Directorio Seguro (Agenda PNP & CEM)
+        break;
+    }
   }
 
   Widget _buildAlToqueBottomNav(BuildContext context, bool isDark) {
@@ -585,28 +585,34 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
     final navItems = [
       AlToqueNavItem(
-        label: isQuechua ? 'Maskay' : 'Búsqueda',
-        activeIcon: Icons.person_search_rounded,
-        inactiveIcon: Icons.person_search_rounded,
-        activeColor: const Color(0xFFEF4444), // Rojo Alerta Urgente
+        label: isQuechua ? 'Qallariy' : 'Inicio',
+        activeIcon: Icons.home_rounded,
+        inactiveIcon: Icons.home_rounded,
+        activeColor: const Color(0xFF3B82F6), // Azul Neón Eléctrico
       ),
       AlToqueNavItem(
-        label: isQuechua ? 'Willakuy' : 'Reportar',
-        activeIcon: Icons.add_alert_rounded,
-        inactiveIcon: Icons.add_alert_rounded,
-        activeColor: const Color(0xFFF59E0B), // Ámbar Urgente
+        label: isQuechua ? 'Maskay' : 'Buscar',
+        activeIcon: Icons.person_search_rounded,
+        inactiveIcon: Icons.person_search_rounded,
+        activeColor: const Color(0xFFEF4444), // Rojo Neón Alerta
       ),
       AlToqueNavItem(
         label: isQuechua ? 'Ayllu' : 'Mi Familia',
         activeIcon: Icons.family_restroom_rounded,
         inactiveIcon: Icons.family_restroom_rounded,
-        activeColor: const Color(0xFF10B981), // Verde Esmeralda Familiar
+        activeColor: const Color(0xFFEAB308), // Amarillo Cálido Neón Familiar
       ),
       AlToqueNavItem(
-        label: isQuechua ? 'Yanapay' : 'Ayuda 24/7',
-        activeIcon: Icons.support_agent_rounded,
-        inactiveIcon: Icons.support_agent_rounded,
-        activeColor: const Color(0xFF38BDF8), // Azul Neón Auxilio
+        label: isQuechua ? 'Kumisariya' : 'Comisaría',
+        activeIcon: Icons.local_police_rounded,
+        inactiveIcon: Icons.local_police_rounded,
+        activeColor: const Color(0xFF0D9488), // Teal Neón Policial
+      ),
+      AlToqueNavItem(
+        label: isQuechua ? 'Directorio' : 'Directorio',
+        activeIcon: Icons.contact_phone_rounded,
+        inactiveIcon: Icons.contact_phone_rounded,
+        activeColor: const Color(0xFF6366F1), // Índigo Neón Institucional
       ),
     ];
 
@@ -624,37 +630,53 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
     if (isQuechua) {
       switch (selectedIndex) {
         case 0:
-          return 'MASKAY • ALERTA PERÚ';
+          return 'QALLARIY • ALERTA PERÚ';
         case 1:
-          return 'WILLAKUY • REPORTAR';
+          return 'CHINKASQAKUNA';
         case 2:
-          return 'AYLLU WAQAYCHAY';
+          return 'TARISQAKUNA';
         case 3:
-          return 'YANAPAY • COMISARÍAS';
+          return 'YACHAY GUÍAKUNA';
         case 4:
-          return 'SISTEMAMANTA';
+          return 'AYLLU WAQAYCHAY';
         case 5:
+          return 'APP YACHAY';
+        case 6:
+          return 'KUMISARIYA GPS';
+        case 7:
           return 'SUGERENCIAKUNA';
+        case 8:
+          return 'SISTEMAMANTA';
+        case 9:
+          return 'DIRECTORIO DE AUXILIO';
         default:
-          return 'MASKAY • ALERTA PERÚ';
+          return 'QALLARIY • ALERTA PERÚ';
       }
     }
 
     switch (selectedIndex) {
       case 0:
-        return 'BÚSQUEDA • ALERTA PERÚ';
+        return 'INICIO • ALERTA PERÚ';
       case 1:
-        return 'REPORTAR DESAPARICIÓN';
+        return 'DESAPARECIDOS';
       case 2:
-        return 'MI FAMILIA SEGURA';
+        return 'LOCALIZADOS';
       case 3:
-        return 'AYUDA Y COMISARÍAS';
+        return 'GUÍAS Y VIDEOS';
       case 4:
-        return 'ACERCA DE LA PLATAFORMA';
+        return 'MI FAMILIA SEGURA';
       case 5:
-        return 'BUZÓN DE SUGERENCIAS';
+        return 'GUÍA INTERACTIVA';
+      case 6:
+        return 'COMISARÍA GPS';
+      case 7:
+        return 'SUGERENCIAS';
+      case 8:
+        return 'INSTITUCIONAL';
+      case 9:
+        return 'DIRECTORIO DE AUXILIO';
       default:
-        return 'BÚSQUEDA • ALERTA PERÚ';
+        return 'INICIO • ALERTA PERÚ';
     }
   }
 }
@@ -678,18 +700,30 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
     return LazyIndexedStack(
       index: widget.selectedIndex,
       builders: [
-        // Index 0: Pilar 1 - Búsqueda Unificada (Desaparecidos + Localizados con switch)
+        // Index 0: Dashboard Principal
+        (context) => CitizenDashboardScreen(
+          onNavigateToModule: (int targetIndex) {
+            widget.onIndexChanged(targetIndex);
+          },
+        ),
+        // Index 1: Personas Desaparecidas (Carga sólo al pulsar 'Buscar')
         (context) => const ViewMissingScreen(),
-        // Index 1: Pilar 2 - Reportar Desaparición y Orientación IA
+        // Index 2: Personas Encontradas (Carga sólo al pulsar 'Encontrados')
+        (context) => const ViewFoundScreen(),
+        // Index 3: Guías Educativas (con videos didácticos oficiales)
         (context) => ReportMissingScreen(onNavigateToTab: widget.onIndexChanged),
-        // Index 2: Pilar 3 - Mi Familia Segura (Carnet SOS)
+        // Index 4: Mi Familia Segura (Kit Preventivo)
         (context) => const MiFamiliaScreen(),
-        // Index 3: Pilar 4 - Ayuda & Comisarías Unificado (Líneas 114/105/100 + Mapa + Directorio)
-        (context) => const AyudaComisariasScreen(),
-        // Index 4: Acerca de la Plataforma
-        (context) => const AboutScreen(),
-        // Index 5: Buzón de Sugerencias
+        // Index 5: Domina tu App (Inducción Interactiva)
+        (context) => DominaTuAppScreen(onNavigateToModule: widget.onIndexChanged),
+        // Index 6: Buscar Mi Comisaría (con mapa interactivo y radar GPS en vivo)
+        (context) => const ComisariasScreen(isActive: true),
+        // Index 7: Sugerencias
         (context) => FeedbackScreen(onBack: () => widget.onIndexChanged(0)),
+        // Index 8: Acerca de la Plataforma
+        (context) => const AboutScreen(),
+        // Index 9: Directorio Seguro (con Agenda Policial y Directorio CEM)
+        (context) => const DirectorioSeguroScreen(),
       ],
     );
   }
