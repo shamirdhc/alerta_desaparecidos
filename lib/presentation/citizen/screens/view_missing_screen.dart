@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:alerta_desaparecidos/helpers/share_helper.dart';
 import 'missing_person_details_screen.dart';
+import 'alerta_amber_screen.dart';
 import '../../../common/assets/app_assets.dart';
 import 'full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
@@ -24,9 +25,9 @@ import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_imag
 
 enum MissingQuickFilter {
   todos,
-  alertasAmber, // Alertas AMBER Oficiales D.L. 1428 (Difusión Masiva)
   menores,      // Menores de Edad (Notas de Alerta)
   mujeres,      // Mujeres (Notas de Alerta)
+  hombres,      // Hombres (Notas de Alerta)
   recientes48h, // Últimas 48 Horas (Fase Crítica)
   miProvincia,
   miDepartamento,
@@ -628,8 +629,6 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
           targetProv: _userProvincia!,
         );
       }).toList();
-    } else if (_currentQuickFilter == MissingQuickFilter.alertasAmber) {
-      listToDisplay = listToDisplay.where((d) => d.isAlertaAmber).toList();
     } else if (_currentQuickFilter == MissingQuickFilter.menores) {
       listToDisplay = listToDisplay.where((d) {
         final age = d.edadCalculada ?? _calculateAge(d.fechaNacimiento);
@@ -639,6 +638,11 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       listToDisplay = listToDisplay.where((d) {
         final s = (d.sexo ?? '').trim().toLowerCase();
         return s == 'femenino' || s == 'f' || s == 'mujer';
+      }).toList();
+    } else if (_currentQuickFilter == MissingQuickFilter.hombres) {
+      listToDisplay = listToDisplay.where((d) {
+        final s = (d.sexo ?? '').trim().toLowerCase();
+        return s == 'masculino' || s == 'm' || s == 'hombre';
       }).toList();
     } else if (_currentQuickFilter == MissingQuickFilter.recientes48h) {
       final now = DateTime.now();
@@ -1113,27 +1117,50 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
             ),
           ),
 
-          // 🚨 Fila de Filtros Rápidos Oficiales (Alertas AMBER D.L. 1428, Todos, Menores, Mujeres, 48H)
+          // 📢 Aviso informativo: Módulo Alerta AMBER separado e independiente
+          InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AlertaAmberScreen()),
+              );
+            },
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFF59E0B)),
+              ),
+              child: Row(
+                children: [
+                  Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
+                  const SizedBox(width: 7),
+                  const Expanded(
+                    child: Text(
+                      '¿Buscas casos en Alerta AMBER (D.L. 1428)? Ver módulo exclusivo aquí ↗',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF92400E),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF92400E)),
+                ],
+              ),
+            ),
+          ),
+
+          // 📋 Filtros del Padrón General Oficial (Todos, Menores, Mujeres, Hombres, 48H)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
             child: Row(
               children: [
-                _buildFilterChip(
-                  label: strings.isQuechua ? '🚨 AMBER WILLAY' : '🚨 Alertas AMBER',
-                  customLeading: Image.asset(AppAssets.badgeAmberAlert, width: 14, height: 14),
-                  isActive: _currentQuickFilter == MissingQuickFilter.alertasAmber,
-                  badgeColor: const Color(0xFFF59E0B),
-                  onTap: () {
-                    setState(() {
-                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.alertasAmber
-                          ? MissingQuickFilter.todos
-                          : MissingQuickFilter.alertasAmber;
-                      _cachedFilteredList = null;
-                    });
-                  },
-                ),
-                const SizedBox(width: 6),
                 _buildFilterChip(
                   label: strings.allOption,
                   icon: Icons.grid_view_rounded,
@@ -1141,6 +1168,51 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                   onTap: () {
                     setState(() {
                       _currentQuickFilter = MissingQuickFilter.todos;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? 'Erqekuna' : 'Menores de Edad',
+                  icon: Icons.child_care_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.menores,
+                  badgeColor: const Color(0xFF38BDF8),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.menores
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.menores;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? 'Warmikuna' : 'Mujeres',
+                  icon: Icons.female_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.mujeres,
+                  badgeColor: const Color(0xFFEC4899),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.mujeres
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.mujeres;
+                      _cachedFilteredList = null;
+                    });
+                  },
+                ),
+                const SizedBox(width: 6),
+                _buildFilterChip(
+                  label: strings.isQuechua ? 'Qharikuna' : 'Hombres',
+                  icon: Icons.male_rounded,
+                  isActive: _currentQuickFilter == MissingQuickFilter.hombres,
+                  badgeColor: const Color(0xFF3B82F6),
+                  onTap: () {
+                    setState(() {
+                      _currentQuickFilter = _currentQuickFilter == MissingQuickFilter.hombres
+                          ? MissingQuickFilter.todos
+                          : MissingQuickFilter.hombres;
                       _cachedFilteredList = null;
                     });
                   },
@@ -1458,17 +1530,11 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     ),
                   ),
                   const SizedBox(width: 6),
-                  if (desaparecido.isAlertaAmber) ...[
-                    Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
-                    const SizedBox(width: 4),
-                  ],
                   Expanded(
                     child: Text(
-                      desaparecido.isAlertaAmber
-                          ? (strings.isQuechua ? '🚨 ALERTA AMBER PERÚ (D.L. 1428)' : '🚨 ALERTA AMBER (D.L. 1428)')
-                          : (isMinor
-                              ? (strings.isQuechua ? '• ERQE • NOTA DE ALERTA' : '• NOTA DE ALERTA • MENOR DE EDAD')
-                              : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • NOTA DE ALERTA PNP')),
+                      isMinor
+                          ? (strings.isQuechua ? '• ERQE • NOTA DE ALERTA' : '• NOTA DE ALERTA • MENOR DE EDAD')
+                          : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • NOTA DE ALERTA PNP'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
@@ -1574,41 +1640,8 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                           const SizedBox(width: 5),
                         ],
 
-                        // Distintivo Oficial: Alerta AMBER (D.L. 1428) o Nota de Alerta Menor
-                        if (desaparecido.isAlertaAmber)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                              border: Border.all(color: const Color(0xFFFDE68A), width: 1),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Image.asset(AppAssets.badgeAmberAlert, width: 14, height: 14),
-                                const SizedBox(width: 3.5),
-                                const Text(
-                                  'ALERTA AMBER',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        else if (isMinor)
+                        // Distintivo Oficial: Nota de Alerta Menor
+                        if (isMinor)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                             decoration: BoxDecoration(

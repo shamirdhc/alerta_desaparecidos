@@ -10,6 +10,7 @@ import '../../../services/spectator_mode_service.dart';
 import '../../../services/logout_service.dart';
 import '../../screens/welcome_screen.dart';
 import 'view_missing_screen.dart';
+import 'alerta_amber_screen.dart';
 import 'view_found_screen.dart';
 import 'report_missing_screen.dart';
 import 'feedback_screen.dart';
@@ -649,6 +650,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
           return 'SISTEMAMANTA';
         case 9:
           return 'DIRECTORIO DE AUXILIO';
+        case 10:
+          return 'AMBER WILLAKUY (D.L. 1428)';
         default:
           return 'QALLARIY • ALERTA PERÚ';
       }
@@ -675,6 +678,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
         return 'INSTITUCIONAL';
       case 9:
         return 'DIRECTORIO DE AUXILIO';
+      case 10:
+        return 'ALERTAS AMBER (D.L. 1428)';
       default:
         return 'INICIO • ALERTA PERÚ';
     }
@@ -724,6 +729,10 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
         (context) => const AboutScreen(),
         // Index 9: Directorio Seguro (con Agenda Policial y Directorio CEM)
         (context) => const DirectorioSeguroScreen(),
+        // Index 10: Módulo Exclusivo e Independiente: Alertas AMBER Perú (D.L. N° 1428)
+        (context) => AlertaAmberScreen(
+          onNavigateToGeneralCatalog: () => widget.onIndexChanged(1),
+        ),
       ],
     );
   }
@@ -1211,20 +1220,13 @@ class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
                         _buildModernDrawerItem(
                           icon: Icons.campaign_rounded,
                           text: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER Perú',
-                          index: -1,
+                          index: 10,
                           animationIndex: 1,
                           badgeText: 'D.L. 1428',
                           badgeColor: const Color(0xFFF59E0B),
                           onTap: () {
                             Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const ViewMissingScreen(
-                                  initialFilter: MissingQuickFilter.alertasAmber,
-                                ),
-                              ),
-                            );
+                            widget.onIndexChanged(10);
                           },
                         ),
                         _buildModernDrawerItem(

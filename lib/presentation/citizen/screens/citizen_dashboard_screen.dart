@@ -11,7 +11,6 @@ import '../../../common/assets/app_assets.dart';
 import '../../common_widgets/glass_container.dart';
 import '../../common_widgets/scale_on_tap.dart';
 import 'directorio_cem_screen.dart';
-import 'view_missing_screen.dart';
 import '../widgets/sos_dialog.dart';
 
 class CitizenDashboardScreen extends StatefulWidget {
@@ -37,6 +36,15 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
 
   // 🏛️ Lista estructurada y agrupada de módulos con distintivos oficiales de alta fidelidad
   List<DashboardModule> _getModules(AppStrings s) => [
+    DashboardModule(
+      title: s.isQuechua ? 'AMBER\nWillakuy' : 'Alertas\nAMBER',
+      subtitle: s.isQuechua ? 'Utqay maskay (D.L. 1428)' : 'Emergencias D.L. 1428',
+      icon: FontAwesomeIcons.bullhorn,
+      color: const Color(0xFFD97706), // Gold Amber
+      badgeText: 'D.L. 1428',
+      index: 10,
+      assetIcon: AppAssets.badgeAmberAlert,
+    ),
     DashboardModule(
       title: s.isQuechua ? 'Chinkasqa\nRunakuna' : 'Personas\nDesaparecidas',
       subtitle: s.isQuechua ? 'Kunan kasqankuna' : 'Padrón General PNP',
@@ -344,14 +352,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   Widget _buildAmberAlertEmergencyBanner(bool isDark, AppStrings s) {
     return ScaleOnTap(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => const ViewMissingScreen(
-              initialFilter: MissingQuickFilter.alertasAmber,
-            ),
-          ),
-        );
+        widget.onNavigateToModule(10);
       },
       child: Container(
         width: double.infinity,
