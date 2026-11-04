@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../services/gps_location_service.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/assets/app_assets.dart';
 import '../../../core/services/analytics_telemetry_service.dart';
 
 class SosDialog extends StatefulWidget {
@@ -271,6 +272,7 @@ class _SosDialogState extends State<SosDialog> {
               Expanded(
                 child: _buildEmergencyPhoneCard(
                   number: '105',
+                  assetIcon: AppAssets.iconLinea105,
                   title: 'Central de Emergencias 105',
                   subtitle: 'Central de Emergencias',
                   icon: Icons.local_police_rounded,
@@ -282,6 +284,7 @@ class _SosDialogState extends State<SosDialog> {
               Expanded(
                 child: _buildEmergencyPhoneCard(
                   number: '114',
+                  assetIcon: AppAssets.iconLinea114,
                   title: 'Desaparecidos',
                   subtitle: 'Central Telefónica 105',
                   icon: Icons.person_search_rounded,
@@ -308,6 +311,7 @@ class _SosDialogState extends State<SosDialog> {
               Expanded(
                 child: _buildEmergencyPhoneCard(
                   number: '100',
+                  assetIcon: AppAssets.iconLinea100,
                   title: 'Línea 100',
                   subtitle: 'Violencia Familiar / MIMP',
                   icon: Icons.volunteer_activism_rounded,
@@ -327,6 +331,7 @@ class _SosDialogState extends State<SosDialog> {
     required String title,
     required String subtitle,
     required IconData icon,
+    String? assetIcon,
     required Color color,
     required VoidCallback onTap,
   }) {

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../services/mi_familia_service.dart';
+import '../../../common/assets/app_assets.dart';
 import '../../../services/mi_familia_pdf_service.dart';
 import '../../../services/gps_location_service.dart';
 import '../../common_widgets/glass_container.dart';
@@ -1064,27 +1065,53 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
 
           // Lista de familiares o vacío
           if (familiares.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: AppAssets.tacticalCard(
+                  texturePath: AppAssets.textureGuilloche,
+                  overlayColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  padding: const EdgeInsets.all(20),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.family_restroom_rounded, size: 72, color: Colors.grey.withOpacity(0.4)),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: Image.asset(
+                          AppAssets.mockupCarnetSos3D,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         strings.noFamilyMembersYet,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         strings.isQuechua
                             ? 'Willaykunapas fotokunapas celularkillaypimi kashan. Pipas chinkaptinqa PDF aficheta ruwaspa usqhaylla Polisiyata willayta atinki.'
-                            : 'Tus datos y fotos se guardan exclusivamente en tu celular. En caso de extravío, podrás generar un afiche en PDF y alertar a la Policía en segundos.',
+                            : 'Genera carnets de bolsillo en PDF con código QR y foto HD para tus hijos o adultos mayores. Listos para actuar en la Hora Dorada.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: () => _showAddEditDialog(),
+                        icon: const Icon(Icons.add_moderator_rounded, color: Colors.white, size: 20),
+                        label: const Text('Crear Primer Carnet SOS', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0D9488),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
                       ),
                     ],
                   ),

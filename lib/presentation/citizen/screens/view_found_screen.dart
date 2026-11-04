@@ -12,6 +12,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:alerta_desaparecidos/helpers/share_helper.dart';
 import 'found_person_details_screen.dart';
+import '../../../common/assets/app_assets.dart';
 import 'full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/scale_on_tap.dart';
@@ -533,51 +534,14 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
 
                     if (vm.desaparecidos.isEmpty &&
                         vm.state != RequestState.Loading) {
-                      return Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(24.0),
-                          padding: const EdgeInsets.all(24.0),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: isDark ? Colors.white.withValues(alpha: 0.10) : AppColors.borderSubtle,
-                              width: 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.sentiment_neutral_rounded,
-                                color: Color(0xFF10B981),
-                                size: 48,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                strings.noFoundPersonsFound,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF064E3B),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _searchController.text.isNotEmpty
-                                    ? (strings.isQuechua
-                                        ? 'Manam kaywan kuskachasqa kanchu: "${_searchController.text}".'
-                                        : 'No hay registros coincidentes con "${_searchController.text}".')
-                                    : strings.noRecordsInDept,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      return AppAssets.emptyStateView(
+                        title: strings.noFoundPersonsFound,
+                        subtitle: _searchController.text.isNotEmpty
+                            ? (strings.isQuechua
+                                ? 'Manam kaywan kuskachasqa kanchu: "${_searchController.text}".'
+                                : 'No hay registros coincidentes con "${_searchController.text}".')
+                            : strings.noActiveCasesFilter,
+                        illustrationPath: AppAssets.illustrationCasoResuelto,
                       );
                     }
 

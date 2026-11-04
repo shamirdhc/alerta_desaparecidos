@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:alerta_desaparecidos/helpers/share_helper.dart';
 import 'missing_person_details_screen.dart';
+import '../../../common/assets/app_assets.dart';
 import 'full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
@@ -756,51 +757,16 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
 
                     if (listToDisplay.isEmpty &&
                         vm.state != RequestState.Loading) {
-                      return Center(
-                        child: Container(
-                          margin: const EdgeInsets.all(24.0),
-                          padding: const EdgeInsets.all(24.0),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: AppColors.borderSubtle,
-                              width: 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.search_off_rounded,
-                                color: Colors.grey.shade400,
-                                size: 48,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                strings.noActiveCasesFound,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.policeNavy,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _searchController.text.isNotEmpty
-                                    ? (strings.isQuechua
-                                        ? 'Manam kaywan kuskachasqa kanchu: "${_searchController.text}".'
-                                        : 'No hay registros coincidentes con "${_searchController.text}".')
-                                    : strings.noActiveCasesFilter,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: Colors.grey.shade600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      return AppAssets.emptyStateView(
+                        title: strings.noActiveCasesFound,
+                        subtitle: _searchController.text.isNotEmpty
+                            ? (strings.isQuechua
+                                ? 'Manam kaywan kuskachasqa kanchu: "${_searchController.text}".'
+                                : 'No hay registros coincidentes con "${_searchController.text}". Intenta con otro término o limpia los filtros.')
+                            : strings.noActiveCasesFilter,
+                        illustrationPath: AppAssets.illustrationSinResultados,
+                        actionLabel: _searchController.text.isNotEmpty ? 'Limpiar Búsqueda' : null,
+                        onAction: _searchController.text.isNotEmpty ? _clearSearch : null,
                       );
                     }
 
@@ -972,12 +938,12 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.phone, color: Colors.white, size: 14),
-                      SizedBox(width: 5),
-                      Text(
+                      Image.asset(AppAssets.iconLinea114, width: 17, height: 17),
+                      const SizedBox(width: 5),
+                      const Text(
                         '114',
                         style: TextStyle(
                           color: Colors.white,
