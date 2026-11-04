@@ -956,29 +956,38 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 const SizedBox(width: 8),
 
-                // 2. Botón Secundario: Nota de Alerta Policial Oficial (Directo)
+                // 2. Botón Secundario: Afiche Oficial AMBER Cuadrado (Directo en App)
                 Expanded(
                   child: SizedBox(
                     height: 38,
                     child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final uri = Uri.parse(caso.urlNotaAlertaOficial);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      onPressed: () {
+                        final aficheUrl = caso.imagenFichaUrl ?? caso.fotoUrl;
+                        if (aficheUrl != null && aficheUrl.isNotEmpty) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FullScreenImageScreen(
+                                imageUrl: aficheUrl,
+                                fallbackImageUrl: caso.fotoUrl,
+                                heroTag: 'amber_afiche_',
+                              ),
+                            ),
+                          );
                         }
                       },
-                      icon: const Icon(Icons.campaign_rounded, size: 15, color: Color(0xFF2563EB)),
+                      icon: const Icon(Icons.campaign_rounded, size: 15, color: Color(0xFFDC2626)),
                       label: const Text(
-                        'Alerta PNP ↗',
+                        'Afiche AMBER',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF2563EB),
+                          color: Color(0xFFDC2626),
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
+                        side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
