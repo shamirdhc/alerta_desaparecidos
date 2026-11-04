@@ -77,6 +77,7 @@ Widget buildWebOrNativeImage({
     width: width,
     height: height,
     fit: fit,
+    filterQuality: FilterQuality.high,
     memCacheWidth: memCacheWidth,
     memCacheHeight: memCacheHeight,
     placeholder: (context, url) => placeholder ?? const SizedBox.shrink(),
