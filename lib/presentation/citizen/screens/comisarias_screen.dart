@@ -14,6 +14,7 @@ import 'package:alerta_desaparecidos/services/gps_location_service.dart';
 import 'package:alerta_desaparecidos/services/comisaria_matcher_service.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
 import 'package:alerta_desaparecidos/common/localization/app_strings.dart';
+import 'package:alerta_desaparecidos/common/assets/app_assets.dart';
 
 class ComisariasScreen extends StatefulWidget {
   final bool isActive;
@@ -1278,7 +1279,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
           children: [
             // Barra Superior de Dependencias Policiales Cercanas
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFF0F172A).withOpacity(0.94),
                 borderRadius: BorderRadius.circular(20),
@@ -1294,7 +1294,22 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                   ),
                 ],
               ),
-              child: Row(
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: 0.12,
+                      child: Image.asset(
+                        AppAssets.textureTacticalDots,
+                        fit: BoxFit.cover,
+                        repeat: ImageRepeat.repeat,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
                 children: [
                   // Botón Volver o Insignia PNP
                   if (Navigator.of(context).canPop())
@@ -1413,6 +1428,9 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                 ],
               ),
             ),
+          ],
+        ),
+      ),
 
             const SizedBox(height: 8),
 
@@ -2061,7 +2079,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A).withOpacity(0.96),
         borderRadius: BorderRadius.circular(18),
@@ -2079,7 +2096,22 @@ class _ComisariasScreenState extends State<ComisariasScreen>
           ),
         ],
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: isSelected ? 0.20 : 0.10,
+              child: Image.asset(
+                AppAssets.textureTacticalDots,
+                fit: BoxFit.cover,
+                repeat: ImageRepeat.repeat,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
+            child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2433,10 +2465,12 @@ class _ComisariasScreenState extends State<ComisariasScreen>
           ),
         ],
       ),
-    );
+            ),
+          ],
+        ),
+      );
   }
 
-  /// Botón flotante para actualización manual de GPS (claramente visible e intuitivo)
   Widget _buildLocationFab() {
     return Material(
       color: Colors.transparent,

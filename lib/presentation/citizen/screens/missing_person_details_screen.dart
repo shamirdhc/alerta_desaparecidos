@@ -23,6 +23,7 @@ import 'comisarias_screen.dart';
 import 'agenda_policial.dart';
 import '../../../common/localization/app_strings.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_image.dart';
+import '../../../common/assets/app_assets.dart';
 
 class MissingPersonDetailsScreen extends StatefulWidget {
   final Desaparecido desaparecido;
@@ -186,6 +187,67 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                             color: Colors.grey[600],
                           ),
                           textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Mockup 3D del Afiche Digital Oficial
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    height: 145,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Image.asset(
+                            AppAssets.mockupAficheDigital,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.88),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.verified_rounded, color: Color(0xFFF59E0B), size: 14),
+                                SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Afiche Oficial 3D • Formato de alta difusión con QR activo',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -1616,6 +1678,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       _buildCompactIdentityCard(isFound, primaryColor, strings),
                       const SizedBox(height: 12),
 
+                      // 2.5 BANNER DIFUSIÓN: AFICHE DIGITAL OFICIAL 3D
+                      _buildAficheDigitalBanner(isDark),
+                      const SizedBox(height: 12),
+
                       // 3. BARRA DE ACCIÓN RÁPIDA (APORTAR PISTA ANÓNIMA)
                       _buildCompactActionStrip(strings),
                       const SizedBox(height: 14),
@@ -1658,27 +1724,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
     if (!hasFoto && !hasFicha) {
       return Container(
-        height: 180,
+        height: 220,
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.white.withOpacity(0.12)),
         ),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.person_search_rounded, size: 48, color: Colors.white60),
-            SizedBox(height: 8),
-            Text(
-              'Fotografía en procesamiento',
-              style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
+        clipBehavior: Clip.antiAlias,
+        child: _buildAficheMockupSlide(isDark, primaryColor),
       );
     }
 
-    final int slideCount = (hasFoto && hasFicha) ? 2 : (!hasFoto && hasFicha ? 2 : 1);
+    final int slideCount = 2; // Siempre permite alternar entre Rostro y Afiche (Oficial o Mockup 3D)
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1762,7 +1818,11 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                         }
                       }
                       if (hasFoto && !hasFicha) {
-                        return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
+                        if (index == 0) {
+                          return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
+                        } else {
+                          return _buildAficheMockupSlide(isDark, primaryColor);
+                        }
                       }
                       // !hasFoto && hasFicha
                       if (index == 0) {
@@ -1817,6 +1877,11 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         widget.desaparecido.imagenFichaUrl!.trim().isNotEmpty &&
         widget.desaparecido.imagenFichaUrl != widget.desaparecido.fotoUrl;
 
+    if (_currentPage == 1 && !hasFicha) {
+      _shareDetails();
+      return;
+    }
+
     String? targetImg;
     String? fallbackImg;
 
@@ -1847,6 +1912,173 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         ),
       );
     }
+  }
+
+  /// Slide interactivo con mockup 3D de alta definición del afiche digital
+  Widget _buildAficheMockupSlide(bool isDark, MaterialColor primaryColor) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _shareDetails,
+      child: Container(
+        width: double.infinity,
+        height: double.infinity,
+        color: const Color(0xFF0F172A),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              AppAssets.mockupAficheDigital,
+              fit: BoxFit.cover,
+            ),
+            Positioned(
+              bottom: 10,
+              left: 10,
+              right: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.82),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white24, width: 0.8),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 14),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Afiche Digital Oficial 3D • Toca para compartir',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tarjeta / Banner interactivo del Afiche Digital Oficial 3D para difusión en redes
+  Widget _buildAficheDigitalBanner(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _shareDetails,
+        child: Stack(
+          children: [
+            SizedBox(
+              height: 120,
+              width: double.infinity,
+              child: Image.asset(
+                AppAssets.mockupAficheDigital,
+                fit: BoxFit.cover,
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.82),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 10,
+              left: 12,
+              right: 12,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0284C7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.qr_code_2_rounded, color: Colors.white, size: 14),
+                        SizedBox(width: 4),
+                        Text(
+                          'AFICHE 3D',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Afiche de Búsqueda con QR activo • Difusión urgente',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white54, width: 0.8),
+                    ),
+                    child: const Row(
+                      children: [
+                        Text(
+                          'Compartir',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 10),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildPhotoHeroSlide(String photoUrl, bool isDark, MaterialColor primaryColor) {
