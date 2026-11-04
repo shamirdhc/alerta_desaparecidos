@@ -90,18 +90,20 @@ class Desaparecido extends Equatable {
 
   /// URL canónica al portal oficial de la PNP distinguiendo Alerta AMBER de Nota de Alerta ordinaria
   String get urlNotaAlertaOficial {
-    if (notaAlertaUrl != null && notaAlertaUrl!.trim().isNotEmpty) {
-      return notaAlertaUrl!;
-    }
     final rawCode = (id?.replaceFirst('pnp_', '').replaceAll('_', '') ?? '').trim();
     final formattedCode = rawCode.isNotEmpty
         ? (rawCode.toLowerCase().endsWith('%3d') ? rawCode : '$rawCode%3d')
         : '';
-    if (isAlertaAmber && formattedCode.isNotEmpty) {
-      final path = isMenor ? 'nota_alerta_menor' : 'nota_alerta_mujer';
-      return 'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/$path/$formattedCode';
+    if (isAlertaAmber) {
+      if (portalUrl != null && portalUrl!.trim().isNotEmpty) return portalUrl!;
+      if (formattedCode.isNotEmpty) {
+        return 'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta/$formattedCode';
+      }
     }
-    if (portalUrl != null && portalUrl!.trim().isNotEmpty && !portalUrl!.contains('/alerta/')) {
+    if (notaAlertaUrl != null && notaAlertaUrl!.trim().isNotEmpty) {
+      return notaAlertaUrl!;
+    }
+    if (portalUrl != null && portalUrl!.trim().isNotEmpty) {
       return portalUrl!;
     }
     final rawDni = (dni ?? rawCode).trim();

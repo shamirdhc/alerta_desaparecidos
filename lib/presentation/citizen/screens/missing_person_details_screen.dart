@@ -1768,8 +1768,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 Expanded(
                   child: _buildImagePillTab(
                     index: 1,
-                    icon: Icons.assignment_rounded,
-                    label: 'Afiche de Alerta',
+                    icon: widget.desaparecido.isAlertaAmber ? Icons.campaign_rounded : Icons.assignment_rounded,
+                    label: widget.desaparecido.isAlertaAmber ? 'Afiche AMBER PNP' : 'Afiche de Alerta',
                     isSelected: _currentPage == 1,
                     isDark: isDark,
                   ),

@@ -649,7 +649,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 // Fotografía en Primer Plano (Aspect Ratio 3:4)
                 GestureDetector(
                   onTap: () {
-                    final photoUrl = caso.fotoUrl ?? caso.imagenFichaUrl;
+                    final photoUrl = caso.imagenFichaUrl ?? caso.fotoUrl;
                     if (photoUrl != null && photoUrl.isNotEmpty) {
                       Navigator.push(
                         context,
@@ -967,9 +967,9 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                           await launchUrl(uri, mode: LaunchMode.externalApplication);
                         }
                       },
-                      icon: const Icon(Icons.description_rounded, size: 15, color: Color(0xFF2563EB)),
+                      icon: const Icon(Icons.campaign_rounded, size: 15, color: Color(0xFF2563EB)),
                       label: const Text(
-                        'Nota PNP ↗',
+                        'Alerta PNP ↗',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
