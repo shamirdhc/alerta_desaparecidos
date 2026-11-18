@@ -445,12 +445,23 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
   // Modal interactivo y ágil: ¿Lo viste? Aportar pista confidencial a la PNP
   Future<void> _showReportSightingModal() async {
+    final strings = AppStrings.of(context);
     final TextEditingController lugarController = TextEditingController();
     final TextEditingController detallesController = TextEditingController();
     final TextEditingController contactoController = TextEditingController();
     String momentoSeleccionado = 'Hoy';
     bool isLocating = false;
     bool isSubmitting = false;
+    String? validationError;
+    bool lugarHasError = false;
+    bool detallesHasError = false;
+
+    final opcionesMomento = [
+      {'id': 'Hoy', 'label': strings.isQuechua ? 'Kunan' : 'Hoy'},
+      {'id': 'Ayer', 'label': strings.isQuechua ? 'Qayna' : 'Ayer'},
+      {'id': 'Esta semana', 'label': strings.isQuechua ? 'Kay simana' : 'Esta semana'},
+      {'id': 'Hace días', 'label': strings.isQuechua ? 'Ñawpaq' : 'Hace días'},
+    ];
 
     await showModalBottomSheet(
       context: context,
@@ -512,19 +523,21 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
+                              children: [
                                 Text(
-                                  'Aportar Pista Confidencial',
-                                  style: TextStyle(
+                                  strings.isQuechua ? 'Pakasqa Pista Quy' : 'Aportar Pista Confidencial',
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF0F172A),
                                   ),
                                 ),
-                                SizedBox(height: 2),
+                                const SizedBox(height: 2),
                                 Text(
-                                  'Tu aporte ayuda en la búsqueda comunitaria',
-                                  style: TextStyle(
+                                  strings.isQuechua
+                                      ? 'Yanapayniyki maskaypi ancha allinmi'
+                                      : 'Tu aporte ayuda en la búsqueda comunitaria',
+                                  style: const TextStyle(
                                     fontSize: 12.5,
                                     color: Color(0xFF64748B),
                                   ),
@@ -545,13 +558,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           border: Border.all(color: const Color(0xFFBBF7D0)),
                         ),
                         child: Row(
-                          children: const [
-                            Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 18),
-                            SizedBox(width: 8),
+                          children: [
+                            const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 18),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Información 100% reservada. No se expondrá tu identidad.',
-                                style: TextStyle(
+                                strings.isQuechua
+                                    ? '100% Pakasqa willakuy. Sutiykiqa manam rikukunqachu.'
+                                    : 'Información 100% reservada. No se expondrá tu identidad.',
+                                style: const TextStyle(
                                   fontSize: 12,
                                   color: Color(0xFF15803D),
                                   fontWeight: FontWeight.w600,
@@ -564,16 +579,31 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       const SizedBox(height: 16),
 
                       // Campo 1: Dónde
-                      const Text(
-                        '¿Dónde lo/la viste? *',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      Text(
+                        strings.isQuechua ? '¿Maypitaq rikurqanki? *' : '¿Dónde lo/la viste? *',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: lugarController,
+                        onChanged: (val) {
+                          if (lugarHasError || validationError != null) {
+                            setModalState(() {
+                              lugarHasError = false;
+                              if (!detallesHasError) {
+                                validationError = null;
+                              }
+                            });
+                          }
+                        },
                         decoration: InputDecoration(
-                          hintText: 'Ej: Paradero tren Grau, parque central, etc.',
+                          hintText: strings.isQuechua
+                              ? 'Kayhinata: Tren Grau sayanapi, plazapi...'
+                              : 'Ej: Paradero tren Grau, parque central, etc.',
                           prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
+                          errorText: lugarHasError
+                              ? (strings.isQuechua ? 'Maypi rikusqaykita churay' : 'Indica la ubicación')
+                              : null,
                           suffixIcon: isLocating
                               ? const Padding(
                                   padding: EdgeInsets.all(12),
@@ -594,6 +624,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                         final dept = loc.departamento.isNotEmpty ? loc.departamento : '';
                                         final prov = loc.provincia.isNotEmpty ? ', ${loc.provincia}' : '';
                                         lugarController.text = '$dept$prov (GPS: ${loc.latitude.toStringAsFixed(4)}, ${loc.longitude.toStringAsFixed(4)})';
+                                        lugarHasError = false;
+                                        if (!detallesHasError) {
+                                          validationError = null;
+                                        }
                                       }
                                     } catch (e) {
                                       debugPrint('Error obteniendo ubicación: $e');
@@ -611,17 +645,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       const SizedBox(height: 14),
 
                       // Campo 2: Cuándo
-                      const Text(
-                        '¿Cuándo fue el avistamiento? *',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      Text(
+                        strings.isQuechua ? '¿Hayk’aqtaq rikurqanki? *' : '¿Cuándo fue el avistamiento? *',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
-                        children: ['Hoy', 'Ayer', 'Esta semana', 'Hace días'].map((opcion) {
-                          final isSel = momentoSeleccionado == opcion;
+                        children: opcionesMomento.map((item) {
+                          final opcionId = item['id']!;
+                          final opcionLabel = item['label']!;
+                          final isSel = momentoSeleccionado == opcionId;
                           return ChoiceChip(
-                            label: Text(opcion),
+                            label: Text(opcionLabel),
                             selected: isSel,
                             selectedColor: const Color(0xFF0F766E),
                             labelStyle: TextStyle(
@@ -631,7 +667,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                             ),
                             onSelected: (selected) {
                               if (selected) {
-                                setModalState(() => momentoSeleccionado = opcion);
+                                setModalState(() => momentoSeleccionado = opcionId);
                               }
                             },
                           );
@@ -640,16 +676,33 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       const SizedBox(height: 14),
 
                       // Campo 3: Detalles observables
-                      const Text(
-                        'Detalles observados (Vestimenta, estado, etc.) *',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      Text(
+                        strings.isQuechua
+                            ? 'Rikusqayki willakuykuna (Pacha, kaynin, ima) *'
+                            : 'Detalles observados (Vestimenta, estado, etc.) *',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: detallesController,
                         maxLines: 3,
+                        onChanged: (val) {
+                          if (detallesHasError || validationError != null) {
+                            setModalState(() {
+                              detallesHasError = false;
+                              if (!lugarHasError) {
+                                validationError = null;
+                              }
+                            });
+                          }
+                        },
                         decoration: InputDecoration(
-                          hintText: 'Ej: Llevaba casaca azul, mochila negra, caminaba en dirección al norte...',
+                          hintText: strings.isQuechua
+                              ? 'Kayhinata: Anqas casacawan, yana mochilawan, chincha ladoman purisharqa...'
+                              : 'Ej: Llevaba casaca azul, mochila negra, caminaba en dirección al norte...',
+                          errorText: detallesHasError
+                              ? (strings.isQuechua ? 'Rikusqayki willakuykunata qillqay' : 'Describe los detalles observados')
+                              : null,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           filled: true,
                           fillColor: const Color(0xFFF8FAFC),
@@ -659,16 +712,20 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       const SizedBox(height: 14),
 
                       // Campo 4: Teléfono (Opcional)
-                      const Text(
-                        'Teléfono o WhatsApp de contacto (Opcional)',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      Text(
+                        strings.isQuechua
+                            ? 'Teléfono utaq WhatsApp (Munaspaqa)'
+                            : 'Teléfono o WhatsApp de contacto (Opcional)',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: contactoController,
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
-                          hintText: 'Ej: 999888777 (Opcional, por si se requiere contactarte)',
+                          hintText: strings.isQuechua
+                              ? 'Kayhinata: 999888777 (Munaspaqa, tapunasuykipaq)'
+                              : 'Ej: 999888777 (Opcional, por si se requiere contactarte)',
                           prefixIcon: const Icon(Icons.phone_outlined, size: 20),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           filled: true,
@@ -676,7 +733,70 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
+
+                      // Banner de alerta visible dentro del modal si falta completar algún campo
+                      if (validationError != null) ...[
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFCA5A5), width: 1.2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFDC2626).withOpacity(0.08),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFEE2E2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: Color(0xFFDC2626),
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  validationError!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF991B1B),
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () {
+                                  setModalState(() {
+                                    validationError = null;
+                                    lugarHasError = false;
+                                    detallesHasError = false;
+                                  });
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: Icon(Icons.close, size: 16, color: Color(0xFF991B1B)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
 
                       // Botón Enviar
                       SizedBox(
@@ -690,7 +810,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                 )
                               : const Icon(Icons.send_rounded, color: Colors.white),
                           label: Text(
-                            isSubmitting ? 'Enviando información...' : 'Aportar Pista o Información',
+                            isSubmitting
+                                ? (strings.isQuechua ? 'Willakuyta kachashan...' : 'Enviando información...')
+                                : (strings.isQuechua ? 'Pistata utaq Willakuyta Quy' : 'Aportar Pista o Información'),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -710,13 +832,27 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                   final detalles = detallesController.text.trim();
                                   final contacto = contactoController.text.trim();
 
-                                  if (lugar.isEmpty || detalles.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Por favor completa el lugar y los detalles del avistamiento'),
-                                        backgroundColor: Colors.orange,
-                                      ),
-                                    );
+                                  final bool emptyLugar = lugar.isEmpty;
+                                  final bool emptyDetalles = detalles.isEmpty;
+
+                                  if (emptyLugar || emptyDetalles) {
+                                    setModalState(() {
+                                      lugarHasError = emptyLugar;
+                                      detallesHasError = emptyDetalles;
+                                      if (emptyLugar && emptyDetalles) {
+                                        validationError = strings.isQuechua
+                                            ? 'Ama hina kaspa, maypi rikusqaykita hinaspa willakuykunata hunt’achiy.'
+                                            : 'Por favor completa el lugar y los detalles del avistamiento.';
+                                      } else if (emptyLugar) {
+                                        validationError = strings.isQuechua
+                                            ? 'Ama hina kaspa, maypi rikusqaykita willay (ñan, referencia utaq GPS).'
+                                            : 'Por favor indica dónde lo/la viste (calle, referencia o punto GPS).';
+                                      } else {
+                                        validationError = strings.isQuechua
+                                            ? 'Ama hina kaspa, rikusqayki willakuykunata sut’inchay (pacha, niraq).'
+                                            : 'Por favor describe los detalles observados (vestimenta, dirección, etc.).';
+                                      }
+                                    });
                                     return;
                                   }
 
@@ -784,13 +920,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
                                     if (mounted) {
                                       Navigator.pop(bottomSheetContext);
-                                      _showSuccessMessage('¡Pista enviada! Muchas gracias por colaborar en la búsqueda 🤝');
+                                      _showSuccessMessage(strings.isQuechua
+                                          ? '¡Pista kachasqaña! Ancha allinmi maskaypi yanapasqayki 🤝'
+                                          : '¡Pista enviada! Muchas gracias por colaborar en la búsqueda 🤝');
                                     }
                                   } catch (e) {
                                     debugPrint('Error al enviar pista: $e');
                                     if (mounted) {
-                                      setModalState(() => isSubmitting = false);
-                                      _showErrorMessage('No se pudo enviar la pista. Inténtalo de nuevo.');
+                                      setModalState(() {
+                                        isSubmitting = false;
+                                        validationError = strings.isQuechua
+                                            ? 'Manam atikunchu willakuy kachayta. Kaqmanta kallpachakuy.'
+                                            : 'No se pudo enviar la pista en este momento. Inténtalo nuevamente.';
+                                      });
                                     }
                                   }
                                 },
