@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../common_widgets/app_cached_image.dart';
 
 class FullScreenImageScreen extends StatefulWidget {
   final String imageUrl;
@@ -23,7 +24,6 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
   Animation<Matrix4>? _animation;
   Key _imageKey = UniqueKey();
   late String _currentUrl;
-  bool _switchedToFallback = false;
 
   @override
   void initState() {
@@ -34,7 +34,6 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
         widget.fallbackImageUrl != null &&
         widget.fallbackImageUrl!.contains('firebasestorage.googleapis.com')) {
       _currentUrl = widget.fallbackImageUrl!;
-      _switchedToFallback = true;
     }
     _transformationController = TransformationController();
     _animationController = AnimationController(
@@ -282,146 +281,100 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
 }
 
   Widget _buildImage() {
-    return Image.network(
-      _currentUrl,
+    return AppCachedImage(
       key: _imageKey,
+      imageUrl: _currentUrl,
+      fallbackImageUrl: widget.fallbackImageUrl,
       fit: BoxFit.contain,
-      width: double.infinity,
-      height: double.infinity,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) return child;
-        return SizedBox(
-          width: 180,
-          height: 180,
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircularProgressIndicator(
-                  value:
-                      loadingProgress.expectedTotalBytes != null
-                          ? loadingProgress.cumulativeBytesLoaded /
-                              loadingProgress.expectedTotalBytes!
-                          : null,
-                  valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                  strokeWidth: 2.5,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Cargando imagen...',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
+      memCacheWidth: 2000,
+      memCacheHeight: 3000,
+      placeholder: const SizedBox(
+        width: 180,
+        height: 180,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                strokeWidth: 2.5,
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Cargando imagen oficial...',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
           ),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) {
-        // Si falló y tenemos una URL de respaldo válida diferente (como la Nota Oficial en Storage)
-        if (!_switchedToFallback &&
-            widget.fallbackImageUrl != null &&
-            widget.fallbackImageUrl!.trim().isNotEmpty &&
-            widget.fallbackImageUrl != _currentUrl) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              setState(() {
-                _switchedToFallback = true;
-                _currentUrl = widget.fallbackImageUrl!;
-                _imageKey = UniqueKey();
-              });
-            }
-          });
-          return const SizedBox(
-            width: 180,
-            height: 180,
-            child: Center(
-              child: Column(
+        ),
+      ),
+      errorWidget: SizedBox(
+        width: 260,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white70, size: 56),
+              const SizedBox(height: 14),
+              const Text(
+                'No se pudo cargar la imagen',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Verifica tu conexión a internet o reintenta',
+                style: TextStyle(color: Colors.white60, fontSize: 13),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                    strokeWidth: 2.5,
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _imageKey = UniqueKey();
+                      });
+                    },
+                    icon: const Icon(Icons.refresh, size: 18, color: Colors.white),
+                    label: const Text('Reintentar', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white24,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
                   ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Cargando documento oficial...',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        return SizedBox(
-          width: 260,
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, color: Colors.white70, size: 56),
-                const SizedBox(height: 14),
-                const Text(
-                  'No se pudo cargar la imagen',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Verifica tu conexión a internet o reintenta',
-                  style: TextStyle(color: Colors.white60, fontSize: 13),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
+                  if (widget.fallbackImageUrl != null &&
+                      widget.fallbackImageUrl!.trim().isNotEmpty &&
+                      widget.fallbackImageUrl != _currentUrl) ...[
+                    const SizedBox(width: 8),
                     ElevatedButton.icon(
                       onPressed: () {
                         setState(() {
+                          _currentUrl = widget.fallbackImageUrl!;
                           _imageKey = UniqueKey();
                         });
                       },
-                      icon: const Icon(Icons.refresh, size: 18, color: Colors.white),
-                      label: const Text('Reintentar', style: TextStyle(color: Colors.white)),
+                      icon: const Icon(Icons.description_rounded, size: 18, color: Colors.white),
+                      label: const Text('Ver Nota PNP', style: TextStyle(color: Colors.white)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white24,
+                        backgroundColor: const Color(0xFF1D4ED8),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
                     ),
-                    if (widget.fallbackImageUrl != null &&
-                        widget.fallbackImageUrl!.trim().isNotEmpty &&
-                        widget.fallbackImageUrl != _currentUrl) ...[
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _switchedToFallback = true;
-                            _currentUrl = widget.fallbackImageUrl!;
-                            _imageKey = UniqueKey();
-                          });
-                        },
-                        icon: const Icon(Icons.description_rounded, size: 18, color: Colors.white),
-                        label: const Text('Ver Nota PNP', style: TextStyle(color: Colors.white)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1D4ED8),
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        ),
-                      ),
-                    ],
                   ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

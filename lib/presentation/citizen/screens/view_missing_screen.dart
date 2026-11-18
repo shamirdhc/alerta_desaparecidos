@@ -12,12 +12,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:alerta_desaparecidos/helpers/share_helper.dart';
 import 'missing_person_details_screen.dart';
-import 'alerta_amber_screen.dart';
 import '../../../common/assets/app_assets.dart';
 import 'full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
-import 'package:alerta_desaparecidos/presentation/common_widgets/scale_on_tap.dart';
 import 'package:alerta_desaparecidos/common/localization/app_strings.dart';
 import 'package:alerta_desaparecidos/presentation/common/widgets/branded_loading_dialog.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_image.dart';
@@ -508,7 +506,10 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
         'Si tienes alguna pista o información sobre su paradero, comunícate de inmediato a la *Línea Gratuita 114* o a través de la plataforma Alerta Desaparecidos Perú.\n\n'
         '¡Tu ayuda puede salvar una vida!';
 
-    final String? notaAlertaUrl = d.imagenFichaUrl?.isNotEmpty == true
+    final bool isRealFicha = d.imagenFichaUrl?.isNotEmpty == true &&
+        !d.imagenFichaUrl!.contains('/archivos/sistema_denuncias/imagenes/') &&
+        !d.imagenFichaUrl!.contains('/archivos/fotos_desaparecidos/');
+    final String? notaAlertaUrl = isRealFicha
         ? d.imagenFichaUrl
         : (d.fotoUrl?.isNotEmpty == true ? d.fotoUrl : null);
 
@@ -795,13 +796,13 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                           return Align(
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 1400),
+                              constraints: const BoxConstraints(maxWidth: 1200),
                               child: GridView.builder(
                                 controller: _scrollController,
                                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
                                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 440,
-                                  mainAxisExtent: 535,
+                                  maxCrossAxisExtent: 540,
+                                  mainAxisExtent: 440,
                                   crossAxisSpacing: 16,
                                   mainAxisSpacing: 16,
                                 ),
@@ -878,102 +879,135 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     );
   }
 
-  /// 🔴 Header de Emergencia Policial (Fijo)
+  /// 🔴 Header Táctico y Ultra-Compacto: Red Nacional de Búsqueda PNP
   Widget _buildTopEmergencyHeader(AppStrings strings) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: BoxDecoration(
-        gradient: AppColors.policeHeroGradient,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryColor.withValues(alpha: 0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.red.withValues(alpha: 0.25),
-                  border: Border.all(
-                    color: Colors.redAccent.withValues(alpha: 0.6),
-                    width: 1.5,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [
+                        Color(0xFF0F172A),
+                        Color(0xFF1E293B),
+                        Color(0xFF1E3A8A),
+                      ]
+                    : const [
+                        Color(0xFF0F2027),
+                        Color(0xFF1E3A8A),
+                        Color(0xFF1E40AF),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.15 : 0.20),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(4.5),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFF59E0B), Color(0xFFFDE68A)],
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.radar_rounded,
+                    color: Color(0xFF0F172A),
+                    size: 13,
                   ),
                 ),
-                child: const Icon(
-                  Icons.crisis_alert_rounded,
-                  color: Colors.white,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      strings.isQuechua ? 'SUYUPI MASKAY LLIKA' : 'RED NACIONAL DE BÚSQUEDA',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      strings.isQuechua ? 'Utqay Willakuykuna • Maskay' : 'Casos Activos • Red Ciudadana de Búsqueda',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: _callEmergencyLine,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade600,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.red.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.asset(AppAssets.iconLinea114, width: 17, height: 17),
-                      const SizedBox(width: 5),
-                      const Text(
-                        '114',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                      Flexible(
+                        child: Text(
+                          strings.isQuechua ? 'SUYUPI MASKAY LLIKA' : 'RED NACIONAL DE BÚSQUEDA',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11.5,
+                            color: Colors.white,
+                            letterSpacing: 0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDC2626),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          'PNP 24H',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: _callEmergencyLine,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.phone_in_talk_rounded, color: Colors.black87, size: 10),
+                        SizedBox(width: 3),
+                        Text(
+                          '114 PNP',
+                          style: TextStyle(
+                            color: Colors.black87,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -989,14 +1023,14 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
         border: Border(
           bottom: BorderSide(
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1),
-            width: 1.5,
+            width: 1.2,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -1008,15 +1042,15 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
             children: [
           // Fila de Búsqueda y Selector de Departamento
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isDark ? Colors.white.withValues(alpha: 0.12) : AppColors.borderSubtle,
-                  width: 1.2,
+                  width: 1,
                 ),
               ),
               child: Row(
@@ -1026,7 +1060,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                     color: _isSearching
                         ? AppColors.primaryColor
                         : (isDark ? Colors.white60 : Colors.grey.shade500),
-                    size: 21,
+                    size: 19,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1034,7 +1068,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                       controller: _searchController,
                       inputFormatters: [UpperCaseTextFormatter()],
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: isDark ? const Color(0xFFF8FAFC) : AppColors.policeNavy,
                       ),
@@ -1042,17 +1076,17 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                         hintText: strings.searchHint,
                         hintStyle: TextStyle(
                           color: isDark ? Colors.white38 : Colors.grey.shade400,
-                          fontSize: 12.5,
+                          fontSize: 12,
                         ),
                         border: InputBorder.none,
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 6),
                       ),
                     ),
                   ),
                   if (_searchController.text.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
+                      icon: const Icon(Icons.clear, size: 16),
                       color: isDark ? Colors.white60 : Colors.grey.shade500,
                       onPressed: _clearSearch,
                       padding: EdgeInsets.zero,
@@ -1062,14 +1096,14 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
                   // Botón Departamento
                   InkWell(
                     onTap: _showDepartmentPickerModal,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.08)
                             : AppColors.primaryColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isDark
                               ? Colors.white.withValues(alpha: 0.15)
@@ -1178,64 +1212,6 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
               },
             ),
           ],
-
-          // 📌 LÍNEA DE DEMARCACIÓN DOCK (Diferencia claramente el panel fijo de la lista deslizable)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4.5),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0B132B) : const Color(0xFFEDF2F7),
-              border: Border(
-                top: BorderSide(
-                  color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
-                  width: 1,
-                ),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.push_pin_rounded,
-                      size: 11,
-                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      strings.fixedFilterPanel,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      strings.swipeDownToSee,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? Colors.white54 : Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 14,
-                      color: isDark ? Colors.white54 : Colors.grey.shade600,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     ),
@@ -1302,7 +1278,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     );
   }
 
-  // 🔴 TARJETA DE IMPACTO Y URGENCIA PARA DESAPARECIDOS (DIFERENCIA CLARA: FICHA vs BOTONES)
+  // 🔴 TARJETA ADAPTADA ESTILO ALERTA AMBER PARA PERSONAS DESAPARECIDAS (FOTO VERTICAL COMPLETA 3:4)
   Widget _buildUrgentMissingPersonCard(
     Desaparecido desaparecido,
     int currentIndex,
@@ -1315,16 +1291,35 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     final bool isMinor = edad != null && edad > 0 && edad < 18;
     final String fullName =
         '${desaparecido.nombres} ${desaparecido.apellidos}'.trim().toUpperCase();
-    final String location = [
+
+    final ubicacion = [
       if (desaparecido.distrito != null && desaparecido.distrito!.trim().isNotEmpty)
         desaparecido.distrito!.trim().toUpperCase(),
       if (desaparecido.provincia != null && desaparecido.provincia!.trim().isNotEmpty)
         desaparecido.provincia!.trim().toUpperCase(),
+      if (desaparecido.departamento != null && desaparecido.departamento!.trim().isNotEmpty)
+        desaparecido.departamento!.trim().toUpperCase(),
     ].join(', ');
 
     final String fechaStr = desaparecido.fechaDesaparicion != null
         ? '${desaparecido.fechaDesaparicion!.day.toString().padLeft(2, '0')}/${desaparecido.fechaDesaparicion!.month.toString().padLeft(2, '0')}/${desaparecido.fechaDesaparicion!.year}'
-        : '';
+        : 'Reciente';
+
+    // Extraer vestimenta y señas de detallesAdicionales si existen
+    String vestimenta = '';
+    String senas = '';
+    if (desaparecido.detallesAdicionales != null && desaparecido.detallesAdicionales!.isNotEmpty) {
+      final text = desaparecido.detallesAdicionales!;
+      final matchVest = RegExp(r'Vestimenta:\s*([^.\n]+)', caseSensitive: false).firstMatch(text);
+      if (matchVest != null) vestimenta = matchVest.group(1)!.trim();
+
+      final matchSenas = RegExp(r'Señas(?:\s*particulares)?:\s*([^.\n]+)', caseSensitive: false).firstMatch(text);
+      if (matchSenas != null) senas = matchSenas.group(1)!.trim();
+
+      if (vestimenta.isEmpty && !text.toLowerCase().contains('edad:')) {
+        vestimenta = text;
+      }
+    }
 
     void openDetailsScreen({bool autoPista = false}) {
       Navigator.push(
@@ -1338,66 +1333,105 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       );
     }
 
+    final isMujer = (desaparecido.sexo ?? '').trim().toUpperCase() == 'FEMENINO';
+    final isVaron = (desaparecido.sexo ?? '').trim().toUpperCase() == 'MASCULINO';
+    final cardBorderColor = isMinor
+        ? const Color(0xFFF59E0B)
+        : (isMujer
+            ? const Color(0xFFE11D48)
+            : const Color(0xFF0284C7));
+
+    final cardGlowColor = isMinor
+        ? const Color(0xFFF59E0B)
+        : (isMujer ? const Color(0xFFE11D48) : const Color(0xFF0284C7));
+
+    final photoUrl = (desaparecido.fotoUrl != null && desaparecido.fotoUrl!.isNotEmpty)
+        ? desaparecido.fotoUrl!
+        : (desaparecido.imagenFichaUrl ?? '');
+
     return RepaintBoundary(
       child: Container(
-        margin: isGrid ? EdgeInsets.zero : const EdgeInsets.only(bottom: 12),
+        margin: EdgeInsets.only(bottom: isGrid ? 0 : 16),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.95) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isMinor
-                ? (isDark ? Colors.amber.shade400.withValues(alpha: 0.7) : Colors.amber.shade400)
-                : (isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0)),
-            width: isMinor ? 1.5 : 1.0,
+            color: cardBorderColor,
+            width: isMinor ? 1.8 : 1.4,
           ),
           boxShadow: [
             BoxShadow(
-              color: isDark ? Colors.black.withValues(alpha: 0.35) : Colors.black.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: cardGlowColor.withValues(alpha: isDark ? 0.22 : 0.12),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Tira superior delgada de estado
+            // 1. Barra Superior Institucional
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isMinor
-                      ? [const Color(0xFFB91C1C), const Color(0xFFD97706)]
-                      : [const Color(0xFFB91C1C), const Color(0xFFDC2626)],
+                      ? const [Color(0xFFB91C1C), Color(0xFFDC2626), Color(0xFFD97706)]
+                      : (isMujer
+                          ? const [Color(0xFF9F1239), Color(0xFFBE123C), Color(0xFFE11D48)]
+                          : const [Color(0xFF1E3A8A), Color(0xFF1D4ED8), Color(0xFF0284C7)]),
                 ),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(18),
+                ),
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
+                  if (isMinor)
+                    Image.asset(AppAssets.badgeHoraDorada, width: 17, height: 17)
+                  else
+                    const Icon(Icons.shield_rounded, color: Colors.white, size: 16),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       isMinor
-                          ? (strings.isQuechua ? '• ERQE • NOTA DE ALERTA' : '• NOTA DE ALERTA • MENOR DE EDAD')
-                          : (strings.isQuechua ? '• UTQAY WILLAY • MASKAY' : '• CASO ACTIVO • NOTA DE ALERTA PNP'),
+                          ? (strings.isQuechua ? 'ERQE WILLAY • NOTA DE ALERTA' : 'NOTA DE ALERTA PNP • MENOR DE EDAD')
+                          : (strings.isQuechua ? 'UTQAY WILLAY • CASO ACTIVO' : 'NOTA DE ALERTA PNP • CASO ACTIVO'),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.6,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // Tag de categoría
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isMinor ? const Color(0xFFFDE68A) : Colors.white70,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      isMinor
+                          ? 'MENOR'
+                          : (isMujer ? 'MUJER' : (isVaron ? 'VARÓN' : 'ADULTO')),
+                      style: TextStyle(
+                        color: isMinor ? const Color(0xFFFDE68A) : Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  // Tiempo transcurrido
                   Text(
                     _calculateElapsedDays(desaparecido.fechaDesaparicion),
                     style: const TextStyle(
@@ -1410,209 +1444,337 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
               ),
             ),
 
-            // 2. Foto compacta con tap para ver detalles
-            InkWell(
-              onTap: () => openDetailsScreen(),
-              child: Stack(
+            // 2. Contenido Principal: Fotografía Vertical 3:4 a la Izquierda + Datos Clave a la Derecha
+            Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    height: 140,
-                    width: double.infinity,
-                    color: isDark ? const Color(0xFF0F172A) : Colors.grey.shade100,
-                    child: AppCachedImage(
-                      imageUrl: desaparecido.fotoUrl,
-                      fallbackImageUrl: desaparecido.imagenFichaUrl,
-                      fit: BoxFit.cover,
-                      memCacheWidth: 600,
-                      memCacheHeight: 450,
-                      errorWidget: _buildCardPhotoPlaceholder(desaparecido, isDark),
-                    ),
-                  ),
-
-                  // Gradiente inferior de la foto
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: 35,
+                  // Fotografía Vertical Prominente (Aspect Ratio 3:4: 110 x 145)
+                  GestureDetector(
+                    onTap: () {
+                      if (photoUrl.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FullScreenImageScreen(
+                              imageUrl: photoUrl,
+                              fallbackImageUrl: desaparecido.imagenFichaUrl,
+                              heroTag: 'missing_photo_${desaparecido.id}',
+                            ),
+                          ),
+                        );
+                      } else {
+                        openDetailsScreen();
+                      }
+                    },
                     child: Container(
+                      width: 110,
+                      height: 145,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.6),
-                          ],
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: cardBorderColor,
+                          width: 1.5,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.12),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          AppCachedImage(
+                            imageUrl: desaparecido.fotoUrl,
+                            fallbackImageUrl: desaparecido.imagenFichaUrl,
+                            width: 110,
+                            height: 145,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 400,
+                            memCacheHeight: 400,
+                            placeholder: Container(
+                              color: isDark ? const Color(0xFF1E293B) : Colors.grey.shade100,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: cardBorderColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            errorWidget: _buildCardPhotoPlaceholder(desaparecido, isDark),
+                          ),
+                          // Badge flotante para ampliar foto
+                          Positioned(
+                            right: 4,
+                            bottom: 4,
+                            child: Container(
+                              padding: const EdgeInsets.all(3.5),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.zoom_in, color: Colors.white, size: 13),
+                            ),
+                          ),
+                          // Sello oficial PNP verificado en esquina superior
+                          Positioned(
+                            top: 4,
+                            left: 4,
+                            child: Container(
+                              padding: const EdgeInsets.all(2.5),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Image.asset(AppAssets.badgeVerificadoOficial, width: 13, height: 13),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
 
-                  // Insignias Tácticas Oficiales en las esquinas de la fotografía
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                  const SizedBox(width: 14),
+
+                  // Columna Derecha con Información Esencial
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Badge Hora Dorada (< 72h)
-                        if (desaparecido.fechaDesaparicion != null &&
-                            DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours >= 0 &&
-                            DateTime.now().difference(desaparecido.fechaDesaparicion!).inHours < 72) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.7), width: 1),
+                        // Nombre Completo
+                        InkWell(
+                          onTap: () => openDetailsScreen(),
+                          child: Text(
+                            fullName,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: isDark ? const Color(0xFFFCA5A5) : AppColors.policeNavy,
+                              letterSpacing: -0.2,
+                              height: 1.2,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Image.asset(AppAssets.badgeHoraDorada, width: 15, height: 15),
-                                const SizedBox(width: 3.5),
-                                const Text(
-                                  '< 72h CRÍTICO',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Fila de Edad y Fecha de Desaparición
+                        Row(
+                          children: [
+                            if (edad != null && edad > 0) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? (isMinor
+                                          ? const Color(0xFFD97706).withValues(alpha: 0.25)
+                                          : const Color(0xFF0284C7).withValues(alpha: 0.25))
+                                      : (isMinor ? const Color(0xFFFEF3C7) : const Color(0xFFE0F2FE)),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isMinor ? const Color(0xFFF59E0B) : const Color(0xFF0284C7),
+                                    width: 1,
                                   ),
                                 ),
-                              ],
+                                child: Text(
+                                  '$edad AÑOS',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: isDark
+                                        ? (isMinor ? const Color(0xFFFBBF24) : const Color(0xFF38BDF8))
+                                        : (isMinor ? const Color(0xFF92400E) : const Color(0xFF0369A1)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: Text(
+                                'Desap: $fechaStr',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Ubicación Territorial
+                        if (ubicacion.isNotEmpty) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFFEF4444)),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  ubicacion,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(height: 6),
                         ],
 
-                        // Distintivo Oficial: Nota de Alerta Menor
-                        if (isMinor)
+                        // Vestimenta o Señas Particulares
+                        if (vestimenta.isNotEmpty || senas.isNotEmpty) ...[
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A).withValues(alpha: 0.82),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFF38BDF8), width: 0.8),
+                              color: isDark
+                                  ? const Color(0xFF1E293B).withValues(alpha: 0.8)
+                                  : const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white12
+                                    : (isMinor ? const Color(0xFFFDE68A) : const Color(0xFFCBD5E1)),
+                              ),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(Icons.child_care_rounded, color: Color(0xFF38BDF8), size: 12),
-                                SizedBox(width: 3.5),
-                                Text(
-                                  'MENOR DE EDAD',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
+                                if (vestimenta.isNotEmpty)
+                                  Text(
+                                    'VESTIMENTA: $vestimenta',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                                      height: 1.2,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
+                                if (senas.isNotEmpty) ...[
+                                  if (vestimenta.isNotEmpty) const SizedBox(height: 2),
+                                  Text(
+                                    'SEÑAS: $senas',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
+                        ] else ...[
+                          // Si no hay vestimenta, mostrar chip de Sexo y Verificado
+                          Row(
+                            children: [
+                              if (desaparecido.sexo != null && desaparecido.sexo!.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    desaparecido.sexo!.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? Colors.tealAccent.shade200 : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 6),
+                              Text(
+                                strings.caseIndexCounter(currentIndex, totalCount),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? Colors.white54 : Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                ],
+              ),
+            ),
 
-                  // Sello de Caso Oficial Verificado
-                  Positioned(
-                    bottom: 6,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.6), width: 0.8),
+            // 2.5 Franja Táctica de Reporte Rápido Línea 114 PNP
+            Container(
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.red.withValues(alpha: isDark ? 0.35 : 0.25),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Image.asset(AppAssets.iconLinea114, width: 16, height: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      strings.isQuechua
+                          ? '¿Rikurqankichu? Waqyay 114 PNP (Mana qollqellapaq)'
+                          : '¿Tienes información? Llama gratis al 114 PNP (24h)',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
                       ),
-                      child: Row(
+                    ),
+                  ),
+                  InkWell(
+                    onTap: _callEmergencyLine,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Image.asset(AppAssets.badgeVerificadoOficial, width: 12, height: 12),
-                          const SizedBox(width: 3),
-                          const Text(
-                            'PNP Verificado',
+                          Icon(Icons.phone_in_talk_rounded, color: Colors.white, size: 11),
+                          SizedBox(width: 3),
+                          Text(
+                            'LLAMAR',
                             style: TextStyle(
-                              color: Color(0xFF6EE7B7),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-
-                  // Contador Caso X de Y
-                  Positioned(
-                    bottom: 6,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        strings.caseIndexCounter(currentIndex, totalCount),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Botón flotante derecho: Ampliar foto
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: InkWell(
-                      onTap: () {
-                        final targetImg = (desaparecido.fotoUrl != null && desaparecido.fotoUrl!.isNotEmpty)
-                            ? desaparecido.fotoUrl!
-                            : (desaparecido.imagenFichaUrl?.isNotEmpty == true ? desaparecido.imagenFichaUrl! : null);
-                        if (targetImg != null) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => FullScreenImageScreen(
-                                imageUrl: targetImg,
-                                fallbackImageUrl: desaparecido.imagenFichaUrl,
-                              ),
-                            ),
-                          );
-                        } else {
-                          openDetailsScreen();
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white30, width: 0.8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.zoom_in_rounded, color: Colors.white, size: 13),
-                            SizedBox(width: 3),
-                            Text(
-                              'Ampliar',
-                              style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -1620,230 +1782,116 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
               ),
             ),
 
-            // 3. Info del Desaparecido (Compacta y Clickable)
-            InkWell(
-              onTap: () => openDetailsScreen(),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Nombre y edad
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            fullName,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.white : AppColors.policeNavy,
-                              letterSpacing: 0.1,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (edad != null && edad > 0) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? (isMinor ? const Color(0xFFD97706).withValues(alpha: 0.2) : const Color(0xFF0284C7).withValues(alpha: 0.2))
-                                  : (isMinor ? const Color(0xFFFEF3C7) : const Color(0xFFE0F2FE)),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$edad años',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: isDark
-                                    ? (isMinor ? const Color(0xFFFBBF24) : const Color(0xFF38BDF8))
-                                    : (isMinor ? const Color(0xFFB45309) : const Color(0xFF0369A1)),
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: isDark ? Colors.white38 : Colors.grey.shade400,
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    // Tira compacta de datos clave (Lugar, Fecha, Sexo)
-                    Row(
-                      children: [
-                        if (location.isNotEmpty) ...[
-                          const Icon(Icons.location_on_rounded, size: 12, color: Color(0xFFEF4444)),
-                          const SizedBox(width: 3),
-                          Flexible(
-                            child: Text(
-                              location,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.grey.shade300 : const Color(0xFF334155),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        if (fechaStr.isNotEmpty) ...[
-                          Icon(Icons.calendar_today_rounded, size: 11, color: isDark ? Colors.white60 : Colors.grey.shade600),
-                          const SizedBox(width: 3),
-                          Text(
-                            fechaStr,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        if (desaparecido.sexo != null && desaparecido.sexo!.isNotEmpty) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              desaparecido.sexo!.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.tealAccent.shade200 : const Color(0xFF475569),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
+            // 3. Fila Oficial de Botones de Acción
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+                borderRadius: const BorderRadius.only(
+                  bottomLeft: Radius.circular(18),
+                  bottomRight: Radius.circular(18),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                  ),
                 ),
               ),
-            ),
-
-            // 4. Barra compacta de botones de acción
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
               child: Row(
                 children: [
-                  // Botón Primario: Aportar Pista
+                  // 1. Botón Principal: Ver Ficha / Aportar Pista
                   Expanded(
-                    child: ScaleOnTap(
-                      onTap: () => openDetailsScreen(autoPista: true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isDark
-                                ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                : const [Color(0xFF0284C7), Color(0xFF0C4A6E)],
+                    child: SizedBox(
+                      height: 38,
+                      child: ElevatedButton.icon(
+                        onPressed: () => openDetailsScreen(),
+                        icon: const Icon(Icons.remove_red_eye_rounded, size: 15, color: Colors.white),
+                        label: Text(
+                          strings.isQuechua ? 'Willakuy / Qaway' : 'Aportar Pista',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
                           ),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.3),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.remove_red_eye_rounded, size: 14, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Text(
-                              strings.isQuechua ? 'Willakuyta Qoy' : 'APORTAR PISTA',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11,
-                                color: Colors.white,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isMinor
+                              ? const Color(0xFFDC2626)
+                              : const Color(0xFF0284C7),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ),
                   ),
-
                   const SizedBox(width: 8),
 
-                  // Botón Compartir
-                  ScaleOnTap(
-                    onTap: () => _shareMissingPerson(desaparecido),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.share_rounded, size: 14, color: isDark ? Colors.white : AppColors.policeNavy),
-                          const SizedBox(width: 4),
-                          Text(
-                            strings.share,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: isDark ? Colors.white : AppColors.policeNavy,
-                            ),
+                  // 2. Botón Secundario: Nota Oficial de Alerta
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final aficheUrl = (desaparecido.imagenFichaUrl != null && desaparecido.imagenFichaUrl!.isNotEmpty)
+                              ? desaparecido.imagenFichaUrl
+                              : desaparecido.fotoUrl;
+                          if (aficheUrl != null && aficheUrl.isNotEmpty) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => FullScreenImageScreen(
+                                  imageUrl: aficheUrl,
+                                  fallbackImageUrl: desaparecido.fotoUrl,
+                                  heroTag: 'missing_nota_${desaparecido.id}',
+                                ),
+                              ),
+                            );
+                          } else {
+                            openDetailsScreen();
+                          }
+                        },
+                        icon: const Icon(Icons.description_rounded, size: 15, color: Color(0xFFDC2626)),
+                        label: const Text(
+                          'Nota Oficial',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFDC2626),
                           ),
-                        ],
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
 
-                  const SizedBox(width: 6),
-
-                  // Botón Emergencia 114
-                  ScaleOnTap(
-                    onTap: _callEmergencyLine,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7.5),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.red.shade900.withValues(alpha: 0.35) : Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.red.shade400.withValues(alpha: 0.5),
-                          width: 1,
-                        ),
+                  // 3. Botón Cuadrado: Compartir
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isDark ? Colors.white12 : Colors.grey.shade300,
+                        width: 1,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.phone_in_talk_rounded, size: 13, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
-                          const SizedBox(width: 3),
-                          Text(
-                            '114',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.red.shade300 : Colors.red.shade700,
-                            ),
-                          ),
-                        ],
+                    ),
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _shareMissingPerson(desaparecido),
+                      icon: Icon(
+                        Icons.share_rounded,
+                        size: 16,
+                        color: isDark ? Colors.white : AppColors.policeNavy,
                       ),
+                      tooltip: strings.share,
                     ),
                   ),
                 ],

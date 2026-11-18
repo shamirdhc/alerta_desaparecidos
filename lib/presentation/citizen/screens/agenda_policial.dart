@@ -988,53 +988,59 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
       backgroundColor: isDark ? const Color(0xFF070D18) : const Color(0xFFF8FAFC),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            // 1. Cabecera Institucional
-            _buildAppBar(),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              children: [
+                // 1. Cabecera Institucional
+                _buildAppBar(),
 
-            // 2. Marcación Directa de Emergencias 24/7
-            _buildQuickEmergencyDial(),
+                // 2. Marcación Directa de Emergencias 24/7
+                _buildQuickEmergencyDial(),
 
-            // 3. Contenido de Directorio
-            Expanded(
-              child: _isLoading
-                  ? _buildLoadingState()
-                  : _errorMessage != null
-                  ? _buildErrorState()
-                  : RefreshIndicator(
-                      onRefresh: () async {
-                        await _inicializarDirectorio();
-                      },
-                      child: ListView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
+                // 3. Contenido de Directorio
+                Expanded(
+                  child: _isLoading
+                      ? _buildLoadingState()
+                      : _errorMessage != null
+                      ? _buildErrorState()
+                      : RefreshIndicator(
+                          onRefresh: () async {
+                            await _inicializarDirectorio();
+                          },
+                          child: ListView(
+                            controller: _scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(
+                              parent: BouncingScrollPhysics(),
+                            ),
+                            padding: const EdgeInsets.only(bottom: 40),
+                            children: [
+                              // Panel Unificado de Filtros y Búsqueda (Fondo Neutral Policial Diferenciado)
+                              _buildPoliceFilterPanel(isDark),
+
+                              const SizedBox(height: 4),
+
+                              // Contador de Resultados
+                              _buildResultsHeader(),
+
+                              const SizedBox(height: 6),
+
+                              // Lista de Comisarías
+                              if (_comisariasFiltradas.isEmpty)
+                                _buildEmptyResults()
+                              else
+                                ...List.generate(_comisariasFiltradas.length, (index) {
+                                  return _buildComisariaCard(_comisariasFiltradas[index]);
+                                }),
+                            ],
+                          ),
                         ),
-                        padding: const EdgeInsets.only(bottom: 40),
-                        children: [
-                          // Panel Unificado de Filtros y Búsqueda (Fondo Neutral Policial Diferenciado)
-                          _buildPoliceFilterPanel(isDark),
-
-                          const SizedBox(height: 4),
-
-                          // Contador de Resultados
-                          _buildResultsHeader(),
-
-                          const SizedBox(height: 6),
-
-                          // Lista de Comisarías
-                          if (_comisariasFiltradas.isEmpty)
-                            _buildEmptyResults()
-                          else
-                            ...List.generate(_comisariasFiltradas.length, (index) {
-                              return _buildComisariaCard(_comisariasFiltradas[index]);
-                            }),
-                        ],
-                      ),
-                    ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

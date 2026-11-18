@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'gps_location_service.dart';
 import 'session_service.dart';
 import '../presentation/citizen/screens/citizen_home_screen.dart';
-import '../presentation/screens/modern_login_screen.dart';
+import '../presentation/screens/welcome_screen.dart';
 
-/// Servicio oficial para el "Modo Espectador" (Visitante).
+/// Servicio oficial para el "Modo Explorador" (Visitante / Sin Persistencia de Sesión).
 /// Permite que cualquier ciudadano explore la plataforma (casos de desaparecidos,
 /// personas ubicadas, comisarías, directorio CEM, guías y números de emergencia)
-/// sin necesidad de vincular cuenta Google.
-/// Acciones sensibles (como publicar pistas o comentar) quedan protegidas con invitación a iniciar sesión.
+/// de manera inmediata sin necesidad de registrar datos en el formulario.
+/// 
+/// CONTRATO DE PERSISTENCIA:
+/// No guarda sesión permanente; cada vez que el usuario cierre y reabra la aplicación,
+/// el sistema le volverá a presentar la pantalla de bienvenida / formulario de registro.
 class SpectatorModeService {
   static bool _isSpectator = false;
   static bool get isSpectator => _isSpectator;
@@ -31,22 +35,33 @@ class SpectatorModeService {
     }
   }
 
-  /// Ingresa al Modo Espectador y navega a CitizenHomeScreen
+  /// Ingresa al Modo Explorador y navega a CitizenHomeScreen SIN persistir sesión
   static Future<void> enterSpectatorMode(BuildContext context) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('is_spectator_mode', true);
+      // REQUERIMIENTO DEL USUARIO: Sin persistencia de sesión.
+      // Al reiniciar o recargar la app, el usuario volverá al formulario de registro.
+      await prefs.remove('user_onboarding_completed');
+      await prefs.setBool('user_onboarding_completed', false);
       await prefs.setString('userRole', 'citizen');
       await prefs.setString('user_role', 'citizen');
       await prefs.setBool('is_superadmin', false);
       await prefs.remove('is_superadmin');
-      await prefs.setString('user_name', 'Modo Espectador');
+      await prefs.setString('user_name', 'Modo Explorador');
 
-      // Intentar obtener ubicación GPS real de forma proactiva para brindar alcance completo
-      String dept = '';
+      // Autenticación anónima silenciosa si no hay sesión para habilitar lecturas en Firestore
+      try {
+        if (FirebaseAuth.instance.currentUser == null) {
+          await FirebaseAuth.instance.signInAnonymously().timeout(const Duration(seconds: 4));
+        }
+      } catch (_) {}
+
+      // Intentar obtener ubicación GPS de forma no bloqueante para alcance local si está disponible
+      String dept = 'TODOS';
       String prov = '';
       try {
-        final loc = await GpsLocationService.getCurrentLocation(requestPermission: true);
+        final loc = await GpsLocationService.getCurrentLocation(requestPermission: false);
         if (loc != null &&
             loc.departamento.isNotEmpty &&
             loc.departamento != 'TODOS' &&
@@ -56,30 +71,19 @@ class SpectatorModeService {
         }
       } catch (_) {}
 
-      // Si no hubo GPS inmediato, revisar si había una lectura previa de GPS
-      if (dept.isEmpty) {
-        final cachedGpsDept = prefs.getString('gps_departamento');
-        final cachedGpsProv = prefs.getString('gps_provincia');
-        if (cachedGpsDept != null &&
-            cachedGpsDept.isNotEmpty &&
-            cachedGpsDept != 'TODOS' &&
-            cachedGpsDept != 'TODAS') {
-          dept = cachedGpsDept;
-          prov = cachedGpsProv ?? '';
-        }
-      }
-
       await prefs.setString('user_departamento', dept);
       await prefs.setString('user_provincia', prov);
 
-      // Guardar sesión en memoria de SessionService
+      // Guardar sesión en memoria de SessionService SIN marcar onboarding completado
+      final currentUid = FirebaseAuth.instance.currentUser?.uid ?? 'explorer_${DateTime.now().millisecondsSinceEpoch}';
       await SessionService.saveUserSession(
         userRole: 'citizen',
-        userId: 'spectator_user',
+        userId: currentUid,
         phoneNumber: '',
-        userName: 'Modo Espectador',
+        userName: 'Modo Explorador',
         departamento: dept,
         provincia: prov,
+        markOnboardingCompleted: false, // NO persistir onboarding
       );
 
       _isSpectator = true;
@@ -92,15 +96,16 @@ class SpectatorModeService {
         );
       }
     } catch (e) {
-      debugPrint('⚠️ [SPECTATOR] Error al entrar en modo espectador: $e');
+      debugPrint('⚠️ [SPECTATOR] Error al entrar en modo explorador: $e');
     }
   }
 
-  /// Sale del Modo Espectador y redirige al Login
+  /// Sale del Modo Explorador y regresa a la Pantalla de Bienvenida
   static Future<void> exitSpectatorMode(BuildContext context) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('is_spectator_mode');
+      await prefs.remove('user_onboarding_completed');
       await SessionService.clearUserSession();
 
       _isSpectator = false;
@@ -108,30 +113,30 @@ class SpectatorModeService {
 
       if (context.mounted) {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const ModernLoginScreen()),
+          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
           (route) => false,
         );
       }
     } catch (e) {
-      debugPrint('⚠️ [SPECTATOR] Error al salir de modo espectador: $e');
+      debugPrint('⚠️ [SPECTATOR] Error al salir de modo explorador: $e');
     }
   }
 
-  /// Dirige al usuario a iniciar sesión con Google
+  /// Dirige al usuario a registrar sus datos en la pantalla de bienvenida
   static void promptLogin(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ModernLoginScreen()),
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
     );
   }
 
-  /// Muestra modal institucional moderno explicando la limitación del espectador
+  /// Muestra modal institucional moderno explicando la limitación del explorador
   static void showLimitationModal(
     BuildContext context, {
     String? title,
     String? message,
     String? actionTitle,
     String? description,
-    String actionLabel = 'Iniciar Sesión con Google',
+    String actionLabel = 'Registrar mis datos (1 minuto)',
   }) {
     final effectiveTitle = actionTitle ?? title ?? 'Identificación Requerida';
     final effectiveMessage = description ??
@@ -208,7 +213,7 @@ class SpectatorModeService {
                   border: Border.all(color: Colors.white12),
                 ),
                 child: const Text(
-                  'MODO ESPECTADOR • FUNCIÓN PROTEGIDA',
+                  'MODO EXPLORADOR • FUNCIÓN PROTEGIDA',
                   style: TextStyle(
                     color: Color(0xFFFCD34D),
                     fontSize: 10.5,
@@ -314,7 +319,7 @@ class SpectatorModeService {
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text(
-                  'Seguir como espectador',
+                  'Seguir explorando',
                   style: TextStyle(
                     color: Color(0xFF94A3B8),
                     fontSize: 13,

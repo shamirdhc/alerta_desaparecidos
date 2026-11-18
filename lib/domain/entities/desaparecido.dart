@@ -70,8 +70,8 @@ class Desaparecido extends Equatable {
   /// Determina si el caso corresponde formalmente a una Alerta AMBER / Alerta de Emergencia
   /// bajo el Decreto Legislativo N° 1428 (Máxima difusión pública nacional en portal PNP).
   bool get isAlertaAmber {
-    if (tipoAlerta != null && tipoAlerta!.trim().toUpperCase() == 'AMBER') {
-      return true;
+    if (tipoAlerta != null && tipoAlerta!.trim().isNotEmpty) {
+      return tipoAlerta!.trim().toUpperCase() == 'AMBER';
     }
     if (portalUrl != null && portalUrl!.contains('/alerta/')) {
       return true;
@@ -178,6 +178,7 @@ class Desaparecido extends Equatable {
     String? fotoUrl,
     String? imagenFichaUrl,
     String? portalUrl,
+    String? notaAlertaUrl,
     DateTime? fechaCreacion,
     DateTime? fechaActualizacion,
     String? tipoAlerta,

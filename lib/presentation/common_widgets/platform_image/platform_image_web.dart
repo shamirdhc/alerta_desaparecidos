@@ -22,10 +22,10 @@ Widget buildWebOrNativeImage({
   // que no cuenta con cabeceras CORS, usamos el elemento <img> nativo del DOM.
   // Con pointer-events: none garantizamos que las interrupciones o toques táctiles
   // (zoom, gestos, carrusel PageView) pasen fluidamente al motor de Flutter.
-  final isPoliceUrl = imageUrl.contains('sistemas.policia.gob.pe') ||
-      imageUrl.contains('policia.gob.pe') ||
-      imageUrl.contains('firebasestorage.googleapis.com') ||
-      imageUrl.contains('googleapis.com');
+  final isPoliceUrl = (imageUrl.contains('sistemas.policia.gob.pe') ||
+          imageUrl.contains('desaparecidosenperu.policia.gob.pe')) &&
+      !imageUrl.contains('firebasestorage.googleapis.com') &&
+      !imageUrl.contains('storage.googleapis.com');
 
   if (isPoliceUrl) {
     final viewType = 'pnp-img-${imageUrl.hashCode.abs()}';
@@ -61,8 +61,8 @@ Widget buildWebOrNativeImage({
     Widget htmlView = IgnorePointer(
       ignoring: true,
       child: SizedBox(
-        width: width,
-        height: height,
+        width: width ?? double.infinity,
+        height: height ?? double.infinity,
         child: HtmlElementView(viewType: viewType),
       ),
     );

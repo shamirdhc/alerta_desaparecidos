@@ -635,83 +635,199 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
     );
   }
 
-  // 🟢 1. HEADER TRIUNFAL FIJO (Celebración y alivio)
+  // 🟢 1. HEADER TRIUNFAL ADORNADO (Celebración y alivio)
   Widget _buildTopCelebrationHeader(bool isDark, AppStrings strings) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [
-                  const Color(0xFF042F2E), // Deep Teal/Emerald
-                  const Color(0xFF064E3B), // Forest Emerald
-                  const Color(0xFF047857), // Vivid Emerald
-                ]
-              : [
-                  const Color(0xFF064E3B), // Deep Emerald Green
-                  const Color(0xFF047857), // Forest Emerald
-                  const Color(0xFF059669), // Vivid Emerald
-                ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.4)
-                : const Color(0xFF047857).withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.2),
-                  border: Border.all(
-                    color: const Color(0xFFFFD700).withValues(alpha: 0.8),
-                    width: 2,
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [
+                        Color(0xFF0F172A),
+                        Color(0xFF064E3B),
+                        Color(0xFF042F2E),
+                      ]
+                    : const [
+                        Color(0xFF064E3B),
+                        Color(0xFF047857),
+                        Color(0xFF059669),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.55),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.20 : 0.28),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: Stack(
+                children: [
+                  // Marca de agua sutil de fondo
+                  Positioned(
+                    right: -15,
+                    top: -15,
+                    child: Opacity(
+                      opacity: 0.12,
+                      child: Image.asset(
+                        AppAssets.badgeLocalizadoExito,
+                        width: 140,
+                        height: 140,
+                      ),
+                    ),
                   ),
-                ),
-                padding: const EdgeInsets.all(3),
-                child: Image.asset(AppAssets.badgeLocalizadoExito, fit: BoxFit.contain),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      strings.isQuechua ? 'TARISQA HINASPA ALLINLLA RUNAKUNA' : '¡PERSONAS LOCALIZADAS Y A SALVO!',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Pill / Badge superior
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                                    blurRadius: 6,
+                                  ),
+                                ],
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.verified_rounded, color: Colors.white, size: 12),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'CASOS RESUELTOS PNP',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white24, width: 0.8),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.volunteer_activism_rounded, color: Color(0xFFFBBF24), size: 11),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Esperanza & Alivio',
+                                    style: TextStyle(
+                                      color: Color(0xFFFBBF24),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Fila con Icono 3D y Título
+                        Row(
+                          children: [
+                            Container(
+                              width: 50,
+                              height: 50,
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF10B981), Color(0xFF6EE7B7)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFF064E3B),
+                                ),
+                                padding: const EdgeInsets.all(4),
+                                child: Image.asset(AppAssets.badgeLocalizadoExito, fit: BoxFit.contain),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    strings.isQuechua ? 'TARISQA HINASPA ALLINLLA RUNAKUNA' : '¡PERSONAS LOCALIZADAS!',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 18.0,
+                                      color: Colors.white,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    strings.isQuechua
+                                        ? 'Ayllunkuwan kuska kashanku • Kusisqa willakuy'
+                                        : 'Celebrando familias reunidas y esperanza cumplida',
+                                    style: TextStyle(
+                                      fontSize: 12.0,
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      strings.isQuechua ? 'Ayllunkuwan kuska kashanku • Kusisqa willakuy' : 'Celebrando familias reunidas y esperanza cumplida',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

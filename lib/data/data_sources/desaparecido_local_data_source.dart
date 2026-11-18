@@ -94,8 +94,8 @@ class DesaparecidoLocalDataSource {
       'imagen_ficha_url': d.imagenFichaUrl,
       'fecha_creacion': d.fechaCreacion?.millisecondsSinceEpoch,
       'fecha_actualizacion': d.fechaActualizacion?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch,
-      // 8 meses de vigencia estricta por regla de negocio
-      'fecha_expiracion': d.fechaDesaparicion?.add(const Duration(days: 240)).millisecondsSinceEpoch,
+      // 5 meses de vigencia estricta por regla de negocio
+      'fecha_expiracion': d.fechaDesaparicion?.add(const Duration(days: 150)).millisecondsSinceEpoch,
       'unidad_a_cargo': d.unidadACargo,
       'depitptim_id': d.depitptimId,
       'depitptim_nombre': d.depitptimNombre,
@@ -194,14 +194,14 @@ class DesaparecidoLocalDataSource {
       }
     }
 
-    // 4. Regla estricta de 8 meses (240 días)
-    final limiteOchoMesesMs = DateTime.now().subtract(const Duration(days: 240)).millisecondsSinceEpoch;
+    // 4. Regla estricta de 5 meses (150 días)
+    final limiteCincoMesesMs = DateTime.now().subtract(const Duration(days: 150)).millisecondsSinceEpoch;
     if (filter == MissingFilter.active) {
       whereClauses.add("fecha_desaparicion >= ?");
-      whereArgs.add(limiteOchoMesesMs);
+      whereArgs.add(limiteCincoMesesMs);
     } else {
       whereClauses.add("(fecha_encontrado >= ? OR fecha_desaparicion >= ?)");
-      whereArgs.addAll([limiteOchoMesesMs, limiteOchoMesesMs]);
+      whereArgs.addAll([limiteCincoMesesMs, limiteCincoMesesMs]);
     }
 
     // 5. Sólo mostrar en feed casos con fotografía o Nota de Alerta disponible
@@ -294,13 +294,13 @@ class DesaparecidoLocalDataSource {
       }
     }
 
-    final limiteOchoMesesMs = DateTime.now().subtract(const Duration(days: 240)).millisecondsSinceEpoch;
+    final limiteCincoMesesMs = DateTime.now().subtract(const Duration(days: 150)).millisecondsSinceEpoch;
     if (filter == MissingFilter.active) {
       whereClauses.add("fecha_desaparicion >= ?");
-      whereArgs.add(limiteOchoMesesMs);
+      whereArgs.add(limiteCincoMesesMs);
     } else {
       whereClauses.add("(fecha_encontrado >= ? OR fecha_desaparicion >= ?)");
-      whereArgs.addAll([limiteOchoMesesMs, limiteOchoMesesMs]);
+      whereArgs.addAll([limiteCincoMesesMs, limiteCincoMesesMs]);
     }
 
     // Sólo casos con fotografía o Nota de Alerta
@@ -348,12 +348,12 @@ class DesaparecidoLocalDataSource {
     );
   }
 
-  /// Elimina casos que exceden los 8 meses (240 días)
+  /// Elimina casos que exceden los 5 meses (150 días)
   Future<int> purgeExpiredCases() async {
     if (kIsWeb) return 0;
     final db = await database;
     if (db == null) return 0;
-    final limiteMs = DateTime.now().subtract(const Duration(days: 240)).millisecondsSinceEpoch;
+    final limiteMs = DateTime.now().subtract(const Duration(days: 150)).millisecondsSinceEpoch;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
 
     return await db.delete(

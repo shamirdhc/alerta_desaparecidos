@@ -9,6 +9,7 @@ import '../../../common/localization/app_strings.dart';
 import '../../../helpers/share_helper.dart';
 import 'full_screen_image_screen.dart';
 import 'missing_person_details_screen.dart';
+import '../../common_widgets/app_cached_image.dart';
 
 enum AmberSubFilter {
   todas,    // Todas las Alertas AMBER activas (/Desaparecidos/alerta_todo_emergencia)
@@ -42,8 +43,8 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
   String _searchQuery = '';
   Timer? _debounceTimer;
   int _countTotal = 6;
-  int _countMenores = 5;
-  int _countMujeres = 1;
+  int _countMenores = 3;
+  int _countMujeres = 3;
 
   @override
   void initState() {
@@ -196,20 +197,61 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
 
                       return FadeTransition(
                         opacity: _fadeAnimation,
-                        child: ListView.builder(
-                          controller: _scrollController,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 135),
-                          itemCount: amberCases.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == amberCases.length) {
-                              return const SizedBox(height: 110); // Margen extra respiratorio para evitar solapamiento con el dock
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isDesktop = constraints.maxWidth > 700;
+                            if (isDesktop) {
+                              return Align(
+                                alignment: Alignment.topCenter,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 1200),
+                                  child: GridView.builder(
+                                    controller: _scrollController,
+                                    physics: const BouncingScrollPhysics(),
+                                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+                                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 540,
+                                      mainAxisExtent: 440,
+                                      crossAxisSpacing: 16,
+                                      mainAxisSpacing: 16,
+                                    ),
+                                    itemCount: amberCases.length,
+                                    itemBuilder: (context, index) {
+                                      final caso = amberCases[index];
+                                      return _buildOfficialAmberCard(
+                                        caso: caso,
+                                        isDark: isDark,
+                                        strings: strings,
+                                        isGrid: true,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              );
                             }
-                            final caso = amberCases[index];
-                            return _buildOfficialAmberCard(
-                              caso: caso,
-                              isDark: isDark,
-                              strings: strings,
+
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 600),
+                                child: ListView.builder(
+                                  controller: _scrollController,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 120),
+                                  itemCount: amberCases.length + 1,
+                                  itemBuilder: (context, index) {
+                                    if (index == amberCases.length) {
+                                      return const SizedBox(height: 100); // Margen extra respiratorio para evitar solapamiento con el dock
+                                    }
+                                    final caso = amberCases[index];
+                                    return _buildOfficialAmberCard(
+                                      caso: caso,
+                                      isDark: isDark,
+                                      strings: strings,
+                                      isGrid: false,
+                                    );
+                                  },
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -225,168 +267,127 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
     );
   }
 
-  /// 🏛️ Cabecera Institucional Oficial Alerta AMBER
+  /// 🏛️ Cabecera Institucional Ultra-Compacta: Alerta AMBER Perú
   Widget _buildAmberHeader(bool isDark, AppStrings strings) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [
-                  const Color(0xFF1E1405), // Dark tactical amber
-                  const Color(0xFF2C1A06),
-                  const Color(0xFF160E03),
-                ]
-              : [
-                  const Color(0xFF9A3412), // Deep Amber Orange
-                  const Color(0xFFC2410C),
-                  const Color(0xFF7C2D12),
-                ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFEA580C).withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [
+                    Color(0xFF0F172A),
+                    Color(0xFF1E293B),
+                    Color(0xFF2E1308),
+                  ]
+                : const [
+                    Color(0xFF7C1E10),
+                    Color(0xFF9A3412),
+                    Color(0xFFC2410C),
+                  ],
           ),
-        ],
-      ),
-      child: Row(
-        children: [
-          if (Navigator.canPop(context)) ...[
-            IconButton(
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-              onPressed: () => Navigator.pop(context),
-              tooltip: 'Volver',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.55),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFEA580C).withValues(alpha: isDark ? 0.15 : 0.22),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
-            const SizedBox(width: 8),
           ],
-          // Escudo / Distintivo Alerta Amber
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.15),
-              border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
-            ),
-            padding: const EdgeInsets.all(7),
-            child: Image.asset(AppAssets.badgeAmberAlert, fit: BoxFit.contain),
-          ),
-          const SizedBox(width: 12),
-
-          // Títulos Oficiales
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade600,
-                        borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(
+          children: [
+            Image.asset(AppAssets.badgeAmberAlert, width: 20, height: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      strings.isQuechua ? 'ALERTA AMBER PERÚ' : 'ALERTA AMBER PERÚ',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 11.5,
+                        color: Colors.white,
+                        letterSpacing: 0.3,
                       ),
-                      child: const Text(
-                        'D.L. N° 1428',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
-                        ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDC2626),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'D.L. 1428',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    const Text(
-                      'DIFUSIÓN MASIVA DE EMERGENCIA',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: _callLinea114,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.phone_in_talk_rounded, color: Colors.black87, size: 10),
+                    SizedBox(width: 3),
+                    Text(
+                      '114 PNP',
                       style: TextStyle(
-                        color: Color(0xFFFDE68A),
+                        color: Colors.black87,
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  strings.isQuechua ? 'ALERTA AMBER PERÚ' : 'ALERTA AMBER PERÚ',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  strings.isQuechua
-                      ? 'Erqekuna warmikuna utqay maskanapaq'
-                      : 'Menores y mujeres en riesgo (D.L. 1428)',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-
-          // Botón Llamada 114
-          InkWell(
-            onTap: _callLinea114,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.red.shade700,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white38, width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.red.withValues(alpha: 0.4),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image.asset(AppAssets.iconLinea114, width: 16, height: 16),
-                  const SizedBox(width: 4),
-                  const Text(
-                    '114',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// 🎛️ Barra de Búsqueda y Sub-filtros Oficiales PNP
+  /// 🎛️ Barra de Búsqueda y Sub-filtros Oficiales PNP Compacta
   Widget _buildAmberControlDock(bool isDark, AppStrings strings) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         border: Border(
@@ -397,26 +398,27 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           // Campo de Búsqueda Rápida
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.search_rounded, size: 20, color: Color(0xFFF59E0B)),
-                const SizedBox(width: 8),
+                const Icon(Icons.search_rounded, size: 18, color: Color(0xFFF59E0B)),
+                const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
                     controller: _searchController,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                     ),
@@ -425,18 +427,20 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                           ? 'Maskhay sutinwan otaq suyupi...'
                           : 'Buscar por nombre, vestimenta o región...',
                       hintStyle: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         color: isDark ? Colors.white38 : Colors.grey.shade500,
                       ),
                       border: InputBorder.none,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
                     ),
                   ),
                 ),
                 if (_searchController.text.isNotEmpty)
                   IconButton(
-                    icon: const Icon(Icons.clear, size: 16),
+                    icon: const Icon(Icons.clear, size: 15),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
@@ -445,7 +449,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
 
           // Sub-filtros Oficiales PNP compactos con conteo en vivo
           SingleChildScrollView(
@@ -494,15 +498,15 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: isActive
               ? badgeColor.withValues(alpha: isDark ? 0.3 : 0.18)
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isActive ? badgeColor : (isDark ? Colors.white12 : Colors.grey.shade300),
             width: isActive ? 1.5 : 1,
@@ -512,13 +516,13 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isActive) ...[
-              Image.asset(AppAssets.badgeAmberAlert, width: 13, height: 13),
-              const SizedBox(width: 4),
+              Image.asset(AppAssets.badgeAmberAlert, width: 11, height: 11),
+              const SizedBox(width: 3.5),
             ],
             Text(
               label,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: isActive ? FontWeight.w900 : FontWeight.w600,
                 color: isActive
                     ? (isDark ? Colors.white : const Color(0xFF78350F))
@@ -536,6 +540,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
     required Desaparecido caso,
     required bool isDark,
     required AppStrings strings,
+    bool isGrid = false,
   }) {
     final nombreCompleto = '${caso.nombres} ${caso.apellidos}'.trim().toUpperCase();
     final fechaStr = caso.fechaDesaparicion != null
@@ -574,7 +579,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: EdgeInsets.only(bottom: isGrid ? 0 : 16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -649,7 +654,9 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 // Fotografía en Primer Plano (Aspect Ratio 3:4)
                 GestureDetector(
                   onTap: () {
-                    final photoUrl = caso.imagenFichaUrl ?? caso.fotoUrl;
+                    final photoUrl = (caso.fotoUrl != null && caso.fotoUrl!.isNotEmpty)
+                        ? caso.fotoUrl!
+                        : caso.imagenFichaUrl;
                     if (photoUrl != null && photoUrl.isNotEmpty) {
                       Navigator.push(
                         context,
@@ -684,30 +691,33 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Builder(
-                          builder: (context) {
-                            final targetPhoto = (caso.fotoUrl != null && caso.fotoUrl!.isNotEmpty)
-                                ? caso.fotoUrl!
-                                : caso.imagenFichaUrl;
-                            if (targetPhoto != null && targetPhoto.isNotEmpty) {
-                              return Image.network(
-                                targetPhoto,
-                                fit: BoxFit.cover,
-                                errorBuilder: (ctx, err, st) => Container(
-                                  color: const Color(0xFF1E293B),
-                                  child: const Center(
-                                    child: Icon(Icons.person, color: Colors.white54, size: 40),
-                                  ),
+                        AppCachedImage(
+                          imageUrl: caso.fotoUrl,
+                          fallbackImageUrl: caso.imagenFichaUrl,
+                          width: 105,
+                          height: 135,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 400,
+                          memCacheHeight: 400,
+                          placeholder: Container(
+                            color: const Color(0xFF1E293B),
+                            child: const Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFFF59E0B),
                                 ),
-                              );
-                            }
-                            return Container(
-                              color: const Color(0xFF1E293B),
-                              child: const Center(
-                                child: Icon(Icons.person, color: Colors.white54, size: 40),
                               ),
-                            );
-                          },
+                            ),
+                          ),
+                          errorWidget: Container(
+                            color: const Color(0xFF1E293B),
+                            child: const Center(
+                              child: Icon(Icons.person, color: Colors.white54, size: 40),
+                            ),
+                          ),
                         ),
                         Positioned(
                           right: 4,
@@ -962,7 +972,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     height: 38,
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        final aficheUrl = caso.imagenFichaUrl ?? caso.fotoUrl;
+                        final aficheUrl = caso.imagenFichaUrl;
                         if (aficheUrl != null && aficheUrl.isNotEmpty) {
                           Navigator.push(
                             context,
@@ -970,8 +980,25 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                               builder: (_) => FullScreenImageScreen(
                                 imageUrl: aficheUrl,
                                 fallbackImageUrl: caso.fotoUrl,
-                                heroTag: 'amber_afiche_',
+                                heroTag: 'amber_afiche_${caso.id}',
                               ),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Row(
+                                children: const [
+                                  Icon(Icons.info_outline, color: Colors.white),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text('El afiche oficial se encuentra en proceso de digitalización por la PNP.'),
+                                  ),
+                                ],
+                              ),
+                              backgroundColor: const Color(0xFF1E293B),
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                           );
                         }

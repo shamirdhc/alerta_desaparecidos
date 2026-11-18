@@ -110,13 +110,13 @@ void main() async {
       );
     };
 
-    // Configurar persistencia offline en móvil y desactivar en Web para evitar datos obsoletos en IndexedDB
+    // Configurar persistencia offline y caché de alto rendimiento en móvil y Web
     try {
       FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: !kIsWeb,
+        persistenceEnabled: true,
         cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
       );
-      print('✅ Configuración de Firestore: persistencia ${kIsWeb ? "desactivada en Web (datos en vivo)" : "activada en móvil"}');
+      print('✅ Configuración de Firestore: persistencia y caché activada (móvil y Web)');
     } catch (e) {
       print('⚠️ [Firestore Cache] Aviso al configurar caché: $e');
     }

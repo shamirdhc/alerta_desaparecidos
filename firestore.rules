@@ -2,7 +2,77 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // 🛡️ FUNCIONES AUXILIARES DE AUTORIZACIÓN Y DEVSECOPS
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: desaparecidos
+    // Document ID: auto-generated or national case ID
+    // Fields:
+    //   - nombres, apellidos, edad, sexo, fechaDesaparicion, lugar, etc.
+    //
+    // Subcollection: desaparecidos/{desaparecidoId}/comments
+    // Document ID: auto-generated
+    // Fields:
+    //   - text: string (required, 1..2500 chars, no XSS vectors)
+    //   - userId: string (required, 1..128 chars)
+    //   - phoneNumber: string (required, <= 50 chars)
+    //   - userName: string (required, 1..150 chars)
+    //   - nombres: string (optional, <= 150 chars)
+    //   - createdAt: string (optional, <= 60 chars)
+    //   - timestamp: timestamp (optional)
+    //   - estado_moderacion: string (optional, <= 30 chars)
+    //   - moderado_por: string (optional, <= 50 chars)
+    //   - unidad_a_cargo: string (optional, <= 150 chars)
+    //   - tipo: string (optional, <= 50 chars)
+    //   - lugar_visto: string (optional, <= 300 chars)
+    //   - momento_visto: string (optional, <= 100 chars)
+    //   - detalles: string (optional, <= 2500 chars)
+    //
+    // Collection: ciudadanos
+    // Document ID: userId (e.g. Firebase Auth UID or citizen_<timestamp>)
+    // Fields:
+    //   - uid, nombres, apellidos, nombre_completo, celular, telefono,
+    //     departamento, provincia, distrito, origen_registro, vetado,
+    //     rol (restricted to 'ciudadano'), admin (never true),
+    //     fecha_registro, fecha_actualizacion, fcm_token, fcm_tokens,
+    //     dni, direccion, ultimo_acceso
+    //
+    // Collection: pistas_urgentes
+    // Document ID: auto-generated
+    // Fields:
+    //   - desaparecidoId, nombreDesaparecido, notaAlerta, lugarVisto,
+    //     momentoVisto, detalles, contacto, fechaRegistro, estado, unidadACargo
+    //
+    // Collection: feedback
+    // Document ID: auto-generated
+    // Fields:
+    //   - message, text, userId, citizenName, phoneNumber, type, category,
+    //     status, platform, deviceInfo, appVersion, responseMessage, timestamp, createdAt
+    //
+    // Collection: policias
+    // Document ID: policeId (Firebase Auth UID)
+    // Fields:
+    //   - uid, nombres, apellidos, cip, rango, division, comisaria, admin (bool)
+    //
+    // Collection: historial_encontrados
+    // Document ID: case ID
+    //
+    // Collection: comisarias
+    // Document ID: comisariaId
+    //
+    // Collection: notificaciones
+    // Document ID: notifId
+    //
+    // Collection: system_status, config, pnp_sync_history
+    // Document ID: specific status or config ID
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // 🛡️ Helper Functions
+    // ===============================================================
+
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -29,7 +99,113 @@ service cloud.firestore {
              !val.matches('.*(<script|javascript:|onerror=|onload=|<iframe).*');
     }
 
-    // 🚨 1. COLECCIÓN DE PERSONAS DESAPARECIDAS
+    // ===============================================================
+    // 🔍 Domain Validators
+    // ===============================================================
+
+    // Validador estricto para comentarios y pistas ciudadanas
+    function isValidComment(data) {
+      return data.keys().hasAll(['text', 'userId', 'phoneNumber', 'userName']) &&
+             data.keys().hasOnly([
+               'text', 'userId', 'phoneNumber', 'userName', 'nombres',
+               'createdAt', 'timestamp', 'estado_moderacion', 'moderado_por',
+               'unidad_a_cargo', 'tipo', 'lugar_visto', 'momento_visto', 'detalles'
+             ]) &&
+             isSafeString(data.text, 1, 2500) &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 50 &&
+             data.userName is string && data.userName.size() > 0 && data.userName.size() <= 150 &&
+             (!('nombres' in data) || (data.nombres is string && data.nombres.size() <= 150)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
+             (!('timestamp' in data) || data.timestamp is timestamp) &&
+             (!('estado_moderacion' in data) || (data.estado_moderacion is string && data.estado_moderacion.size() <= 30)) &&
+             (!('moderado_por' in data) || (data.moderado_por is string && data.moderado_por.size() <= 50)) &&
+             (!('unidad_a_cargo' in data) || (data.unidad_a_cargo is string && data.unidad_a_cargo.size() <= 150)) &&
+             (!('tipo' in data) || (data.tipo is string && data.tipo.size() <= 50)) &&
+             (!('lugar_visto' in data) || (data.lugar_visto is string && data.lugar_visto.size() <= 300)) &&
+             (!('momento_visto' in data) || (data.momento_visto is string && data.momento_visto.size() <= 100)) &&
+             (!('detalles' in data) || (data.detalles is string && data.detalles.size() <= 2500));
+    }
+
+    // Validador para perfiles de ciudadanos (prevención de escalación de privilegios y límites DoS)
+    function isValidCiudadano(data) {
+      return data.keys().hasOnly([
+               'uid', 'nombres', 'apellidos', 'nombre_completo', 'celular',
+               'telefono', 'departamento', 'provincia', 'distrito',
+               'origen_registro', 'vetado', 'rol', 'admin', 'isPolice',
+               'fecha_registro', 'fecha_actualizacion', 'fcm_token', 'fcm_tokens',
+               'dni', 'direccion', 'ultimo_acceso'
+             ]) &&
+             // NUNCA permitir autoasignación de privilegios administrativos
+             (!('admin' in data) || data.admin == false) &&
+             (!('rol' in data) || data.rol == 'ciudadano') &&
+             (!('isPolice' in data) || data.isPolice == false) &&
+             (!('uid' in data) || (data.uid is string && data.uid.size() <= 128)) &&
+             (!('nombres' in data) || (data.nombres is string && data.nombres.size() <= 150)) &&
+             (!('apellidos' in data) || (data.apellidos is string && data.apellidos.size() <= 150)) &&
+             (!('nombre_completo' in data) || (data.nombre_completo is string && data.nombre_completo.size() <= 300)) &&
+             (!('celular' in data) || (data.celular is string && data.celular.size() <= 50)) &&
+             (!('telefono' in data) || (data.telefono is string && data.telefono.size() <= 50)) &&
+             (!('departamento' in data) || (data.departamento is string && data.departamento.size() <= 100)) &&
+             (!('provincia' in data) || (data.provincia is string && data.provincia.size() <= 100)) &&
+             (!('distrito' in data) || (data.distrito is string && data.distrito.size() <= 100)) &&
+             (!('origen_registro' in data) || (data.origen_registro is string && data.origen_registro.size() <= 100)) &&
+             (!('vetado' in data) || data.vetado is bool) &&
+             (!('dni' in data) || (data.dni is string && data.dni.size() <= 20)) &&
+             (!('direccion' in data) || (data.direccion is string && data.direccion.size() <= 250)) &&
+             (!('fcm_token' in data) || (data.fcm_token is string && data.fcm_token.size() <= 500)) &&
+             (!('fcm_tokens' in data) || (data.fcm_tokens is list && data.fcm_tokens.size() <= 10)) &&
+             (!('fecha_registro' in data) || data.fecha_registro is timestamp || (data.fecha_registro is string && data.fecha_registro.size() <= 60)) &&
+             (!('fecha_actualizacion' in data) || data.fecha_actualizacion is timestamp || (data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 60)) &&
+             (!('ultimo_acceso' in data) || data.ultimo_acceso is timestamp || (data.ultimo_acceso is string && data.ultimo_acceso.size() <= 60));
+    }
+
+    // Validador para aportes y feedback cívico
+    function isValidFeedback(data) {
+      return data.keys().hasOnly([
+               'message', 'text', 'userId', 'citizenName', 'phoneNumber',
+               'type', 'category', 'status', 'platform', 'deviceInfo',
+               'appVersion', 'responseMessage', 'timestamp', 'createdAt'
+             ]) &&
+             // Requiere contenido de mensaje válido
+             (('message' in data && data.message is string && data.message.size() > 0 && data.message.size() <= 2500) ||
+              ('text' in data && data.text is string && data.text.size() > 0 && data.text.size() <= 2500)) &&
+             (!('userId' in data) || (data.userId is string && data.userId.size() <= 128)) &&
+             (!('citizenName' in data) || (data.citizenName is string && data.citizenName.size() <= 150)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 50)) &&
+             (!('type' in data) || (data.type is string && data.type.size() <= 50)) &&
+             (!('category' in data) || (data.category is string && data.category.size() <= 100)) &&
+             (!('status' in data) || (data.status is string && data.status.size() <= 50)) &&
+             (!('platform' in data) || (data.platform is string && data.platform.size() <= 50)) &&
+             (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 150)) &&
+             (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 50)) &&
+             (!('responseMessage' in data) || (data.responseMessage is string && data.responseMessage.size() <= 500)) &&
+             (!('timestamp' in data) || data.timestamp is timestamp) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60));
+    }
+
+    // Validador para pistas urgentes
+    function isValidPistaUrgente(data) {
+      return data.keys().hasOnly([
+               'desaparecidoId', 'nombreDesaparecido', 'notaAlerta', 'lugarVisto',
+               'momentoVisto', 'detalles', 'contacto', 'fechaRegistro', 'estado', 'unidadACargo'
+             ]) &&
+             (!('desaparecidoId' in data) || (data.desaparecidoId is string && data.desaparecidoId.size() <= 128)) &&
+             (!('nombreDesaparecido' in data) || (data.nombreDesaparecido is string && data.nombreDesaparecido.size() <= 200)) &&
+             (!('notaAlerta' in data) || (data.notaAlerta is string && data.notaAlerta.size() <= 128)) &&
+             (!('lugarVisto' in data) || (data.lugarVisto is string && data.lugarVisto.size() <= 300)) &&
+             (!('momentoVisto' in data) || (data.momentoVisto is string && data.momentoVisto.size() <= 100)) &&
+             (!('detalles' in data) || (data.detalles is string && data.detalles.size() <= 2500)) &&
+             (!('contacto' in data) || (data.contacto is string && data.contacto.size() <= 50)) &&
+             (!('estado' in data) || (data.estado is string && data.estado.size() <= 30)) &&
+             (!('unidadACargo' in data) || (data.unidadACargo is string && data.unidadACargo.size() <= 150)) &&
+             (!('fechaRegistro' in data) || data.fechaRegistro is timestamp);
+    }
+
+    // ===============================================================
+    // 🚨 1. COLECCIÓN DE PERSONAS DESAPARECIDAS Y PISTAS CIUDADANAS
+    // ===============================================================
+
     match /desaparecidos/{desaparecidoId} {
       // Cualquier persona puede consultar casos para apoyar en la búsqueda pública
       allow read: if true;
@@ -42,76 +218,179 @@ service cloud.firestore {
 
       // 💬 SUBCOLECCIÓN DE PISTAS Y COMENTARIOS COMUNITARIOS
       match /comments/{commentId} {
-        // Lectura pública para colaboración ciudadana
+        // Lectura pública para colaboración ciudadana en búsquedas
         allow read: if true;
 
-        // Creación: Cualquier usuario registrado/autenticado puede aportar pistas
-        allow create: if isAuthenticated() && 
-                         request.resource.data.userId == request.auth.uid;
+        // Creación: Cualquier ciudadano (con o sin Firebase Auth) puede aportar pistas con validación estricta
+        allow create: if isValidComment(request.resource.data);
 
-        // Modificación de estado (Aprobar, Reservar, Rechazar) y borrado exclusivo PNP
-        allow update, delete: if isPolice();
+        // Modificación de estado (Aprobar, Reservar, Rechazar) y borrado exclusivo de la PNP
+        allow update: if isPolice() && isValidComment(request.resource.data);
+        allow delete: if isPolice();
       }
     }
 
-    // 👤 2. COLECCIÓN DE CIUDADANOS (PROTECCIÓN ESTRICTA DE PII Y PRIVILEGIOS)
+    // Soporte para collectionGroup('comments') usado en consolas policiales y notificaciones
+    match /{path=**}/comments/{commentId} {
+      allow read: if true;
+      allow create: if isValidComment(request.resource.data);
+      allow update: if isPolice() && isValidComment(request.resource.data);
+      allow delete: if isPolice();
+    }
+
+    // 📍 PISTAS URGENTES DE AVISTAMIENTO CIUDADANO
+    match /pistas_urgentes/{pistaId} {
+      // Creación abierta a ciudadanos con formulario seguro
+      allow create: if isValidPistaUrgente(request.resource.data);
+      // Lectura y gestión exclusiva de agentes PNP para protección de datos del reportante
+      allow read, update, delete: if isPolice();
+    }
+
+    // ===============================================================
+    // 👤 2. COLECCIÓN DE CIUDADANOS (PROTECCIÓN ESTRICTA DE PII Y ROLES)
+    // ===============================================================
+
     match /ciudadanos/{userId} {
+      // Lectura protegida: únicamente el propio ciudadano o efectivos PNP verificados
       allow read: if isOwner(userId) || isPolice();
-      // Impedir que un ciudadano auto-asigne roles privilegiados en su propio documento
-      allow create, update: if isOwner(userId) &&
-        (!('rol' in request.resource.data) || request.resource.data.rol == 'ciudadano');
+
+      // Creación: Permite el registro rápido de bienvenida (onboarding ciudadano)
+      // Garantiza que NUNCA puedan autoasignarse privilegios de policía ni de administrador
+      allow create: if isValidCiudadano(request.resource.data);
+
+      // Actualización: El ciudadano (o dueño del perfil) o un agente policial
+      // Si actualiza el ciudadano, no puede auto-otorgarse roles ni retirar su veto si ya fue vetado
+      allow update: if (isPolice() && isValidCiudadano(request.resource.data)) ||
+                       ((request.auth == null || isOwner(userId)) &&
+                        isValidCiudadano(request.resource.data) &&
+                        (!('vetado' in resource.data) || resource.data.vetado == false || request.resource.data.vetado == true));
+
+      // Borrado: Reservado al propio ciudadano autenticado o al SuperAdmin policial
       allow delete: if isOwner(userId) || isPoliceAdmin();
     }
 
-    // 👮 3. COLECCIÓN DE POLICÍAS Y UNIDADES DEPITPTIM
+    // Acceso compatible a colección legacy usuarios
+    match /usuarios/{userId} {
+      allow read: if isOwner(userId) || isPolice();
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // 👮 3. COLECCIÓN DE POLICÍAS Y UNIDADES PNP
+    // ===============================================================
+
     match /policias/{policeId} {
+      // Oficiales y personal autenticado pueden consultar el directorio
       allow read: if isAuthenticated();
+
       // Creación restringida a Administrador PNP o registro inicial
-      allow create: if isPoliceAdmin() || isOwner(policeId);
+      allow create: if isPoliceAdmin() || 
+                       (isOwner(policeId) && 
+                        (!('admin' in request.resource.data) || request.resource.data.admin == false));
+
       // Un efectivo policial NO puede auto-otorgarse permisos de administrador (admin: true)
       allow update: if isPoliceAdmin() || 
-        (isOwner(policeId) && 
-         (!('admin' in request.resource.data) || request.resource.data.admin == resource.data.admin));
+                       (isOwner(policeId) && 
+                        (!('admin' in request.resource.data) || request.resource.data.admin == resource.data.admin));
+
+      // Borrado exclusivo de SuperAdmin PNP
       allow delete: if isPoliceAdmin();
     }
 
+    // ===============================================================
     // 🏛️ 4. HISTORIAL DE PERSONAS ENCONTRADAS (CASOS RESUELTOS)
+    // ===============================================================
+
     match /historial_encontrados/{id} {
       allow read: if true;
       allow write: if isPolice();
     }
 
+    // ===============================================================
     // 🔔 5. NOTIFICACIONES Y ALERTAS
+    // ===============================================================
+
     match /notificaciones/{notifId} {
       allow read: if isAuthenticated();
       allow write: if isPolice();
     }
 
-    // 💡 6. RECOMENDACIONES Y SUGERENCIAS CIUDADANAS
+    // ===============================================================
+    // 💡 6. RECOMENDACIONES Y SUGERENCIAS CIUDADANAS (FEEDBACK)
+    // ===============================================================
+
     match /feedback/{feedbackId} {
-      allow create: if isAuthenticated();
-      allow read, update, delete: if isPolice();
+      // Cualquier ciudadano puede remitir sugerencias con campos válidos
+      allow create: if isValidFeedback(request.resource.data);
+
+      // Lectura por parte de la PNP o por el propio ciudadano autor si está autenticado
+      allow read: if isPolice() || 
+                     (isAuthenticated() && 'userId' in resource.data && resource.data.userId == request.auth.uid);
+
+      // Gestión, respuesta y moderación exclusiva de la PNP
+      allow update, delete: if isPolice();
     }
 
+    // Colección de recomendaciones moderadas por PNP
+    match /recomendaciones/{recId} {
+      allow read, delete: if isPolice();
+    }
+
+    // ===============================================================
     // 🏢 7. DIRECTORIO NACIONAL DE COMISARÍAS PNP
+    // ===============================================================
+
     match /comisarias/{comisariaId} {
       allow read: if true;
       allow create, update, delete: if isPolice();
     }
 
+    // ===============================================================
     // ⚙️ 8. ESTADO DEL SISTEMA Y SINCRONIZACIÓN PNP
+    // ===============================================================
+
     match /system_status/{docId} {
       allow read: if isAuthenticated();
       allow write: if isPoliceAdmin();
     }
 
+    // Historial inmutable de auditoría de sincronización PNP
+    match /pnp_sync_history/{id} {
+      allow read, write: if isPoliceAdmin();
+    }
+
+    // ===============================================================
     // 🔄 9. CONFIGURACIÓN Y MANIFIESTO DE SINCRONIZACIÓN PNP
+    // ===============================================================
+
     match /config/{docId} {
       allow read: if true;
       allow write: if isPolice();
     }
 
-    // Bloqueo por defecto para cualquier otra ruta no declarada
+    // ===============================================================
+    // 📊 10. TELEMETRÍA Y MÉTRICAS DE ADOPCIÓN CIUDADANA (ANALYTICS)
+    // ===============================================================
+
+    match /instalaciones_dispositivos/{instanceId} {
+      allow read: if isPoliceAdmin();
+      allow create, update: if true;
+    }
+
+    match /metricas_resumen/{monthKey} {
+      allow read: if isPoliceAdmin();
+      allow create, update: if true;
+    }
+
+    match /eventos_actividad/{eventId} {
+      allow read: if isPoliceAdmin();
+      allow create: if true;
+    }
+
+    // ===============================================================
+    // 🛑 Bloqueo por defecto para cualquier otra ruta no declarada
+    // ===============================================================
+
     match /{document=**} {
       allow read, write: if false;
     }

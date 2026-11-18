@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../common/assets/app_assets.dart';
 
 /// 🌟 DOMINA TU APP: GUÍA INTERACTIVA CIUDADANA Y FAMILIAR
 /// Rediseñado con estética luminosa, cálida y amigable para todo público (familias, adultos mayores, jóvenes).
@@ -339,120 +340,215 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // 1. HEADER HERO & GAMIFICACIÓN AMIGABLE
   // ==========================================
   Widget _buildHeaderHero() {
-    return _FriendlyCard(
-      padding: const EdgeInsets.all(22),
-      borderRadius: 24,
-      borderColor: const Color(0xFFE2E8F0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: const Color(0xFFBAE6FD), width: 1.2),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B192C), Color(0xFF1E3E62)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
+          width: 1.6,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E3E62).withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+            blurRadius: 10,
+            spreadRadius: -2,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            // 🛡️ Marca de agua táctica policial de fondo
+            Positioned(
+              right: -25,
+              bottom: -25,
+              child: Opacity(
+                opacity: 0.12,
+                child: Image.asset(
+                  AppAssets.iconAppPolice,
+                  width: 170,
+                  height: 170,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+
+            // Contenido Principal
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Fila Superior: Badge Oficial PNP + XP Total
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Icon(Icons.shield_outlined, color: Color(0xFF0284C7), size: 15),
-                      SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          'GUÍA CIUDADANA',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Color(0xFF0284C7),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11.5,
-                            letterSpacing: 0.4,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                            width: 1.2,
                           ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified_user_rounded, color: Color(0xFFF59E0B), size: 14),
+                            SizedBox(width: 5),
+                            Text(
+                              'GUÍA OFICIAL INTERACTIVA',
+                              style: TextStyle(
+                                color: Color(0xFFFCD34D),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 10.5,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                          ),
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.stars_rounded, color: Colors.white, size: 16),
+                            const SizedBox(width: 5),
+                            Text(
+                              '$_xpTotal XP',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$_xpTotal XP',
-                      style: const TextStyle(
-                        color: Color(0xFFB45309),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
+                  const SizedBox(height: 16),
+
+                  // Fila Central: Logo Emblema con brillo + Títulos
+                  Row(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.1),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Image.asset(
+                              AppAssets.iconAppPolice,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                      ).animate().shimmer(duration: 2.seconds, curve: Curves.easeInOut),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Domina tu Aplicación',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 21,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Aprende a salvar vidas, ubicar auxilio policial y proteger a tu familia en minutos.',
+                              style: TextStyle(
+                                color: Color(0xFFCBD5E1),
+                                fontSize: 12.5,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Domina tu Aplicación',
-            style: TextStyle(
-              color: Color(0xFF0F172A),
-              fontWeight: FontWeight.w900,
-              fontSize: 26,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Aprende de manera sencilla y en 3 pasos cómo proteger a tu familia y cómo colaborar en la búsqueda en cualquier momento.',
-            style: TextStyle(
-              color: Color(0xFF475569),
-              fontSize: 15,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 18),
-          // Barra de Progreso Luminosa y Clara
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearPercentIndicator(
-                    lineHeight: 9.0,
-                    percent: _porcentajeProgreso,
-                    padding: EdgeInsets.zero,
-                    backgroundColor: const Color(0xFFE2E8F0),
-                    progressColor: const Color(0xFF10B981),
-                    animation: true,
-                    animationDuration: 600,
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 18),
+
+                  // Barra de Progreso Moderna
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearPercentIndicator(
+                            lineHeight: 8.0,
+                            percent: _porcentajeProgreso,
+                            padding: EdgeInsets.zero,
+                            backgroundColor: Colors.white.withValues(alpha: 0.15),
+                            progressColor: const Color(0xFF10B981),
+                            animation: true,
+                            animationDuration: 600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '$_pilaresCompletadosCount de 3 Dominados',
+                        style: const TextStyle(
+                          color: Color(0xFFF1F5F9),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Text(
-                '$_pilaresCompletadosCount de 3 Aprendidos',
-                style: const TextStyle(
-                  color: Color(0xFF334155),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13.5,
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -482,7 +578,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               child: _buildPillarTabButton(
                 index: 0,
                 icon: Icons.person_search_rounded,
-                label: 'Desaparecidos',
+                label: 'Búsqueda',
                 sublabel: '& Pistas',
                 accentColor: const Color(0xFF0284C7),
                 lightBgColor: const Color(0xFFF0F9FF),
@@ -688,13 +784,71 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
       ];
     }
 
+    String visualAssetPath = AppAssets.thumbPistasComunidad;
+    if (_selectedPillar == 1) {
+      visualAssetPath = AppAssets.thumbComisariaGps;
+    } else if (_selectedPillar == 2) {
+      visualAssetPath = AppAssets.mockupCarnetSos3D;
+    }
+
     return _FriendlyCard(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       borderRadius: 24,
-      borderColor: accentColor.withValues(alpha: 0.3),
+      borderColor: accentColor.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 🖼️ Banner visual temático ilustrativo
+          Container(
+            height: 110,
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: accentColor.withValues(alpha: 0.3), width: 1.2),
+              image: DecorationImage(
+                image: AssetImage(visualAssetPath),
+                fit: BoxFit.cover,
+              ),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.70),
+                    Colors.black.withValues(alpha: 0.15),
+                  ],
+                  begin: Alignment.bottomLeft,
+                  end: Alignment.topRight,
+                ),
+              ),
+              padding: const EdgeInsets.all(12),
+              alignment: Alignment.bottomLeft,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _selectedPillar == 0
+                          ? 'MÓDULO DE BÚSQUEDA'
+                          : (_selectedPillar == 1 ? 'RADAR Y AUXILIO GPS' : 'KIT FAMILIAR SEGURO'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 10.5,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Row(
             children: [
               Container(
@@ -1276,15 +1430,14 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 50,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    AppAssets.thumbMenorEdad,
+                    width: 50,
+                    height: 60,
+                    fit: BoxFit.cover,
                   ),
-                  child: const Icon(Icons.person, color: Color(0xFF0284C7), size: 30),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
@@ -1334,14 +1487,14 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 50,
-                  height: 55,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    AppAssets.thumbAdultoMayor,
+                    width: 50,
+                    height: 55,
+                    fit: BoxFit.cover,
                   ),
-                  child: const Icon(Icons.person, color: Color(0xFF94A3B8), size: 30),
                 ),
                 const SizedBox(width: 10),
                 const Expanded(
@@ -1793,15 +1946,14 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 56,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    AppAssets.thumbMenorEdad,
+                    width: 56,
+                    height: 64,
+                    fit: BoxFit.cover,
                   ),
-                  child: const Icon(Icons.face_rounded, color: Color(0xFF059669), size: 36),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(

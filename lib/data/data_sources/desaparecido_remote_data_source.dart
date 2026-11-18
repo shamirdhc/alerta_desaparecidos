@@ -143,13 +143,13 @@ class DesaparecidoRemoteDataSource {
         allResults = allResults.where((d) => d.estado == 'encontrado').toList();
       }
 
-      // 🛡️ REGLA: Ventana estricta de 8 meses (240 días)
-      final DateTime limiteOchoMeses = DateTime.now().subtract(const Duration(days: 240));
+      // 🛡️ REGLA: Ventana estricta de 5 meses (150 días) según solicitud de actualización v2.0
+      final DateTime limiteCincoMeses = DateTime.now().subtract(const Duration(days: 150));
       allResults = allResults.where((d) {
         final fechaRef = (filter == MissingFilter.found)
             ? (d.fechaEncontrado ?? d.fechaDesaparicion)
             : d.fechaDesaparicion;
-        return fechaRef == null || fechaRef.isAfter(limiteOchoMeses);
+        return fechaRef == null || fechaRef.isAfter(limiteCincoMeses);
       }).toList();
 
       // Garantía estricta de departamento y provincia
@@ -531,24 +531,24 @@ class DesaparecidoRemoteDataSource {
         _cursorSnapshots[doc.id] = doc;
       }
 
-      final DateTime limiteOchoMeses = DateTime.now().subtract(const Duration(days: 240));
+      final DateTime limiteCincoMeses = DateTime.now().subtract(const Duration(days: 150));
 
-      // Evaluar si el documento más antiguo del lote ya superó los 8 meses (para cortar lecturas innecesarias)
-      bool reachedEightMonthCutoff = false;
+      // Evaluar si el documento más antiguo del lote ya superó los 5 meses (para cortar lecturas innecesarias)
+      bool reachedFiveMonthCutoff = false;
       if (querySnapshot.docs.isNotEmpty && filter == MissingFilter.active) {
         final lastRawDoc = Desaparecido.fromMap(
           querySnapshot.docs.last.data(),
           querySnapshot.docs.last.id,
         );
         if (lastRawDoc.fechaDesaparicion != null &&
-            lastRawDoc.fechaDesaparicion!.isBefore(limiteOchoMeses)) {
-          reachedEightMonthCutoff = true;
+            lastRawDoc.fechaDesaparicion!.isBefore(limiteCincoMeses)) {
+          reachedFiveMonthCutoff = true;
         }
       }
 
       _lastQueryHadMore = limit != null &&
           querySnapshot.docs.length >= rawFetchLimit &&
-          !reachedEightMonthCutoff;
+          !reachedFiveMonthCutoff;
 
       List<Desaparecido> desaparecidosList = querySnapshot.docs.map((doc) {
         return Desaparecido.fromMap(doc.data(), doc.id);
@@ -588,12 +588,12 @@ class DesaparecidoRemoteDataSource {
             .toList();
       }
 
-      // 🛡️ REGLA: Ventana estricta de 8 meses (240 días)
+      // 🛡️ REGLA: Ventana estricta de 5 meses (150 días)
       desaparecidosList = desaparecidosList.where((d) {
         final fechaRef = (filter == MissingFilter.found)
             ? (d.fechaEncontrado ?? d.fechaDesaparicion)
             : d.fechaDesaparicion;
-        return fechaRef == null || fechaRef.isAfter(limiteOchoMeses);
+        return fechaRef == null || fechaRef.isAfter(limiteCincoMeses);
       }).toList();
 
       // 7. Deduplicación defensiva por ID, DNI y clave de persona

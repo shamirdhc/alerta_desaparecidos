@@ -5,7 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import '../../../services/session_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
 import '../../../services/spectator_mode_service.dart';
 import '../../../common/localization/app_strings.dart';
@@ -91,10 +91,13 @@ class _FeedbackScreenState extends State<FeedbackScreen>
   Future<void> _loadUserFeedback() async {
     try {
       final user = _auth.currentUser;
-      if (user != null) {
+      final prefs = await SharedPreferences.getInstance();
+      final effectiveUid = user?.uid ?? prefs.getString('citizen_uid');
+
+      if (effectiveUid != null && effectiveUid.isNotEmpty) {
         final querySnapshot = await _firestore
             .collection('feedback')
-            .where('userId', isEqualTo: user.uid)
+            .where('userId', isEqualTo: effectiveUid)
             .orderBy('timestamp', descending: true)
             .get();
 
@@ -163,42 +166,60 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     });
 
     try {
-      final isAuthenticated = await SessionService.ensureUserAuthenticated();
-      if (!isAuthenticated) {
-        throw Exception('Sesión expirada. Por favor, vuelve a iniciar sesión.');
-      }
-
       final user = _auth.currentUser;
-      if (user == null) {
-        throw Exception('Usuario no autenticado.');
+      final prefs = await SharedPreferences.getInstance();
+
+      String citizenUid = user?.uid ?? prefs.getString('citizen_uid') ?? '';
+      if (citizenUid.isEmpty) {
+        final phone = prefs.getString('user_phone') ?? prefs.getString('phoneNumber') ?? '';
+        citizenUid = phone.isNotEmpty
+            ? 'citizen_$phone'
+            : 'citizen_${DateTime.now().millisecondsSinceEpoch}';
+        await prefs.setString('citizen_uid', citizenUid);
       }
 
       // Obtener datos del ciudadano para guardar solo primer nombre por privacidad
       String citizenName = 'Ciudadano';
       String phoneNumber = 'Sin número';
 
-      try {
-        final userDoc = await _firestore
-            .collection('ciudadanos')
-            .doc(user.uid)
-            .get()
-            .timeout(const Duration(seconds: 8));
+      if (user != null) {
+        try {
+          final userDoc = await _firestore
+              .collection('ciudadanos')
+              .doc(user.uid)
+              .get()
+              .timeout(const Duration(seconds: 4));
 
-        if (userDoc.exists) {
-          final data = userDoc.data()!;
-          phoneNumber = data['telefono'] ?? 'Sin número';
-          final rawNombres = data['nombres'] as String? ?? '';
-          if (rawNombres.trim().isNotEmpty) {
-            final parts = rawNombres.trim().split(RegExp(r'\s+'));
-            if (parts.isNotEmpty) {
-              citizenName = parts.first[0].toUpperCase() +
-                  (parts.first.length > 1
-                      ? parts.first.substring(1).toLowerCase()
-                      : '');
+          if (userDoc.exists) {
+            final data = userDoc.data()!;
+            phoneNumber = data['telefono'] ?? data['celular'] ?? 'Sin número';
+            final rawNombres = data['nombres'] as String? ?? '';
+            if (rawNombres.trim().isNotEmpty) {
+              final parts = rawNombres.trim().split(RegExp(r'\s+'));
+              if (parts.isNotEmpty) {
+                citizenName = parts.first[0].toUpperCase() +
+                    (parts.first.length > 1
+                        ? parts.first.substring(1).toLowerCase()
+                        : '');
+              }
             }
           }
+        } catch (_) {}
+      }
+
+      if (phoneNumber == 'Sin número') {
+        phoneNumber = prefs.getString('user_phone') ?? prefs.getString('phoneNumber') ?? 'Sin número';
+        final rawNombres = prefs.getString('user_nombres') ?? prefs.getString('user_name') ?? '';
+        if (rawNombres.trim().isNotEmpty) {
+          final parts = rawNombres.trim().split(RegExp(r'\s+'));
+          if (parts.isNotEmpty) {
+            citizenName = parts.first[0].toUpperCase() +
+                (parts.first.length > 1
+                    ? parts.first.substring(1).toLowerCase()
+                    : '');
+          }
         }
-      } catch (_) {}
+      }
 
       // Información del dispositivo y versión
       final packageInfo = await PackageInfo.fromPlatform();
@@ -224,7 +245,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
 
       // Guardar en Firestore con estructura clara
       final feedbackDoc = {
-        'userId': user.uid,
+        'userId': citizenUid,
         'citizenName': citizenName,
         'phoneNumber': phoneNumber,
         'type': _selectedPillar, // 'bien', 'fallando', 'idea'
@@ -386,28 +407,34 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC), // Slate 50 ultra limpio
       body: SafeArea(
-        child: Column(
-          children: [
-            // Cabecera Vanguardista
-            _buildHeroHeader(),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              children: [
+                // Cabecera Vanguardista
+                _buildHeroHeader(),
 
-            // Barra de pestañas segmentada moderna
-            _buildTabBar(),
+                // Barra de pestañas segmentada moderna
+                _buildTabBar(),
 
-            // Contenido dinámico según la pestaña
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // Pestaña 1: Crear nuevo aporte
-                  _buildCreateFeedbackTab(),
+                // Contenido dinámico según la pestaña
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      // Pestaña 1: Crear nuevo aporte
+                      _buildCreateFeedbackTab(),
 
-                  // Pestaña 2: Historial y trazabilidad de aportes
-                  _buildMyFeedbackHistoryTab(),
-                ],
-              ),
+                      // Pestaña 2: Historial y trazabilidad de aportes
+                      _buildMyFeedbackHistoryTab(),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../../services/gps_location_service.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,14 +11,11 @@ import '../../services/session_service.dart';
 import '../../services/google_auth_service.dart';
 import '../../services/logout_service.dart';
 import '../../common/styles/app_colors.dart';
-import '../../common/constants/peru_locations.dart';
 import 'package:provider/provider.dart';
 import '../../services/language_service.dart';
-import '../../common/localization/app_strings.dart';
-import '../citizen/screens/citizen_home_screen.dart';
 import '../police/screens/police_home_screen.dart';
-import '../../services/spectator_mode_service.dart';
 import '../common/widgets/branded_loading_dialog.dart';
+import 'welcome_screen.dart';
 
 class ModernLoginScreen extends StatefulWidget {
   const ModernLoginScreen({super.key});
@@ -37,7 +33,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
   bool _isLoading = false;
   bool _isWaitingGoogleAuth = false;
-  Timer? _cancelWatcherTimer;
   String? _errorMessage;
 
   @override
@@ -53,8 +48,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _cancelWatcherTimer?.cancel();
-    BrandedLoadingOverlay.hide();
     _slideController.dispose();
     _fadeController.dispose();
     super.dispose();
@@ -63,17 +56,12 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _isWaitingGoogleAuth) {
-      // El usuario regresó al aplicativo (cerró ventana, dio atrás o cambió de pestaña)
-      _cancelWatcherTimer?.cancel();
-      _cancelWatcherTimer = Timer(const Duration(milliseconds: 3500), () {
+      Future.delayed(const Duration(milliseconds: 1500), () {
         if (!mounted) return;
-        // Si regresó a la app y aún no hay usuario autenticado en Firebase, se canceló
         if (_isWaitingGoogleAuth && FirebaseAuth.instance.currentUser == null) {
-          print('ℹ️ [LOGIN] Detección reactiva: usuario volvió a la app sin autenticar (cancelación instantánea).');
           setState(() {
-            _isWaitingGoogleAuth = false;
             _isLoading = false;
-            _errorMessage = null;
+            _isWaitingGoogleAuth = false;
           });
           BrandedLoadingOverlay.hide();
         }
@@ -83,17 +71,17 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
   void _initializeAnimations() {
     _slideController = AnimationController(
-      duration: const Duration(milliseconds: 700),
       vsync: this,
+      duration: const Duration(milliseconds: 700),
     );
 
     _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 900),
       vsync: this,
+      duration: const Duration(milliseconds: 600),
     );
 
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.15),
+      begin: const Offset(0.0, 0.08),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
@@ -121,7 +109,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         await _handleSuccessfulGoogleLogin(result.user!);
       }
     } catch (e) {
-      print('ℹ️ [GOOGLE_AUTH] Verificación de redirección: $e');
+      debugPrint('ℹ️ [GOOGLE_AUTH] Verificación de redirección: $e');
       if (mounted && _isLoading) {
         setState(() {
           _isLoading = false;
@@ -130,9 +118,8 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     }
   }
 
-  /// Inicia sesión exclusivamente con Google
+  /// Inicia sesión exclusivamente con Google Institucional
   Future<void> _signInWithGoogle() async {
-    // Evitar toques múltiples simultáneos
     if (_isLoading) return;
 
     setState(() {
@@ -146,12 +133,11 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     try {
       final userCredential = await GoogleAuthService.signInWithGoogle();
       if (userCredential == null) {
-        // El usuario canceló o cerró la ventana emergente de Google
         if (mounted) {
           setState(() {
             _isWaitingGoogleAuth = false;
             _isLoading = false;
-            _errorMessage = null; // No mostrar banner rojo si el usuario canceló voluntariamente
+            _errorMessage = null;
           });
           BrandedLoadingOverlay.hide();
         }
@@ -172,11 +158,10 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         }
       }
     } catch (e) {
-      print('⚠️ [LOGIN] Error durante inicio de sesión con Google: $e');
+      debugPrint('⚠️ [LOGIN] Error durante inicio de sesión con Google: $e');
       BrandedLoadingOverlay.hide();
       if (mounted) {
         final errStr = e.toString().toLowerCase();
-        // Si fue una cancelación detectada tardíamente, solo apagar el loader inmediatamente
         if (errStr.contains('popup-closed') ||
             errStr.contains('cancelled') ||
             errStr.contains('canceled') ||
@@ -210,7 +195,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         });
       }
     } finally {
-      // GARANTÍA ABSOLUTA: Si no se redirigió y sigue montado sin esperar auth activa, apagar loader
       if (mounted && _isLoading && !_isWaitingGoogleAuth) {
         setState(() {
           _isLoading = false;
@@ -259,7 +243,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     return null;
   }
 
-  /// Procesa el usuario autenticado y verifica sus datos de residencia
+  /// Procesa el usuario autenticado con Google y valida su rol policial o superadmin
   Future<void> _handleSuccessfulGoogleLogin(User user) async {
     setState(() {
       _isLoading = true;
@@ -267,19 +251,13 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
       _errorMessage = null;
     });
 
-    final strings = AppStrings.of(context);
     final String rawName = (user.displayName ?? '').trim();
-    final String primerNombre = rawName.isNotEmpty ? rawName.split(' ').first : 'Ciudadano';
+    final String primerNombre = rawName.isNotEmpty ? rawName.split(' ').first : 'Oficial';
 
-    // MOSTRAR INMEDIATAMENTE POPUP CON EL LOGO OFICIAL DEL APLICATIVO
     BrandedLoadingOverlay.show(
       context,
-      message: strings.isQuechua
-          ? '¡Allillanchu, $primerNombre!'
-          : '¡Bienvenido(a), $primerNombre!',
-      submessage: strings.isQuechua
-          ? 'Yaykuna qhawachkanchik...'
-          : 'Iniciando sesión y verificando credenciales...',
+      message: '¡Bienvenido(a), $primerNombre!',
+      submessage: 'Verificando credenciales policiales y administrativas...',
       timeoutSeconds: 15,
     );
 
@@ -287,23 +265,21 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
       PoliceLogoutService.resetLogoutFlag();
       CitizenLogoutService.resetLogoutFlag();
 
-      // 1. Estabilizar credenciales y sesión tras autenticación biométrica / OAuth en Web
       try {
         await user.getIdToken();
       } catch (_) {}
-      await Future.delayed(const Duration(milliseconds: 350));
+      await Future.delayed(const Duration(milliseconds: 300));
 
       final String userEmail = (user.email ?? '').trim().toLowerCase();
       final bool isSuperAdmin = userEmail == 'shamirdhc2022@gmail.com';
 
-      // 2. VERIFICACIÓN DE SUPERADMIN O POLICÍA
+      // 1. Verificación en Firestore 'policias' (por UID o por Email)
       DocumentSnapshot<Map<String, dynamic>>? policeDoc;
       if (!isSuperAdmin) {
         policeDoc = await _safeGetDoc(
           FirebaseFirestore.instance.collection('policias').doc(user.uid),
         );
 
-        // Si no se encontró por UID, buscar por email en policias
         if ((policeDoc == null || !policeDoc.exists) && userEmail.isNotEmpty) {
           final q = await _safeGetQuery(
             FirebaseFirestore.instance
@@ -317,6 +293,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         }
       }
 
+      // 2. Si es Superadmin o Policía autorizado: acceso concedido
       if (isSuperAdmin || (policeDoc != null && policeDoc.exists)) {
         final policeData = policeDoc?.data() ?? {};
         final String nombre = isSuperAdmin
@@ -338,7 +315,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
             ? (policeData['departamento'] ?? 'APURÍMAC')
             : (policeData['departamento'] ?? 'LIMA');
 
-        // Sincronizar documento en Firestore policias de forma tolerante a fallos
         try {
           await FirebaseFirestore.instance.collection('policias').doc(user.uid).set({
             'uid': user.uid,
@@ -356,22 +332,25 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
             'fecha_registro': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true)).timeout(const Duration(seconds: 4));
         } catch (syncErr) {
-          debugPrint('Aviso: Sincronización remota de policía en background diferida: $syncErr');
+          debugPrint('Aviso: Sincronización remota diferida: $syncErr');
         }
 
-        // Guardar sesión como policía / superadmin de forma garantizada
         await SessionService.saveUserSession(
           userRole: 'police',
           userId: user.uid,
           phoneNumber: telefono,
           userName: '$nombre $apellido',
+          departamento: depto,
+          markOnboardingCompleted: true,
         );
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('userRole', 'police');
+        await prefs.setString('user_role', 'police');
         await prefs.setBool('is_superadmin', isSuperAdmin);
         await prefs.setString('last_phone_number', telefono);
         await prefs.setString('user_departamento', depto);
+        await prefs.setBool('user_onboarding_completed', true);
 
         BrandedLoadingOverlay.update(
           message: isSuperAdmin ? '¡Acceso Superadmin Verificado!' : '¡Acceso Policial Verificado!',
@@ -381,689 +360,215 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
         BrandedLoadingOverlay.hide();
 
         if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
+          setState(() => _isLoading = false);
           Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (context) => const PoliceHomeScreen(),
-            ),
+            MaterialPageRoute(builder: (context) => const PoliceHomeScreen()),
             (route) => false,
           );
         }
         return;
       }
 
-      // 3. Verificar si el usuario está en ciudadanos o vetado
-      final citizenDoc = await _safeGetDoc(
-        FirebaseFirestore.instance.collection('ciudadanos').doc(user.uid),
-      );
-
-      if (citizenDoc != null && citizenDoc.exists) {
-        final data = citizenDoc.data()!;
-        final bool isVetado = data['vetado'] ?? false;
-        if (isVetado) {
-          BrandedLoadingOverlay.hide();
-          await GoogleAuthService.signOut();
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-            });
-            _showVetadoDialog();
-          }
-          return;
-        }
-
-        // 4. Verificar si el perfil ya está completo (teléfono, departamento y provincia)
-        final String? existingPhone = data['telefono'] ?? data['celular'];
-        final String? existingDept = data['departamento'];
-        final String? existingProv = data['provincia'];
-
-        final bool isProfileComplete = existingPhone != null &&
-            existingPhone.trim().isNotEmpty &&
-            existingDept != null &&
-            existingDept.trim().isNotEmpty &&
-            existingProv != null &&
-            existingProv.trim().isNotEmpty;
-
-        if (isProfileComplete) {
-          final cleanDept = existingDept.trim();
-          final canonicalDept = PeruLocations.departamentos.firstWhere(
-            (d) => PeruLocations.normalize(d) == PeruLocations.normalize(cleanDept),
-            orElse: () => cleanDept.isNotEmpty ? cleanDept.toUpperCase() : 'LIMA',
-          );
-          final canonicalProv = PeruLocations.matchProvincia(canonicalDept, existingProv);
-
-          await SessionService.saveUserSession(
-            userRole: 'citizen',
-            userId: user.uid,
-            phoneNumber: existingPhone,
-            userName: user.displayName ?? 'Ciudadano',
-            departamento: canonicalDept,
-            provincia: canonicalProv,
-          );
-
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('userRole', 'citizen');
-          await prefs.setBool('is_superadmin', false);
-          await prefs.remove('is_superadmin');
-          await prefs.setString('last_phone_number', existingPhone);
-          await prefs.setString('user_departamento', canonicalDept);
-          await prefs.setString('user_department', canonicalDept);
-          await prefs.setString('user_provincia', canonicalProv);
-
-          BrandedLoadingOverlay.update(
-            message: '¡Acceso Seguro Confirmado!',
-            submessage: 'Ingresando a la red nacional de búsqueda...',
-          );
-          await Future.delayed(const Duration(milliseconds: 300));
-          BrandedLoadingOverlay.hide();
-
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-            });
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                builder: (context) => const CitizenHomeScreen(),
-              ),
-              (route) => false,
-            );
-          }
-          return;
-        }
-      } else if (citizenDoc == null) {
-        // En caso de que Firestore Web haya tenido fallo de red tras biometría,
-        // comprobar si ya existía una sesión local completa para este usuario
-        final prefs = await SharedPreferences.getInstance();
-        final String? savedPhone = prefs.getString('last_phone_number');
-        final String? savedDept = prefs.getString('user_departamento');
-        if (savedPhone != null && savedPhone.isNotEmpty && savedDept != null && savedDept.isNotEmpty) {
-          BrandedLoadingOverlay.hide();
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-            });
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                builder: (context) => const CitizenHomeScreen(),
-              ),
-              (route) => false,
-            );
-          }
-          return;
-        }
-      }
-
-      // 5. Si es la primera vez (o faltan datos), ocultar overlay y solicitar teléfono, departamento y provincia
+      // 3. SI NO ES POLICÍA NI ADMIN: CERRAR SESIÓN Y MOSTRAR DIÁLOGO DE RECHAZO
       BrandedLoadingOverlay.hide();
+      await GoogleAuthService.signOut();
+      await FirebaseAuth.instance.signOut();
+
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _isWaitingGoogleAuth = false;
         });
-        _showFirstTimeProfileDialog(user);
+
+        await _showUnauthorizedPoliceDialog(userEmail.isNotEmpty ? userEmail : (user.displayName ?? 'Cuenta Google'));
+
+        // Regresar al formulario ciudadano de WelcomeScreen
+        if (mounted) {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+            );
+          }
+        }
       }
     } catch (e) {
-      debugPrint('Error en _handleSuccessfulGoogleLogin: $e');
       BrandedLoadingOverlay.hide();
+      debugPrint('Error en _handleSuccessfulGoogleLogin: $e');
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Ocurrió una interrupción momentánea de conexión al confirmar tu identidad. Por favor, presiona "Continuar con Google" para completar tu ingreso.';
-        });
-      }
-    } finally {
-      if (mounted && _isLoading) {
-        setState(() {
-          _isLoading = false;
+          _isWaitingGoogleAuth = false;
+          _errorMessage = 'Ocurrió un error al verificar tus credenciales. Por favor, reintenta.';
         });
       }
     }
   }
 
-  /// Diálogo obligatorio para nuevos usuarios: Teléfono, Departamento y Provincia
-  void _showFirstTimeProfileDialog(User user) {
-    final nameController = TextEditingController(text: user.displayName ?? '');
-    final phoneController = TextEditingController();
-    String? selectedDept;
-    String? selectedProv;
-    String? dialogError;
-    bool isSaving = false;
-    bool isDetectingGps = false;
-
-    // Intentar auto-detectar por GPS al abrir el diálogo
-    GpsLocationService.getCurrentLocation(requestPermission: false).then((loc) {
-      if (loc != null) {
-        selectedDept = loc.departamento;
-        selectedProv = loc.provincia;
-      }
-    });
-
-    showDialog(
+  /// Muestra diálogo elegante informando que la cuenta Google no está autorizada
+  Future<void> _showUnauthorizedPoliceDialog(String accountIdentifier) async {
+    await showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final provinciasDisponibles = selectedDept != null
-                ? PeruLocations.getProvincias(selectedDept!)
-                : <String>[];
-
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(26),
+      builder: (BuildContext dialogContext) {
+        return PopScope(
+          canPop: false,
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 420),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFFEF4444).withOpacity(0.4),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.55),
+                    blurRadius: 30,
+                    offset: const Offset(0, 14),
+                  ),
+                  BoxShadow(
+                    color: const Color(0xFFEF4444).withOpacity(0.12),
+                    blurRadius: 20,
+                    offset: const Offset(0, 0),
+                  ),
+                ],
               ),
-              titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 10),
-              contentPadding: const EdgeInsets.fromLTRB(22, 10, 22, 10),
-              actionsPadding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
-              title: Row(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryColor.withValues(alpha: 0.10),
                       shape: BoxShape.circle,
+                      color: const Color(0xFFEF4444).withOpacity(0.12),
+                      border: Border.all(
+                        color: const Color(0xFFEF4444).withOpacity(0.4),
+                        width: 1.5,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.person_pin_circle_rounded,
-                      color: AppColors.primaryColor,
-                      size: 26,
+                    child: const Center(
+                      child: Icon(
+                        Icons.gpp_bad_rounded,
+                        color: Color(0xFFEF4444),
+                        size: 38,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Cuenta No Reconocida',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.12),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Completa tu Registro',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        Text(
-                          'Datos de contacto y residencia (4 campos)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
+                        const Icon(Icons.mail_outline_rounded, size: 16, color: Color(0xFF94A3B8)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            accountIdentifier,
+                            style: const TextStyle(
+                              color: Color(0xFFE2E8F0),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Esta cuenta no se encuentra registrada en el padrón de administradores autorizados de la plataforma.\n\nPara ingresar como ciudadano colaborador, completa el formulario de registro rápido.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.75),
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        Navigator.of(dialogContext).pop();
+                      },
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      label: const Text(
+                        'Volver al Formulario Ciudadano',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0284C7),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Bienvenido(a), ${user.displayName ?? 'Ciudadano'}. Para mostrarte automáticamente las comisarías y desaparecidos de tu zona, requerimos únicamente estos 4 datos:',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF334155),
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // 1. Nombre Completo
-                    const Text(
-                      'Nombre Completo *',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: nameController,
-                      keyboardType: TextInputType.name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0F172A),
-                      ),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
-                        hintText: 'Tus nombres y apellidos',
-                        hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.primaryColorLight,
-                            width: 1.8,
-                          ),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // 2. Teléfono Celular
-                    const Text(
-                      'Número de celular *',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: phoneController,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 9,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0F172A),
-                      ),
-                      decoration: InputDecoration(
-                        prefixIcon: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text('🇵🇪', style: TextStyle(fontSize: 18)),
-                              SizedBox(width: 6),
-                              Text(
-                                '+51',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-                        hintText: '987 654 321',
-                        hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                        counterText: '',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.primaryColorLight,
-                            width: 1.8,
-                          ),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Botón para detectar ubicación por GPS
-                    InkWell(
-                      onTap: isDetectingGps
-                          ? null
-                          : () async {
-                              setDialogState(() => isDetectingGps = true);
-                              final loc = await GpsLocationService.getCurrentLocation(requestPermission: true);
-                              setDialogState(() {
-                                isDetectingGps = false;
-                                if (loc != null) {
-                                  selectedDept = loc.departamento;
-                                  selectedProv = loc.provincia;
-                                }
-                              });
-                            },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.40),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            isDetectingGps
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF059669)),
-                                    ),
-                                  )
-                                : const Icon(Icons.my_location_rounded, color: Color(0xFF059669), size: 18),
-                            const SizedBox(width: 8),
-                            Text(
-                              isDetectingGps ? 'Detectando por GPS...' : '📍 Usar mi ubicación GPS actual',
-                              style: const TextStyle(
-                                color: Color(0xFF059669),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // 3. Departamento
-                    const Text(
-                      'Departamento donde vives *',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      value: selectedDept,
-                      isExpanded: true,
-                      hint: const Text(
-                        'Selecciona departamento',
-                        style: TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-                      ),
-                      items: PeruLocations.departamentos.map((dept) {
-                        return DropdownMenuItem<String>(
-                          value: dept,
-                          child: Text(dept, style: const TextStyle(fontSize: 14)),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        setDialogState(() {
-                          selectedDept = val;
-                          selectedProv = null; // Reiniciar provincia
-                        });
-                      },
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.map_outlined, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // 4. Provincia
-                    const Text(
-                      'Provincia donde vives *',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0F172A),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    DropdownButtonFormField<String>(
-                      value: provinciasDisponibles.contains(selectedProv) ? selectedProv : null,
-                      isExpanded: true,
-                      hint: Text(
-                        selectedDept == null
-                            ? 'Primero elige un departamento'
-                            : 'Selecciona provincia',
-                        style: const TextStyle(fontSize: 14, color: Color(0xFF94A3B8)),
-                      ),
-                      items: provinciasDisponibles.map((prov) {
-                        return DropdownMenuItem<String>(
-                          value: prov,
-                          child: Text(prov, style: const TextStyle(fontSize: 14)),
-                        );
-                      }).toList(),
-                      onChanged: selectedDept == null
-                          ? null
-                          : (val) {
-                              setDialogState(() {
-                                selectedProv = val;
-                              });
-                            },
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.location_city_outlined, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      ),
-                    ),
-
-                    if (dialogError != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFFCA5A5)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.error_outline, color: Color(0xFFDC2626), size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                dialogError!,
-                                style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSaving
-                      ? null
-                      : () async {
-                          await GoogleAuthService.signOut();
-                          if (context.mounted) {
-                            Navigator.pop(dialogContext);
-                          }
-                        },
-                  child: const Text('Cancelar', style: TextStyle(color: Color(0xFF64748B))),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  ),
-                  onPressed: isSaving
-                      ? null
-                      : () async {
-                          final fullName = nameController.text.trim().toUpperCase();
-                          final rawPhone = phoneController.text.trim();
-
-                          if (fullName.isEmpty) {
-                            setDialogState(() {
-                              dialogError = 'Por favor ingresa tu nombre completo.';
-                            });
-                            return;
-                          }
-
-                          if (rawPhone.length != 9 || !rawPhone.startsWith('9')) {
-                            setDialogState(() {
-                              dialogError = 'Ingresa un celular válido de 9 dígitos que empiece con 9.';
-                            });
-                            return;
-                          }
-
-                          if (selectedDept == null || selectedDept!.isEmpty) {
-                            setDialogState(() {
-                              dialogError = 'Selecciona tu departamento de residencia.';
-                            });
-                            return;
-                          }
-
-                          if (selectedProv == null || selectedProv!.isEmpty) {
-                            setDialogState(() {
-                              dialogError = 'Selecciona tu provincia de residencia.';
-                            });
-                            return;
-                          }
-
-                          setDialogState(() {
-                            isSaving = true;
-                            dialogError = null;
-                          });
-
-                          try {
-                            final fullPhone = '+51 $rawPhone';
-                            await GoogleAuthService.syncCitizenProfile(
-                              user: user,
-                              fullName: fullName,
-                              phoneNumber: fullPhone,
-                              departamento: selectedDept,
-                              provincia: selectedProv,
-                            );
-
-                            await GpsLocationService.saveLocation(selectedDept!, selectedProv!);
-
-                            if (context.mounted) {
-                              Navigator.pop(dialogContext);
-                            }
-
-                            if (mounted) {
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(
-                                  builder: (context) => const CitizenHomeScreen(),
-                                ),
-                                (route) => false,
-                              );
-                            }
-                          } catch (e) {
-                            setDialogState(() {
-                              isSaving = false;
-                              dialogError = 'Error al guardar datos: $e';
-                            });
-                          }
-                        },
-                  child: isSaving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : const Text('Completar y Entrar', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ],
-            );
-          },
+            ),
+          ),
         );
       },
     );
   }
 
-  void _showVetadoDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: Row(
-              children: [
-                Icon(Icons.block, color: Colors.red.shade600, size: 28),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Acceso Restringido',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-            content: const Text(
-              'Su cuenta ha sido restringida y no tiene permitido el acceso al sistema. Para más información, contacte con las autoridades correspondientes.',
-              style: TextStyle(fontSize: 16),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                },
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.red.shade600,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'Entendido',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-    );
+  void _handleGoBack() {
+    HapticFeedback.lightImpact();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
-        }
+        _handleGoBack();
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF080D1A),
@@ -1087,7 +592,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
                 height: 240,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                  color: const Color(0xFF00E5FF).withOpacity(0.12),
                 ),
               ),
             ),
@@ -1099,7 +604,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
                 height: 260,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.accentColor.withValues(alpha: 0.08),
+                  color: AppColors.accentColor.withOpacity(0.08),
                 ),
               ),
             ),
@@ -1120,29 +625,64 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
                   position: _slideAnimation,
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 480),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            const SizedBox(height: 24),
+                            // Botón Volver Atrás prominente
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: InkWell(
+                                onTap: _handleGoBack,
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.18),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: const [
+                                      Icon(Icons.arrow_back_ios_new_rounded, size: 15, color: Colors.white),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Volver al Formulario',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 18),
 
                             // Header institucional
                             _buildHeader(context),
 
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 20),
 
                             // Selector visual bilingüe: Español (por defecto) o Runasimi
                             _buildLanguageSelector(context),
 
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 16),
 
-                            // Tarjeta Principal Glassmorphic: Solo Google Sign-In
+                            // Tarjeta Principal Glassmorphic: Solo Google Sign-In Institucional
                             _buildGoogleLoginCard(context),
 
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 28),
 
                             // Footer oficial
                             _buildFooter(),
@@ -1170,15 +710,15 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
+        color: Colors.white.withOpacity(0.10),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.22),
+          color: Colors.white.withOpacity(0.22),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: Colors.black.withOpacity(0.25),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -1187,7 +727,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Botón Español
           _buildLanguageOption(
             label: 'Español',
             flag: '🇵🇪',
@@ -1199,7 +738,6 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
             },
           ),
           const SizedBox(width: 4),
-          // Botón Quechua (Runasimi)
           _buildLanguageOption(
             label: 'Runasimi',
             subLabel: 'Quechua',
@@ -1235,12 +773,12 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
           borderRadius: BorderRadius.circular(20),
           color: isSelected ? activeColor : Colors.transparent,
           border: isSelected
-              ? Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.2)
+              ? Border.all(color: Colors.white.withOpacity(0.35), width: 1.2)
               : null,
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: activeColor.withValues(alpha: 0.45),
+                    color: activeColor.withOpacity(0.45),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -1251,32 +789,14 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(flag, style: const TextStyle(fontSize: 14)),
-            const SizedBox(width: 7),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color: isSelected ? Colors.white : Colors.white70,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                if (subLabel != null)
-                  Text(
-                    subLabel,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w500,
-                      color: isSelected
-                          ? Colors.white.withValues(alpha: 0.9)
-                          : Colors.white54,
-                    ),
-                  ),
-              ],
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -1285,36 +805,26 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
   }
 
   Widget _buildHeader(BuildContext context) {
-    final strings = AppStrings.of(context);
-
     return Column(
       children: [
-        // Distintivo Institucional
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
+            color: Colors.white.withOpacity(0.12),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.20),
+              color: Colors.white.withOpacity(0.25),
               width: 1,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.accentColor,
-                ),
-              ),
-              const SizedBox(width: 8),
+            children: const [
+              Icon(Icons.admin_panel_settings_rounded, size: 16, color: Color(0xFF38BDF8)),
+              SizedBox(width: 8),
               Text(
-                strings.officialPnp,
-                style: const TextStyle(
+                'PANEL ADMINISTRATIVO',
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
@@ -1327,21 +837,20 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
         const SizedBox(height: 16),
 
-        // Emblema Oficial con marco Glass
         Hero(
           tag: 'app_logo',
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
+              color: Colors.white.withOpacity(0.12),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.25),
+                color: const Color(0xFF38BDF8).withOpacity(0.40),
                 width: 1.4,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
+                  color: Colors.black.withOpacity(0.25),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -1356,25 +865,23 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
         const SizedBox(height: 14),
 
-        Text(
-          strings.loginTitle,
+        const Text(
+          'ACCESO DE GESTIÓN',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w800,
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
             color: Colors.white,
             letterSpacing: -0.4,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          strings.isQuechua
-              ? 'Chinkasqa Runakunata Maskana Pirwapi'
-              : 'Plataforma Ciudadana de Búsqueda y Apoyo',
+          'Coordinación de Alertas y Búsqueda de Personas',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
-            color: Colors.white.withValues(alpha: 0.75),
+            color: Colors.white.withOpacity(0.75),
             letterSpacing: 0.2,
           ),
         ),
@@ -1382,11 +889,8 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     );
   }
 
-  /// Tarjeta Glassmorphic Premium y Exclusiva para Acceso Seguro Google
+  /// Tarjeta Glassmorphic Exclusiva para Acceso Seguro Google Institucional
   Widget _buildGoogleLoginCard(BuildContext context) {
-    final strings = AppStrings.of(context);
-    final isQuechua = strings.isQuechua;
-
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
@@ -1397,24 +901,24 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                const Color(0xFF13233A).withValues(alpha: 0.85),
-                const Color(0xFF0A1424).withValues(alpha: 0.92),
+                const Color(0xFF13233A).withOpacity(0.88),
+                const Color(0xFF0A1424).withOpacity(0.95),
               ],
             ),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
+              color: const Color(0xFF38BDF8).withOpacity(0.25),
               width: 1.3,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: Colors.black.withOpacity(0.45),
                 blurRadius: 36,
                 spreadRadius: 0,
                 offset: const Offset(0, 16),
               ),
               BoxShadow(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                color: const Color(0xFF00E5FF).withOpacity(0.08),
                 blurRadius: 24,
                 spreadRadius: -4,
                 offset: const Offset(0, 0),
@@ -1425,30 +929,30 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Badge de seguridad / acceso institucional
+              // Badge de seguridad institucional
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.accentColor.withValues(alpha: 0.14),
+                  color: const Color(0xFF0284C7).withOpacity(0.18),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: AppColors.accentColor.withValues(alpha: 0.40),
+                    color: const Color(0xFF38BDF8).withOpacity(0.45),
                     width: 1,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.shield_outlined,
-                      color: AppColors.accentColor,
+                  children: const [
+                    Icon(
+                      Icons.shield_rounded,
+                      color: Color(0xFF38BDF8),
                       size: 14,
                     ),
-                    const SizedBox(width: 7),
+                    SizedBox(width: 7),
                     Text(
-                      strings.citizenAccess.toUpperCase(),
-                      style: const TextStyle(
-                        color: AppColors.accentColor,
+                      'USO EXCLUSIVO ADMINISTRADOR',
+                      style: TextStyle(
+                        color: Color(0xFF38BDF8),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.9,
@@ -1460,11 +964,11 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
               const SizedBox(height: 18),
 
-              // Título
-              Text(
-                isQuechua ? 'Yaykuy' : 'Iniciar Sesión',
-                style: const TextStyle(
-                  fontSize: 22,
+              const Text(
+                'Identificación de Administrador',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 21,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
                   letterSpacing: -0.3,
@@ -1474,16 +978,47 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
               const SizedBox(height: 8),
 
               Text(
-                strings.loginSubtitle,
+                'Inicia sesión con tu cuenta de correo Google autorizada como administrador. El sistema reconocerá automáticamente tus permisos de gestión.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 13.5,
-                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 13,
+                  color: Colors.white.withOpacity(0.75),
                   height: 1.45,
                 ),
               ),
 
-              const SizedBox(height: 26),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFEF4444).withOpacity(0.35),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, color: Color(0xFFEF4444), size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _errorMessage!,
+                          style: const TextStyle(
+                            color: Color(0xFFFCA5A5),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 24),
 
               // Botón Principal Google
               Container(
@@ -1491,7 +1026,7 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
+                      color: Colors.black.withOpacity(0.32),
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),
@@ -1518,12 +1053,10 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
                           ),
                     label: Text(
                       _isLoading
-                          ? (isQuechua
-                              ? 'Google nisqaman yaykuchkan...'
-                              : 'Conectando con Google...')
-                          : strings.loginWithGoogle,
+                          ? 'Verificando con Google...'
+                          : 'Ingresar con Google',
                       style: const TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF0F172A),
                         letterSpacing: 0.2,
@@ -1544,172 +1077,22 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
 
               const SizedBox(height: 18),
 
-              // Separador visual
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.14),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text(
-                      isQuechua ? 'Icha' : 'o también',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.55),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Container(
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.14),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Botón Modo Espectador (Explorar sin iniciar sesión)
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: Colors.white.withValues(alpha: 0.07),
-                  border: Border.all(
-                    color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.15),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: _isLoading
-                        ? null
-                        : () => SpectatorModeService.enterSpectatorMode(context),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.25),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.visibility_rounded,
-                              color: Color(0xFF38BDF8),
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  isQuechua
-                                      ? 'Qhawaq hina yaykuy'
-                                      : 'Explorar en Modo Espectador',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  isQuechua
-                                      ? 'Mana sesiónta qallarispa qhaway'
-                                      : 'Consulta casos, comisarías y alertas sin cuenta',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.70),
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            color: Colors.white.withValues(alpha: 0.50),
-                            size: 14,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFEF4444).withValues(alpha: 0.40),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        color: Color(0xFFFCA5A5),
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _errorMessage!,
-                          style: const TextStyle(
-                            color: Color(0xFFFEE2E2),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 20),
-
-              // Indicador de autenticación oficial
+              // Pie de seguridad
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.lock_clock_outlined,
-                    size: 13.5,
-                    color: Colors.white.withValues(alpha: 0.55),
+                    Icons.lock_outline_rounded,
+                    size: 13,
+                    color: Colors.white.withOpacity(0.50),
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Plataforma Segura • Conexión Cifrada',
+                    'Acceso seguro cifrado TLS 1.3 • Auditoría de Accesos',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
+                      color: Colors.white.withOpacity(0.50),
                       fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.55),
-                      letterSpacing: 0.2,
                     ),
                   ),
                 ],
@@ -1725,22 +1108,24 @@ class _ModernLoginScreenState extends State<ModernLoginScreen>
     return Column(
       children: [
         Text(
-          'Al continuar, aceptas nuestros términos de servicio y normas de convivencia.',
+          'Plataforma de Búsqueda y Localización de Personas',
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.65),
-            fontSize: 12,
+            color: Colors.white.withOpacity(0.85),
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
           ),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
-          'Plataforma Ciudadana Independiente • Perú',
+          'Red Ciudadana Colaborativa • Perú',
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.85),
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.3,
+            color: Colors.white.withOpacity(0.60),
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
           ),
+          textAlign: TextAlign.center,
         ),
       ],
     );

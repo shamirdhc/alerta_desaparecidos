@@ -8,7 +8,11 @@ class SessionService {
   static const String _userRoleKey = 'userRole';
   static const String _userIdKey = 'userId';
   static const String _phoneNumberKey = 'phoneNumber';
-  static const String _userNameKey = 'userName'; // Nueva clave para el nombre
+  static const String _userNameKey = 'userName'; // Clave para el nombre
+  static const String _nombresKey = 'user_nombres';
+  static const String _apellidosKey = 'user_apellidos';
+  static const String _distritoKey = 'user_distrito';
+  static const String _onboardingCompletedKey = 'user_onboarding_completed';
   static const String _biometricEnabledKey = 'biometric_enabled';
   static const String _lastLoginKey = 'lastLogin';
   static const String _sessionValidKey = 'sessionValid';
@@ -56,10 +60,14 @@ class SessionService {
     required String userRole,
     required String userId,
     required String phoneNumber,
-    String? userName, // Nuevo parámetro opcional para el nombre
+    String? userName,
+    String? nombres,
+    String? apellidos,
     String? departamento,
     String? provincia,
+    String? distrito,
     bool biometricEnabled = false,
+    bool markOnboardingCompleted = true,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -75,17 +83,34 @@ class SessionService {
         }
       }
 
+      final effectiveFullName = (userName != null && userName.trim().isNotEmpty)
+          ? userName.trim()
+          : ((nombres != null && apellidos != null) ? '$nombres $apellidos'.trim() : '');
+
       await Future.wait([
         prefs.setString(_userRoleKey, userRole),
+        prefs.setString('user_role', userRole),
         prefs.setString(_userIdKey, userId),
         prefs.setString(_phoneNumberKey, phoneNumber),
-        if (userName != null) prefs.setString(_userNameKey, userName),
+        prefs.setString('user_phone', phoneNumber),
+        if (effectiveFullName.isNotEmpty) ...[
+          prefs.setString(_userNameKey, effectiveFullName),
+          prefs.setString('user_name', effectiveFullName),
+        ],
+        if (nombres != null && nombres.trim().isNotEmpty)
+          prefs.setString(_nombresKey, nombres.trim()),
+        if (apellidos != null && apellidos.trim().isNotEmpty)
+          prefs.setString(_apellidosKey, apellidos.trim()),
         if (departamento != null && departamento.trim().isNotEmpty) ...[
           prefs.setString('user_departamento', departamento.trim().toUpperCase()),
           prefs.setString('user_department', departamento.trim().toUpperCase()),
         ],
         if (provincia != null && provincia.trim().isNotEmpty)
           prefs.setString('user_provincia', provincia.trim()),
+        if (distrito != null && distrito.trim().isNotEmpty)
+          prefs.setString(_distritoKey, distrito.trim()),
+        if (markOnboardingCompleted)
+          prefs.setBool(_onboardingCompletedKey, true),
         prefs.setBool(_biometricEnabledKey, biometricEnabled),
         prefs.setString(_lastLoginKey, DateTime.now().toIso8601String()),
         prefs.setBool(_sessionValidKey, true),
@@ -96,9 +121,152 @@ class SessionService {
         ],
       ]);
       
-      print('✅ [AUTH] Sesión guardada exitosamente con ubicación');
+      print('✅ [AUTH] Sesión guardada exitosamente con perfil completo (rol: $userRole)');
     } catch (e) {
       throw Exception('Error al guardar sesión: $e');
+    }
+  }
+
+  /// Migración quirúrgica y transparente de usuarios existentes.
+  /// Si el usuario ya inició sesión previamente (Google, correo, policía o perfil guardado en SharedPreferences),
+  /// conserva el 100% de sus datos y marca el onboarding como completado para que NUNCA
+  /// vuelva a ingresar sus datos.
+  static Future<String?> checkAndMigrateExistingUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // 1. Si ya tiene el nuevo onboarding completado, retornar rol directamente
+      final bool alreadyOnboarded = prefs.getBool(_onboardingCompletedKey) ?? false;
+      final cachedRole = prefs.getString(_userRoleKey) ?? prefs.getString('user_role');
+      if (alreadyOnboarded) {
+        return cachedRole ?? 'citizen';
+      }
+
+      // 2. Revisar si hay un usuario autenticado en Firebase Auth (Google, correo, policía - NO anónimo)
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null && !currentUser.isAnonymous) {
+        final email = (currentUser.email ?? '').trim().toLowerCase();
+        final isSuperadmin = email == 'shamirdhc2022@gmail.com';
+
+        if (isSuperadmin) {
+          await prefs.setString(_userRoleKey, 'police');
+          await prefs.setString('user_role', 'police');
+          await prefs.setBool('is_superadmin', true);
+          await prefs.setBool(_onboardingCompletedKey, true);
+          return 'police';
+        }
+
+        // Revisar si es policía en Firestore
+        try {
+          final policeDoc = await FirebaseFirestore.instance
+              .collection('policias')
+              .doc(currentUser.uid)
+              .get()
+              .timeout(const Duration(milliseconds: 1500));
+          if (policeDoc.exists) {
+            await prefs.setString(_userRoleKey, 'police');
+            await prefs.setString('user_role', 'police');
+            await prefs.setBool(_onboardingCompletedKey, true);
+            return 'police';
+          }
+        } catch (_) {}
+
+        // Es un ciudadano con cuenta Firebase previa: recuperar sus datos existentes
+        String nombres = prefs.getString(_nombresKey) ?? '';
+        String apellidos = prefs.getString(_apellidosKey) ?? '';
+        String phone = currentUser.phoneNumber ?? prefs.getString(_phoneNumberKey) ?? prefs.getString('user_phone') ?? '';
+        String dept = prefs.getString('user_departamento') ?? prefs.getString('user_department') ?? '';
+        String prov = prefs.getString('user_provincia') ?? '';
+        String dist = prefs.getString(_distritoKey) ?? '';
+
+        try {
+          final citizenDoc = await FirebaseFirestore.instance
+              .collection('ciudadanos')
+              .doc(currentUser.uid)
+              .get()
+              .timeout(const Duration(milliseconds: 1500));
+          if (citizenDoc.exists && citizenDoc.data() != null) {
+            final data = citizenDoc.data()!;
+            if (nombres.isEmpty) nombres = data['nombres']?.toString() ?? '';
+            if (apellidos.isEmpty) apellidos = data['apellidos']?.toString() ?? '';
+            if (phone.isEmpty) phone = data['celular']?.toString() ?? data['telefono']?.toString() ?? '';
+            if (dept.isEmpty) dept = data['departamento']?.toString() ?? '';
+            if (prov.isEmpty) prov = data['provincia']?.toString() ?? '';
+            if (dist.isEmpty) dist = data['distrito']?.toString() ?? '';
+          }
+        } catch (_) {}
+
+        if (nombres.isEmpty && currentUser.displayName != null && currentUser.displayName!.isNotEmpty) {
+          final parts = currentUser.displayName!.trim().split(' ');
+          if (parts.length == 1) {
+            nombres = parts[0];
+          } else if (parts.length >= 2) {
+            nombres = parts.sublist(0, parts.length - 1).join(' ');
+            apellidos = parts.last;
+          }
+        }
+
+        final fullName = '$nombres $apellidos'.trim().isNotEmpty
+            ? '$nombres $apellidos'.trim()
+            : (currentUser.displayName ?? 'Ciudadano');
+
+        // Persistir migración sin alterar sus datos
+        await Future.wait([
+          prefs.setString(_userRoleKey, 'citizen'),
+          prefs.setString('user_role', 'citizen'),
+          prefs.setString(_userIdKey, currentUser.uid),
+          prefs.setString(_userNameKey, fullName),
+          prefs.setString('user_name', fullName),
+          prefs.setString(_nombresKey, nombres),
+          prefs.setString(_apellidosKey, apellidos),
+          prefs.setString(_phoneNumberKey, phone),
+          prefs.setString('user_phone', phone),
+          if (dept.isNotEmpty) prefs.setString('user_departamento', dept),
+          if (prov.isNotEmpty) prefs.setString('user_provincia', prov),
+          if (dist.isNotEmpty) prefs.setString(_distritoKey, dist),
+          prefs.setBool(_onboardingCompletedKey, true),
+          prefs.setBool('is_spectator_mode', false),
+        ]);
+
+        print('⭐ [MIGRATION] Usuario existente de Firebase Auth migrado con éxito: ${currentUser.uid}');
+        return 'citizen';
+      }
+
+      // 3. Revisar si hay sesión previa guardada en SharedPreferences (incluso sin Firebase Auth activo)
+      final savedName = prefs.getString(_userNameKey) ?? prefs.getString('user_name');
+      final savedPhone = prefs.getString(_phoneNumberKey) ?? prefs.getString('user_phone');
+      final bool isSpectator = prefs.getBool('is_spectator_mode') ?? false;
+
+      if (savedName != null &&
+          savedName.trim().isNotEmpty &&
+          savedName != 'Modo Espectador' &&
+          savedName != 'Modo Explorador' &&
+          !isSpectator) {
+        // Usuario que ya había registrado sus datos previamente
+        await prefs.setBool(_onboardingCompletedKey, true);
+        await prefs.setString(_userRoleKey, cachedRole ?? 'citizen');
+        await prefs.setString('user_role', cachedRole ?? 'citizen');
+        if (savedPhone != null && savedPhone.isNotEmpty) {
+          await prefs.setString(_phoneNumberKey, savedPhone);
+          await prefs.setString('user_phone', savedPhone);
+        }
+
+        // Autenticación anónima silenciosa en segundo plano si no hay usuario
+        try {
+          if (FirebaseAuth.instance.currentUser == null) {
+            await FirebaseAuth.instance.signInAnonymously().timeout(const Duration(seconds: 3));
+          }
+        } catch (_) {}
+
+        print('⭐ [MIGRATION] Usuario con datos previos en SharedPreferences migrado: $savedName');
+        return cachedRole ?? 'citizen';
+      }
+
+      // Si es un usuario nuevo (o solo tenía espectador sin datos reales), retorna null
+      return null;
+    } catch (e) {
+      print('⚠️ [MIGRATION] Aviso durante migración: $e');
+      return null;
     }
   }
 
@@ -108,10 +276,18 @@ class SessionService {
       final currentUser = FirebaseAuth.instance.currentUser;
       final session = await getUserSession();
       
-      print('🔍 [AUTH] Verificando autenticación - Firebase: ${currentUser?.uid}, Sesión: ${session?['userId']}');
-      
       if (currentUser != null && session != null) {
-        // Usuario autenticado correctamente
+        return true;
+      }
+
+      // Si el onboarding ya está completado, re-autenticar silenciosamente
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_onboardingCompletedKey) == true) {
+        if (currentUser == null) {
+          try {
+            await FirebaseAuth.instance.signInAnonymously().timeout(const Duration(seconds: 4));
+          } catch (_) {}
+        }
         return true;
       }
       
@@ -205,8 +381,11 @@ class SessionService {
         'userId': userId,
         'phoneNumber': phoneNumber,
         'name': userName, // Incluir nombre en la respuesta
+        'nombres': prefs.getString(_nombresKey),
+        'apellidos': prefs.getString(_apellidosKey),
         'departamento': prefs.getString('user_departamento') ?? prefs.getString('user_department'),
         'provincia': prefs.getString('user_provincia'),
+        'distrito': prefs.getString(_distritoKey),
         'biometricEnabled': biometricEnabled,
         'lastLogin': lastLoginStr,
       };

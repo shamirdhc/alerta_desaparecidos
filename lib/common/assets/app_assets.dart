@@ -46,10 +46,12 @@ class AppAssets {
   static const String illustrationCasoResuelto = 'assets/images/illustrations/illustration_caso_resuelto.png';
 
   // ===========================================================================
-  // 5. MOCKUPS 3D DE ALTO IMPACTO (Mockups 1200x800)
+  // 5. MOCKUPS 3D Y FOTOGRAFÍA HUMANITARIA
   // ===========================================================================
   static const String mockupCarnetSos3D = 'assets/images/mockups/mockup_carnet_sos_3d.png';
   static const String mockupAficheDigital = 'assets/images/mockups/mockup_afiche_digital.png';
+  static const String imageReencuentroFamiliar = 'assets/images/reencuentro_familiar_pnp.jpg';
+  static const String imageComunidadEsperanza = 'assets/images/comunidad_esperanza_pnp.jpg';
 
   // ===========================================================================
   // 6. MINIATURAS CATEGORIZADAS (Thumbnails 400x300)

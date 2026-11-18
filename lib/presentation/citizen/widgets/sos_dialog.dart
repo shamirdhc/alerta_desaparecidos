@@ -113,11 +113,14 @@ class _SosDialogState extends State<SosDialog> {
 
     final baseBg = _isSirenActive ? sirenBg : (isDark ? const Color(0xFF0F172A) : Colors.white);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        color: baseBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 580),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: baseBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
             color: Colors.red.withOpacity(_isSirenActive ? 0.6 : 0.25),
@@ -323,7 +326,9 @@ class _SosDialogState extends State<SosDialog> {
           ),
         ],
       ),
-    );
+    ),
+  ),
+);
   }
 
   Widget _buildEmergencyPhoneCard({

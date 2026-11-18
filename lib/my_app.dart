@@ -12,12 +12,12 @@ import 'presentation/screens/welcome_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'presentation/screens/modern_login_screen.dart';
 import 'presentation/citizen/screens/citizen_home_screen.dart';
+import 'presentation/citizen/screens/about_screen.dart';
 import 'presentation/police/screens/police_home_screen.dart';
 import 'presentation/superadmin/screens/superadmin_sync_monitor_screen.dart';
 import 'presentation/superadmin/screens/superadmin_analytics_screen.dart';
 import 'services/session_service.dart';
 import 'services/logout_service.dart';
-import 'services/spectator_mode_service.dart';
 import 'main.dart'; // Para acceder al navigatorKey
 import 'package:alerta_desaparecidos/injection.dart' as di;
 import 'package:alerta_desaparecidos/presentation/police/view_models/police_manage_missing_view_model.dart';
@@ -89,6 +89,7 @@ class MyApp extends StatelessWidget {
               '/police_home': (context) => const PoliceHomeScreen(),
               '/sync_monitor': (context) => const SuperAdminSyncMonitorScreen(),
               '/superadmin_analytics': (context) => const SuperAdminAnalyticsScreen(),
+              '/about': (context) => const AboutScreen(),
             },
           );
         },
@@ -195,18 +196,64 @@ class _AuthWrapperState extends State<AuthWrapper> {
     });
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final bool alreadyOnboarded = prefs.getBool('user_onboarding_completed') ?? false;
+
       if (user == null) {
-        await SessionService.clearUserSession();
-        if (mounted && !_hasNavigated) {
-          setState(() {
-            _homeWidget = const WelcomeScreen();
-            _isLoading = false;
-            _hasNavigated = true;
-          });
+        if (alreadyOnboarded) {
+          // El ciudadano ya está configurado con sus datos; no mandarlo al login, mantenerlo en CitizenHomeScreen
+          if (mounted && !_hasNavigated) {
+            setState(() {
+              _homeWidget = const CitizenHomeScreen();
+              _isLoading = false;
+              _hasNavigated = true;
+            });
+          }
+        } else {
+          // Revisar si califica para migración automática de datos existentes
+          final migratedRole = await SessionService.checkAndMigrateExistingUser();
+          if (migratedRole != null && mounted && !_hasNavigated) {
+            setState(() {
+              _homeWidget = migratedRole == 'police' ? const PoliceHomeScreen() : const CitizenHomeScreen();
+              _isLoading = false;
+              _hasNavigated = true;
+            });
+          } else if (mounted && !_hasNavigated) {
+            setState(() {
+              _homeWidget = const WelcomeScreen();
+              _isLoading = false;
+              _hasNavigated = true;
+            });
+          }
         }
       } else {
-        print('🔍 [AUTH] Usuario detectado: ${user.uid}');
+        print('🔍 [AUTH] Usuario detectado: ${user.uid} (anónimo: ${user.isAnonymous})');
+        final hasAdminEmail = user.email != null && user.email!.trim().isNotEmpty;
+        final bool isSpectator = prefs.getBool('is_spectator_mode') ?? false;
+
+        // Si es usuario anónimo o modo explorador sin registro completado:
+        if ((user.isAnonymous || isSpectator) && !alreadyOnboarded && !hasAdminEmail) {
+          final migratedRole = await SessionService.checkAndMigrateExistingUser();
+          if (migratedRole != null && mounted && !_hasNavigated) {
+            setState(() {
+              _homeWidget = migratedRole == 'police' ? const PoliceHomeScreen() : const CitizenHomeScreen();
+              _isLoading = false;
+              _hasNavigated = true;
+            });
+          } else if (mounted && !_hasNavigated) {
+            setState(() {
+              _homeWidget = const WelcomeScreen();
+              _isLoading = false;
+              _hasNavigated = true;
+            });
+          }
+          return;
+        }
+
         final role = await _resolveUserRole(user.uid);
+        if (hasAdminEmail || alreadyOnboarded) {
+          await prefs.setBool('user_onboarding_completed', true);
+        }
         if (mounted && !_hasNavigated) {
           setState(() {
             _homeWidget = role == 'police' ? const PoliceHomeScreen() : const CitizenHomeScreen();
@@ -245,8 +292,23 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final minSplashDuration = Future.delayed(const Duration(milliseconds: 120));
 
     try {
+      // 1. Migración inteligente de usuarios existentes y restauración de sesión
+      final migratedRole = await SessionService.checkAndMigrateExistingUser();
+      if (migratedRole != null) {
+        await minSplashDuration;
+        if (mounted && !_hasNavigated) {
+          setState(() {
+            _homeWidget = migratedRole == 'police' ? const PoliceHomeScreen() : const CitizenHomeScreen();
+            _isLoading = false;
+            _hasNavigated = true;
+          });
+          print('✅ [AUTH] Usuario migrado/autenticado directo a: ${_homeWidget.runtimeType}');
+        }
+        return;
+      }
+
       final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser != null) {
+      if (currentUser != null && !currentUser.isAnonymous) {
         final role = await _resolveUserRole(currentUser.uid);
         await minSplashDuration;
         if (mounted && !_hasNavigated) {
@@ -256,23 +318,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
             _hasNavigated = true;
           });
           print('✅ [AUTH] Sesión persistente restaurada para ${currentUser.uid} (rol: $role)');
-        }
-        return;
-      }
-
-      // Verificar si hay sesión activa en Modo Espectador
-      final prefs = await SharedPreferences.getInstance();
-      final bool isSpectator = prefs.getBool('is_spectator_mode') ?? false;
-      if (isSpectator) {
-        await SpectatorModeService.init();
-        await minSplashDuration;
-        if (mounted && !_hasNavigated) {
-          setState(() {
-            _homeWidget = const CitizenHomeScreen();
-            _isLoading = false;
-            _hasNavigated = true;
-          });
-          print('✅ [AUTH] Sesión en Modo Espectador restaurada con éxito');
         }
         return;
       }

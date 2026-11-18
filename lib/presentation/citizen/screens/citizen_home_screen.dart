@@ -26,8 +26,7 @@ import '../../../common/styles/app_colors.dart';
 import '../../../services/theme_service.dart';
 import '../../../services/language_service.dart';
 import '../../../common/localization/app_strings.dart';
-import '../../common_widgets/theme_sun_moon_toggle.dart';
-import '../../common_widgets/language_selector_toggle.dart';
+import '../../common_widgets/app_quick_settings_dialog.dart';
 import '../../common_widgets/altoque_elevated_bottom_nav.dart';
 import '../../common_widgets/tactile_surface_container.dart';
 import '../../common_widgets/scale_on_tap.dart';
@@ -39,7 +38,8 @@ import '../../../main.dart' show navigatorKey;
 import '../../../services/pwa_install_service.dart';
 
 class CitizenHomeScreen extends StatefulWidget {
-  const CitizenHomeScreen({super.key});
+  final int initialIndex;
+  const CitizenHomeScreen({super.key, this.initialIndex = 0});
 
   @override
   State<CitizenHomeScreen> createState() => _CitizenHomeScreenState();
@@ -48,7 +48,7 @@ class CitizenHomeScreen extends StatefulWidget {
 class _CitizenHomeScreenState extends State<CitizenHomeScreen>
     with TickerProviderStateMixin {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  int _selectedIndex = 0;
+  late int _selectedIndex;
   DateTime? _lastBackPressed;
   late AnimationController _appBarAnimationController;
   late Animation<double> _appBarAnimation;
@@ -56,6 +56,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
   @override
   void initState() {
     super.initState();
+    _selectedIndex = widget.initialIndex;
+    _checkInitialTabPreference();
     _appBarAnimationController = AnimationController(
       duration: const Duration(milliseconds: 800),
       vsync: this,
@@ -80,6 +82,25 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
       // PwaInstallService se gestiona de forma no intrusiva mediante el botón del AppBar y Drawer
     });
+  }
+
+  Future<void> _checkInitialTabPreference() async {
+    try {
+      final queryTab = int.tryParse(Uri.base.queryParameters['tab'] ?? '');
+      if (queryTab != null && mounted && queryTab != _selectedIndex) {
+        setState(() {
+          _selectedIndex = queryTab;
+        });
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final targetTab = prefs.getInt('citizen_home_initial_tab');
+      if (targetTab != null && mounted && targetTab != _selectedIndex) {
+        setState(() {
+          _selectedIndex = targetTab;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -161,11 +182,10 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                     child: AppBar(
                       titleSpacing: 2,
                       title: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: 26,
-                            height: 26,
+                            width: 28,
+                            height: 28,
                             margin: const EdgeInsets.only(right: 8),
                             padding: const EdgeInsets.all(2),
                             decoration: const BoxDecoration(
@@ -187,15 +207,16 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                               child: Image.asset('assets/icons/icon_police.png'),
                             ),
                           ),
-                          Flexible(
+                          Expanded(
                             child: Text(
                               _getSelectedScreenTitle(context, _selectedIndex),
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                                letterSpacing: 0.0,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15.0,
+                                letterSpacing: 0.3,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -319,18 +340,52 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                       actions: [
                         // Botón de Pánico SOS en AppBar (Prioridad de Emergencia)
                         IconButton(
-                          icon: const Icon(Icons.emergency_rounded, color: Color(0xFFEF4444), size: 22),
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.20),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFEF4444).withValues(alpha: 0.50),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.emergency_rounded,
+                              color: Color(0xFFEF4444),
+                              size: 18,
+                            ),
+                          ),
                           tooltip: 'Central de Auxilio SOS',
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           constraints: const BoxConstraints(),
                           onPressed: () => SosDialog.show(context),
                         ),
                         const SizedBox(width: 4),
-                        // Selector táctico de idioma (Español / Runasimi Quechua)
-                        const LanguageSelectorToggle(),
-                        // Widget de sol y luna para alternar tema visual
-                        const ThemeSunMoonToggle(),
-                        const SizedBox(width: 4),
+                        // Botón unificado de Ajustes Rápidos (Tema Claro/Oscuro e Idioma ES/QU)
+                        IconButton(
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.35),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.tune_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                          tooltip: 'Ajustes de Tema e Idioma',
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          constraints: const BoxConstraints(),
+                          onPressed: () => AppQuickSettingsDialog.show(context),
+                        ),
+                        const SizedBox(width: 8),
                       ],
                     ),
                   ),
@@ -410,7 +465,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'MODO ESPECTADOR (LIBRE)',
+                  'MODO EXPLORADOR (TEMPORAL)',
                   style: TextStyle(
                     color: Color(0xFF38BDF8),
                     fontSize: 11,
@@ -419,7 +474,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                   ),
                 ),
                 Text(
-                  'Consulta activa. Inicia sesión para comentar pistas',
+                  'Consulta activa • Registra tus datos para alertas locales',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 10,
@@ -430,9 +485,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
           ),
           ElevatedButton.icon(
             onPressed: () => SpectatorModeService.promptLogin(context),
-            icon: const Icon(Icons.login_rounded, size: 14, color: Colors.white),
+            icon: const Icon(Icons.app_registration_rounded, size: 14, color: Colors.white),
             label: const Text(
-              'Acceder',
+              'Registrarme',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -718,7 +773,7 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
         // Index 7: Sugerencias
         (context) => FeedbackScreen(onBack: () => widget.onIndexChanged(0)),
         // Index 8: Acerca de la Plataforma
-        (context) => const AboutScreen(),
+        (context) => AboutScreen(onBack: () => widget.onIndexChanged(0)),
         // Index 9: Directorio Seguro (con Agenda Policial y Directorio CEM)
         (context) => const DirectorioSeguroScreen(),
         // Index 10: Dashboard Principal de Módulos (Acceso General)

@@ -74,8 +74,11 @@ class _DirectorioSeguroScreenState extends State<DirectorioSeguroScreen>
       backgroundColor: Colors.transparent,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(66),
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isDark
@@ -124,18 +127,16 @@ class _DirectorioSeguroScreenState extends State<DirectorioSeguroScreen>
                   tabs: [
                     _buildTabItem(
                       index: 0,
-                      title: strings.agendaPolicialTitle,
-                      icon: Icons.contact_phone_rounded,
+                      title: strings.isQuechua ? 'Policial' : 'Policial',
+                      icon: Icons.local_police_rounded,
                       accentColor: const Color(0xFF0284C7),
-                      badge: 'AUXILIO',
                       isDark: isDark,
                     ),
                     _buildTabItem(
                       index: 1,
-                      title: strings.isQuechua ? 'CEM Willaykuna' : 'Directorio CEM',
+                      title: strings.isQuechua ? 'Centro CEM' : 'Centro CEM',
                       icon: Icons.shield_rounded,
                       accentColor: const Color(0xFF8B5CF6),
-                      badge: 'Línea 100',
                       isDark: isDark,
                     ),
                   ],
@@ -188,7 +189,9 @@ class _DirectorioSeguroScreenState extends State<DirectorioSeguroScreen>
           ),
         ),
       ),
-      body: TabBarView(
+    ),
+  ),
+  body: TabBarView(
         controller: _tabController,
         children: const [
           AgendaPolicialScreen(),
@@ -291,28 +294,7 @@ class _DirectorioSeguroScreenState extends State<DirectorioSeguroScreen>
                         ),
                       ),
                     ),
-                    if (badge != null) ...[
-                      const SizedBox(width: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.26),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Text(
-                          badge,
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
+
                   ],
                 ),
               ),

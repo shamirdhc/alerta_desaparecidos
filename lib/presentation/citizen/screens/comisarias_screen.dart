@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -13,8 +15,6 @@ import 'package:alerta_desaparecidos/services/mininter_geoservice.dart';
 import 'package:alerta_desaparecidos/services/gps_location_service.dart';
 import 'package:alerta_desaparecidos/services/comisaria_matcher_service.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
-import 'package:alerta_desaparecidos/common/localization/app_strings.dart';
-import 'package:alerta_desaparecidos/common/assets/app_assets.dart';
 
 class ComisariasScreen extends StatefulWidget {
   final bool isActive;
@@ -48,17 +48,16 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
   // Estado de ubicación y mapa
   LatLng? _userLocation;
-  bool _isGpsActive = false;
   bool _isLoading = true;
   bool _viewAsList = false;
-  final String _mapStyle = 'dark'; // 'dark' | 'voyager'
+  String _mapStyle = 'streets'; // 'streets' | 'satellite' | 'dark'
+  StreamSubscription<Position>? _posStreamSub;
   bool _actualizandoGps = false;
   String _ubicacionLabel = 'Detectando ubicación...';
   LocationSource _locationSource = LocationSource.nationalDefault;
   LatLng? _centroMapaActual;
 
   // Datos
-  List<MininterComisariaModel> _todasLasComisariasEnRadio = [];
   List<MininterComisariaModel> _comisarias = [];
   MininterComisariaModel? _selectedComisaria;
   double _radioMetros = 5000; // 5 km por defecto
@@ -71,6 +70,8 @@ class _ComisariasScreenState extends State<ComisariasScreen>
   bool _modoRutaAuto = true; // true: auto, false: peatonal
   RutaCallejeraModel? _rutaActual;
   int _rutaRequestId = 0;
+
+
 
   // Matriz de color para convertir OpenStreetMap a modo táctico azul medianoche / ciberpolicía sin marcas de agua ni API key
   static const List<double> _darkTacticalMatrix = <double>[
@@ -110,6 +111,7 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
   @override
   void dispose() {
+    _posStreamSub?.cancel();
     _pulseController.dispose();
     _radarRotateController.dispose();
     _mapController.dispose();
@@ -224,7 +226,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
     if (mounted) {
       setState(() {
         _userLocation = coordDefinitiva;
-        _isGpsActive = gpsConseguido;
         _actualizandoGps = false;
         _ubicacionLabel = label;
         _locationSource = source;
@@ -232,7 +233,7 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
       if (centrarMapa || forceCenter) {
         try {
-          _mapController.move(coordDefinitiva, 14.5);
+          _mapController.move(coordDefinitiva, 15.2);
         } catch (_) {}
       }
 
@@ -274,6 +275,33 @@ class _ComisariasScreenState extends State<ComisariasScreen>
     }
 
     await _cargarComisarias(lat: coordDefinitiva.latitude, lng: coordDefinitiva.longitude);
+    if (gpsConseguido) _iniciarSeguimientoGpsAutomatico();
+  }
+
+  void _iniciarSeguimientoGpsAutomatico() {
+    _posStreamSub?.cancel();
+    try {
+      _posStreamSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 25,
+        ),
+      ).listen((pos) {
+        if (!mounted) return;
+        final nuevaCoord = LatLng(pos.latitude, pos.longitude);
+        final movio = _userLocation == null ||
+            const Distance().as(LengthUnit.Meter, _userLocation!, nuevaCoord) >= 25;
+        if (movio) {
+          setState(() {
+            _userLocation = nuevaCoord;
+          });
+          if (_comisarias.isNotEmpty) {
+            final masCercana = _selectedComisaria ?? _comisarias.first;
+            _trazarRutaA(masCercana);
+          }
+        }
+      });
+    } catch (_) {}
   }
 
   /// Diálogo pedagógico cuando el GPS está apagado o bloqueado
@@ -496,12 +524,11 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                               if (mounted) {
                                 setState(() {
                                   _userLocation = LatLng(manualResult.latitude, manualResult.longitude);
-                                  _isGpsActive = false;
                                   _locationSource = LocationSource.manualSelection;
                                   _ubicacionLabel = '${manualResult.provincia}, ${manualResult.departamento}';
                                 });
                                 try {
-                                  _mapController.move(_userLocation!, 13.8);
+                                  _mapController.move(_userLocation!, 15.0);
                                 } catch (_) {}
                                 await _cargarComisarias(lat: _userLocation!.latitude, lng: _userLocation!.longitude);
                               }
@@ -617,7 +644,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
       if (mounted) {
         setState(() {
           _radioMetros = radioActual;
-          _todasLasComisariasEnRadio = listaFiltrada;
           _isLoading = false;
           if (_filtroTipo == null) {
             _comisarias = MininterGeoservice.deduplicarPorProximidadEspacial(listaFiltrada);
@@ -646,42 +672,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
         setState(() => _isLoading = false);
       }
     }
-  }
-
-  /// Aplica el filtro de categoría (Todas, Comisarías, DEPINCRI, Familia, Tránsito, Otras)
-  void _aplicarFiltroTipo(TipoComisaria? tipo) {
-    setState(() {
-      _filtroTipo = tipo;
-      if (tipo == null) {
-        _comisarias = MininterGeoservice.deduplicarPorProximidadEspacial(_todasLasComisariasEnRadio);
-      } else {
-        final filtradasPorTipo = _todasLasComisariasEnRadio.where((c) => c.tipo == tipo).toList();
-        _comisarias = MininterGeoservice.deduplicarPorProximidadEspacial(filtradasPorTipo);
-      }
-
-      if (_comisarias.isNotEmpty) {
-        _selectedComisaria = _comisarias.first;
-      } else {
-        _selectedComisaria = null;
-        _puntosRutaCallejera = [];
-        _rutaActual = null;
-      }
-    });
-
-    if (_comisarias.isNotEmpty && !_viewAsList) {
-      _trazarRutaA(_comisarias.first);
-      try {
-        _mapController.move(
-          LatLng(_comisarias.first.latitud, _comisarias.first.longitud),
-          14.2,
-        );
-      } catch (_) {}
-    }
-  }
-
-  /// Cantidad de dependencias según tipo dentro del radio actual de 5 KM
-  int _contarPorTipo(TipoComisaria tipo) {
-    return _todasLasComisariasEnRadio.where((c) => c.tipo == tipo).length;
   }
 
   /// Búsqueda por texto directo (nombre o distrito)
@@ -989,13 +979,7 @@ class _ComisariasScreenState extends State<ComisariasScreen>
           if (!_viewAsList && _comisarias.isNotEmpty)
             _buildBottomCarousel(),
 
-          // 5. BOTÓN DE RECENTRAR MI UBICACIÓN
-          if (!_viewAsList)
-            Positioned(
-              right: 16,
-              bottom: _comisarias.isNotEmpty ? (_isCardMinimized ? 154 : 260) : 96,
-              child: _buildLocationFab(),
-            ),
+          // 5. SEGUIMIENTO GPS AUTOMÁTICO ACTIVO (Botón manual retirado por automatización continua)
 
           // 6. OVERLAY DE CARGA CON RADAR TÁCTICO
           if (_isLoading) _buildTacticalLoadingOverlay(),
@@ -1012,9 +996,9 @@ class _ComisariasScreenState extends State<ComisariasScreen>
       mapController: _mapController,
       options: MapOptions(
         initialCenter: centerPos,
-        initialZoom: 14.2,
+        initialZoom: 15.2,
         minZoom: 4,
-        maxZoom: 18.5,
+        maxZoom: 20.0,
         onPositionChanged: (camera, hasGesture) {
           if (hasGesture) {
             _centroMapaActual = camera.center;
@@ -1025,10 +1009,14 @@ class _ComisariasScreenState extends State<ComisariasScreen>
         },
       ),
       children: [
-        // Tiles Cartográficas 100% libres de API Key y sin marcas de agua (OpenStreetMap Oficial)
+        // Tiles Cartográficas Oficiales con Alta Resolución Callejera y Soporte Urbano / Satélite / Noche
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: _mapStyle == 'satellite'
+              ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+              : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.alertadesaparecidos.app',
+          maxNativeZoom: 19,
+          maxZoom: 20,
           tileBuilder: (context, tileWidget, tile) {
             if (_mapStyle == 'dark') {
               return ColorFiltered(
@@ -1269,224 +1257,138 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
 
 
-  /// HUD Superior Flotante: Dependencias Cercanas, Filtros y Herramientas
+  /// HUD Superior Flotante: Estilos de Mapa y Alternar Vista (Liberando todo el espacio para el Mapa)
   Widget _buildTopFloatingHUD() {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Barra Superior de Dependencias Policiales Cercanas
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withOpacity(0.94),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.12),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
-                    blurRadius: 18,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: 0.12,
-                      child: Image.asset(
-                        AppAssets.textureTacticalDots,
-                        fit: BoxFit.cover,
-                        repeat: ImageRepeat.repeat,
-                      ),
+            Row(
+              children: [
+                if (Navigator.of(context).canPop()) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white24, width: 1),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Row(
-                children: [
-                  // Botón Volver o Insignia PNP
-                  if (Navigator.of(context).canPop())
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white70, size: 20),
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                       onPressed: () => Navigator.of(context).pop(),
                       visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    )
-                  else
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: Icon(Icons.local_police_rounded,
-                          color: Color(0xFF00E5FF), size: 22),
-                    ),
-
-                  const SizedBox(width: 4),
-
-                  // Título y Radio de Búsqueda Dinámico
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'Comisarías Cercanas',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF10B981),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Radio: ${(_radioMetros / 1000).toStringAsFixed(0)} km',
-                              style: const TextStyle(
-                                color: Color(0xFF00E5FF),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (_todasLasComisariasEnRadio.isNotEmpty) ...[
-                              Text(
-                                ' • ${_todasLasComisariasEnRadio.length} encontrada${_todasLasComisariasEnRadio.length == 1 ? "" : "s"}',
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                ],
 
-                  // Botón Actualizar GPS
-                  IconButton(
-                    tooltip: 'Actualizar GPS',
-                    icon: _actualizandoGps
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Color(0xFF00E5FF),
-                            ),
-                          )
-                        : Icon(
-                            _isGpsActive ? Icons.my_location_rounded : Icons.location_searching_rounded,
-                            color: _isGpsActive ? const Color(0xFF10B981) : Colors.orange,
-                            size: 20,
-                          ),
-                    onPressed: _actualizandoGps
-                        ? null
-                        : () => _refrescarUbicacionGpsReal(centrarMapa: true, mostrarFeedback: true),
-                    visualDensity: VisualDensity.compact,
+                // Selector de Textura / Capa de Mapa (Urbano / Satélite / Táctico)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-
-                  // Divisor vertical
-                  Container(
-                    height: 22,
-                    width: 1,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    color: Colors.white.withOpacity(0.15),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildMapStyleItem(
+                        id: 'streets',
+                        icon: Icons.map_rounded,
+                        label: 'Urbano',
+                        color: const Color(0xFF10B981),
+                      ),
+                      _buildMapStyleItem(
+                        id: 'satellite',
+                        icon: Icons.satellite_alt_rounded,
+                        label: 'Satélite',
+                        color: const Color(0xFF38BDF8),
+                      ),
+                      _buildMapStyleItem(
+                        id: 'dark',
+                        icon: Icons.dark_mode_rounded,
+                        label: 'Noche',
+                        color: const Color(0xFF8B5CF6),
+                      ),
+                    ],
                   ),
+                ),
 
-                  // Toggle Mapa / Lista
-                  IconButton(
+                const Spacer(),
+
+                // Alternar a Lista / Mapa
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24, width: 1),
+                  ),
+                  child: IconButton(
                     tooltip: _viewAsList ? 'Ver en Mapa' : 'Ver en Lista',
                     icon: Icon(
-                      _viewAsList
-                          ? Icons.map_rounded
-                          : Icons.format_list_bulleted_rounded,
-                      color: const Color(0xFFD4AF37), // Oro policial
-                      size: 21,
+                      _viewAsList ? Icons.map_rounded : Icons.format_list_bulleted_rounded,
+                      color: const Color(0xFFD4AF37),
+                      size: 20,
                     ),
-                    onPressed: () {
-                      setState(() => _viewAsList = !_viewAsList);
-                    },
+                    onPressed: () => setState(() => _viewAsList = !_viewAsList),
                     visualDensity: VisualDensity.compact,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+
+            // Banner flotante de ruta si está calculando o activa
+            if (!_viewAsList && (_calculandoRuta || _rutaActual != null))
+              _buildRouteStatusBanner(),
           ],
         ),
       ),
+    );
+  }
 
-            const SizedBox(height: 8),
-
-            // Fila 2: Chips de Categoría
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Builder(
-                builder: (context) {
-                  final strings = AppStrings.of(context);
-                  return Row(
-                    children: [
-                      // 1. Todas las dependencias
-                      _buildFilterChip(
-                        label: '${strings.isQuechua ? "Llapankuna" : "Todas"} (${_todasLasComisariasEnRadio.length})',
-                        isSelected: _filtroTipo == null,
-                        icon: Icons.shield_rounded,
-                        selectedColor: const Color(0xFF00E5FF),
-                        onTap: () => _aplicarFiltroTipo(null),
-                      ),
-
-                      // 2. Comisarías distritales / sectoriales
-                      _buildFilterChip(
-                        label: 'Comisarías (${_contarPorTipo(TipoComisaria.comisaria)})',
-                        isSelected: _filtroTipo == TipoComisaria.comisaria,
-                        icon: Icons.local_police_rounded,
-                        selectedColor: const Color(0xFF10B981),
-                        onTap: () => _aplicarFiltroTipo(TipoComisaria.comisaria),
-                      ),
-
-                      // 3. DEPINCRI / Investigación Criminal
-                      _buildFilterChip(
-                        label: 'DEPINCRI (${_contarPorTipo(TipoComisaria.depincri)})',
-                        isSelected: _filtroTipo == TipoComisaria.depincri,
-                        icon: Icons.security_rounded,
-                        selectedColor: const Color(0xFFF97316),
-                        onTap: () => _aplicarFiltroTipo(TipoComisaria.depincri),
-                      ),
-
-                      // 4. Familia (MIMP / Violencia contra la mujer)
-                      _buildFilterChip(
-                        label: 'Familia (${_contarPorTipo(TipoComisaria.familia)})',
-                        isSelected: _filtroTipo == TipoComisaria.familia,
-                        icon: Icons.family_restroom_rounded,
-                        selectedColor: const Color(0xFFEC4899),
-                        onTap: () => _aplicarFiltroTipo(TipoComisaria.familia),
-                      ),
-                    ],
-                  );
-                },
+  Widget _buildMapStyleItem({
+    required String id,
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    final isSelected = _mapStyle == id;
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        setState(() => _mapStyle = id);
+      },
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? color.withValues(alpha: 0.25) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: isSelected ? Border.all(color: color, width: 1) : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: isSelected ? color : Colors.white60),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.white70,
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               ),
             ),
-
-            // Fila 3: Banner de Estado del Recorrido Callejero en tiempo real
-            if (!_viewAsList && (_calculandoRuta || _rutaActual != null))
-              _buildRouteStatusBanner(),
           ],
         ),
       ),
@@ -1838,58 +1740,6 @@ class _ComisariasScreenState extends State<ComisariasScreen>
     );
   }
 
-  Widget _buildFilterChip({
-    required String label,
-    required bool isSelected,
-    required IconData icon,
-    required VoidCallback onTap,
-    Color selectedColor = const Color(0xFF00E5FF),
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? selectedColor.withOpacity(0.25)
-              : const Color(0xFF0F172A).withOpacity(0.85),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? selectedColor : Colors.white.withOpacity(0.12),
-            width: 1.1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: selectedColor.withOpacity(0.3),
-                    blurRadius: 8,
-                  )
-                ]
-              : null,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 13,
-              color: isSelected ? selectedColor : Colors.white70,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white70,
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _recargarConParametros() {
     if (_userLocation != null) {
       _cargarComisarias(
@@ -2033,8 +1883,8 @@ class _ComisariasScreenState extends State<ComisariasScreen>
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 96,
-      height: 155,
+      bottom: 82,
+      height: 108,
       child: PageView.builder(
         controller: _pageController,
         itemCount: _comisarias.length,
@@ -2048,9 +1898,8 @@ class _ComisariasScreenState extends State<ComisariasScreen>
     );
   }
 
-  /// Tarjeta de Comisaría o Dependencia Policial en Carrusel (compacta)
+  /// Tarjeta de Comisaría o Dependencia Policial en Carrusel (Ultra-Compacta: Máximo espacio al Mapa)
   Widget _buildComisariaCard(MininterComisariaModel c, bool isSelected) {
-    final strings = AppStrings.of(context);
     Color badgeColor;
     IconData badgeIcon;
 
@@ -2079,53 +1928,39 @@ class _ComisariasScreenState extends State<ComisariasScreen>
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withOpacity(0.96),
-        borderRadius: BorderRadius.circular(18),
+        color: const Color(0xFF0F172A).withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isSelected ? const Color(0xFF00E5FF) : Colors.white.withOpacity(0.12),
-          width: isSelected ? 1.8 : 1,
+          color: isSelected ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.12),
+          width: isSelected ? 1.8 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
             color: isSelected
-                ? const Color(0xFF00E5FF).withOpacity(0.2)
-                : Colors.black.withOpacity(0.5),
-            blurRadius: isSelected ? 14 : 10,
-            offset: const Offset(0, 4),
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                : Colors.black.withValues(alpha: 0.4),
+            blurRadius: isSelected ? 12 : 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Opacity(
-              opacity: isSelected ? 0.20 : 0.10,
-              child: Image.asset(
-                AppAssets.textureTacticalDots,
-                fit: BoxFit.cover,
-                repeat: ImageRepeat.repeat,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 7),
-            child: Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Cabecera: Nombre, Badge, Distancia y Minimizar
+          // Fila 1: Icono + Nombre + Distancia
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(5),
+                padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.18),
+                  color: badgeColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: badgeColor, width: 1),
                 ),
-                child: Icon(badgeIcon, color: badgeColor, size: 16),
+                child: Icon(badgeIcon, color: badgeColor, size: 14),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2139,54 +1974,33 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Row(
-                      children: [
-                        Text(
-                          c.tipoSubtitulo,
-                          style: TextStyle(
-                            color: badgeColor,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (c.distrito.isNotEmpty) ...[
-                          const Text(' • ',
-                              style: TextStyle(color: Colors.white38, fontSize: 9)),
-                          Flexible(
-                            child: Text(
-                              c.distrito,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white60,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      '${c.tipoSubtitulo}${c.distrito.isNotEmpty ? " • ${c.distrito}" : ""}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
               ),
-              // Chip Distancia
+              // Distancia
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00E5FF).withOpacity(0.12),
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFF00E5FF).withOpacity(0.4),
-                  ),
+                  border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.5)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.near_me_rounded,
-                        size: 9, color: Color(0xFF00E5FF)),
+                    const Icon(Icons.near_me_rounded, size: 10, color: Color(0xFF00E5FF)),
                     const SizedBox(width: 3),
                     Text(
                       isSelected && _rutaActual != null
@@ -2194,163 +2008,62 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                           : c.formattedDistancia,
                       style: const TextStyle(
                         color: Color(0xFF00E5FF),
-                        fontSize: 10,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              // Minimizar
+            ],
+          ),
+
+          // Fila 2: Tiempo (Auto/Pie) + Botón Ruta + Botón Llamar + Botón GPS
+          Row(
+            children: [
+              // Tiempo y modo (Auto / A pie)
               InkWell(
-                onTap: () => setState(() => _isCardMinimized = true),
+                onTap: () {
+                  setState(() => _modoRutaAuto = !_modoRutaAuto);
+                  _trazarRutaA(c);
+                },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
+                    color: Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withOpacity(0.15)),
+                    border: Border.all(color: Colors.white24, width: 0.8),
                   ),
-                  child: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: Colors.white60,
-                    size: 16,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 6),
-
-          // Fila unificada: Auto / A pie (selectores compactos inline)
-          Row(
-            children: [
-              // Selector Auto
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    if (!_modoRutaAuto) {
-                      setState(() => _modoRutaAuto = true);
-                      _trazarRutaA(c);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _modoRutaAuto
-                          ? const Color(0xFF00E5FF).withOpacity(0.15)
-                          : Colors.white.withOpacity(0.04),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: _modoRutaAuto
-                            ? const Color(0xFF00E5FF).withOpacity(0.6)
-                            : Colors.white.withOpacity(0.08),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _modoRutaAuto ? Icons.directions_car_rounded : Icons.directions_walk_rounded,
+                        size: 13,
+                        color: const Color(0xFF00E5FF),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.directions_car_rounded,
-                            size: 12,
-                            color: _modoRutaAuto
-                                ? const Color(0xFF00E5FF)
-                                : Colors.white54),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            _rutaActual != null && isSelected && _modoRutaAuto
-                                ? _rutaActual!.formattedDuracion
-                                : c.formattedTiempoAuto,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _modoRutaAuto
-                                  ? const Color(0xFF00E5FF)
-                                  : Colors.white54,
-                              fontSize: 10,
-                              fontWeight: _modoRutaAuto
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _rutaActual != null && isSelected
+                            ? _rutaActual!.formattedDuracion
+                            : (_modoRutaAuto ? c.formattedTiempoAuto : c.formattedTiempoPie),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              // Selector A pie
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    if (_modoRutaAuto) {
-                      setState(() => _modoRutaAuto = false);
-                      _trazarRutaA(c);
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(7),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: !_modoRutaAuto
-                          ? const Color(0xFF00E5FF).withOpacity(0.15)
-                          : Colors.white.withOpacity(0.04),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: !_modoRutaAuto
-                            ? const Color(0xFF00E5FF).withOpacity(0.6)
-                            : Colors.white.withOpacity(0.08),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.directions_walk_rounded,
-                            size: 12,
-                            color: !_modoRutaAuto
-                                ? const Color(0xFF00E5FF)
-                                : Colors.white54),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            _rutaActual != null && isSelected && !_modoRutaAuto
-                                ? _rutaActual!.formattedDuracion
-                                : c.formattedTiempoPie,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: !_modoRutaAuto
-                                  ? const Color(0xFF00E5FF)
-                                  : Colors.white54,
-                              fontSize: 10,
-                              fontWeight: !_modoRutaAuto
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
+              const SizedBox(width: 6),
 
-          const SizedBox(height: 6),
-
-          // Botonera de Acciones (compacta)
-          Row(
-            children: [
-              // Trazar Ruta / Ver Giros
+              // Botón Trazar / Ver Giros
               Expanded(
                 child: SizedBox(
-                  height: 32,
+                  height: 30,
                   child: ElevatedButton.icon(
                     onPressed: () {
                       if (isSelected && _rutaActual != null && _rutaActual!.pasos.isNotEmpty) {
@@ -2361,12 +2074,9 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                     },
                     icon: _calculandoRuta && isSelected
                         ? const SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: Color(0xFF0A0F1D),
-                            ),
+                            width: 10,
+                            height: 10,
+                            child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF0A0F1D)),
                           )
                         : Icon(
                             isSelected && _rutaActual != null
@@ -2376,168 +2086,81 @@ class _ComisariasScreenState extends State<ComisariasScreen>
                           ),
                     label: Text(
                       _calculandoRuta && isSelected
-                          ? (strings.isQuechua ? 'Maskachkan...' : 'Ruteando...')
-                          : (isSelected && _rutaActual != null
-                              ? strings.turns
-                              : strings.route),
-                      style: const TextStyle(fontSize: 10.5),
+                          ? 'Calculando...'
+                          : (isSelected && _rutaActual != null ? 'Giros' : 'Trazar'),
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF00E5FF),
                       foregroundColor: const Color(0xFF0A0F1D),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
-                      textStyle: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
 
-              // Iniciar GPS Externo
-              Expanded(
-                child: SizedBox(
-                  height: 32,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _lanzarNavegacionGps(c),
-                    icon: const Icon(Icons.navigation_rounded, size: 13),
-                    label: const Text('GPS', style: TextStyle(fontSize: 10.5)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E293B),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: Colors.white.withOpacity(0.12)),
-                      ),
-                      elevation: 0,
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600),
+              // Botón Llamar a Comisaría
+              SizedBox(
+                height: 30,
+                child: OutlinedButton.icon(
+                  onPressed: () => _llamarEmergencia((c.telefono != null && c.telefono!.isNotEmpty) ? c.telefono! : '105'),
+                  icon: const Icon(Icons.phone_in_talk_rounded, size: 12, color: Color(0xFF10B981)),
+                  label: const Text('Llamar', style: TextStyle(fontSize: 10.5, color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF10B981), width: 1),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+
+              // Botón GPS externo
+              SizedBox(
+                width: 32,
+                height: 30,
+                child: ElevatedButton(
+                  onPressed: () => _lanzarNavegacionGps(c),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E293B),
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
                     ),
+                    elevation: 0,
                   ),
+                  child: const Icon(Icons.navigation_rounded, size: 14),
                 ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 4),
 
-              // Llamar 105
+              // Botón Compartir
               SizedBox(
                 width: 32,
-                height: 32,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDC2626).withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFDC2626), width: 1),
-                  ),
-                  child: IconButton(
-                    tooltip: strings.call105,
-                    icon: const Icon(Icons.phone_in_talk_rounded,
-                        color: Color(0xFFEF4444), size: 14),
-                    onPressed: () => _llamarEmergencia('105'),
+                height: 30,
+                child: ElevatedButton(
+                  onPressed: () => _compartirComisaria(c),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1E293B),
+                    foregroundColor: Colors.white,
                     padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+                    ),
+                    elevation: 0,
                   ),
-                ),
-              ),
-              const SizedBox(width: 5),
-
-              // Compartir
-              SizedBox(
-                width: 32,
-                height: 32,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.06),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withOpacity(0.12)),
-                  ),
-                  child: IconButton(
-                    tooltip: strings.share,
-                    icon: const Icon(Icons.share_rounded,
-                        color: Colors.white70, size: 14),
-                    onPressed: () => _compartirComisaria(c),
-                    padding: EdgeInsets.zero,
-                  ),
+                  child: const Icon(Icons.share_rounded, size: 13),
                 ),
               ),
             ],
           ),
         ],
-      ),
-            ),
-          ],
-        ),
-      );
-  }
-
-  Widget _buildLocationFab() {
-    return Material(
-      color: Colors.transparent,
-      elevation: 6,
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: _actualizandoGps
-            ? null
-            : () => _refrescarUbicacionGpsReal(
-                  centrarMapa: true,
-                  mostrarFeedback: true,
-                ),
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF00E5FF),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00E5FF).withOpacity(0.3),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_actualizandoGps)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFF00E5FF),
-                  ),
-                )
-              else
-                const Icon(
-                  Icons.my_location_rounded,
-                  color: Color(0xFF00E5FF),
-                  size: 19,
-                ),
-              Builder(
-                builder: (context) {
-                  final strings = AppStrings.of(context);
-                  return Text(
-                    _actualizandoGps
-                        ? (strings.isQuechua ? 'GPS Musuqyachkan...' : 'Actualizando GPS...')
-                        : strings.updateGps,
-                    style: const TextStyle(
-                      color: Color(0xFF00E5FF),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.3,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -263,15 +263,21 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
       await prefs.setString('user_provincia', provincia);
       if (celular.isNotEmpty) {
         await prefs.setString('last_phone_number', celular);
+        await prefs.setString('phoneNumber', celular);
+        await prefs.setString('user_phone', celular);
       }
+      await prefs.setString('user_name', nombreCompleto);
+      await prefs.setString('userName', nombreCompleto);
 
       await SessionService.saveUserSession(
-        userId: user?.uid ?? 'demo_citizen',
+        userId: user?.uid ?? 'citizen_${DateTime.now().millisecondsSinceEpoch}',
         phoneNumber: celular,
         userRole: 'citizen',
         userName: nombreCompleto,
         departamento: departamento,
         provincia: provincia,
+        distrito: prefs.getString('user_distrito'),
+        markOnboardingCompleted: true,
       );
 
       if (widget.onUserUpdated != null) {

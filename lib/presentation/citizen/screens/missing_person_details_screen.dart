@@ -8,10 +8,10 @@ import '../../../domain/entities/desaparecido.dart';
 import 'package:intl/intl.dart';
 import '../../../helpers/share_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async'; // Importar para StreamSubscription
 import 'package:url_launcher/url_launcher.dart';
 import '../../../services/connectivity_service.dart';
-import '../../../services/session_service.dart';
 import '../../../services/gps_location_service.dart';
 import '../../../services/gemini_comment_moderator_service.dart';
 import '../../../services/spectator_mode_service.dart';
@@ -459,14 +459,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       builder: (bottomSheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: Container(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.88,
-                ),
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.of(context).viewInsets.bottom,
+                  ),
+                  child: Container(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(context).size.height * 0.88,
+                    ),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -797,12 +800,14 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
-  }
+  },
+);
+}
 
   // Función para calcular la edad basada en la fecha de nacimiento
   int _calcularEdad(DateTime fechaNacimiento) {
@@ -1193,41 +1198,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     });
 
     try {
-      // 1. Verificar y asegurar autenticación
-      final isAuthenticated = await SessionService.ensureUserAuthenticated();
-      if (!isAuthenticated) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text('Sesión expirada. Por favor, inicia sesión nuevamente.'),
-              backgroundColor: Colors.red,
-              action: SnackBarAction(
-                label: 'Ir a Login',
-                textColor: Colors.white,
-                onPressed: () {
-                  Navigator.of(context).pushNamedAndRemoveUntil(
-                    '/login',
-                    (route) => false,
-                  );
-                },
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
+      // 1. Resolver identidad del ciudadano (autenticado con Google o perfil de registro cívico)
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Error de autenticación. Reinicia la aplicación.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return;
+      final prefs = await SharedPreferences.getInstance();
+
+      String citizenUid = user?.uid ?? prefs.getString('citizen_uid') ?? '';
+      if (citizenUid.isEmpty) {
+        final phone = prefs.getString('user_phone') ?? prefs.getString('phoneNumber') ?? '';
+        citizenUid = phone.isNotEmpty
+            ? 'citizen_$phone'
+            : 'citizen_${DateTime.now().millisecondsSinceEpoch}';
+        await prefs.setString('citizen_uid', citizenUid);
       }
 
       // 2. Verificar conectividad (en móvil)
@@ -1243,41 +1224,49 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         return;
       }
 
-      // 3. Obtener datos del usuario con timeout
-      final userDoc = await FirebaseFirestore.instance
-          .collection('ciudadanos')
-          .doc(user.uid)
-          .get()
-          .timeout(
-            const Duration(seconds: 10),
-            onTimeout: () => throw Exception('Timeout al obtener datos del usuario'),
-          );
-
-      if (!userDoc.exists) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Usuario no encontrado en la base de datos'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-        return;
+      // 3. Obtener datos del ciudadano con fallback local inmediato
+      Map<String, dynamic>? userData;
+      if (user != null) {
+        try {
+          final userDoc = await FirebaseFirestore.instance
+              .collection('ciudadanos')
+              .doc(user.uid)
+              .get()
+              .timeout(const Duration(seconds: 4));
+          if (userDoc.exists) {
+            userData = userDoc.data();
+          }
+        } catch (_) {}
       }
 
-      final userData = userDoc.data();
+      if (userData == null) {
+        final localNombres = prefs.getString('user_nombres') ?? prefs.getString('user_name') ?? 'Ciudadano';
+        final localPhone = prefs.getString('user_phone') ?? prefs.getString('phoneNumber') ?? '';
+        userData = {
+          'nombres': localNombres,
+          'apellidos': prefs.getString('user_apellidos') ?? '',
+          'telefono': localPhone,
+          'celular': localPhone,
+        };
+        // Auto-crear en background silencioso si hay ID
+        try {
+          FirebaseFirestore.instance.collection('ciudadanos').doc(citizenUid).set(userData, SetOptions(merge: true));
+        } catch (_) {}
+      }
       String phoneNumber = 'Sin número';
-      if (userData?['telefono'] != null && userData!['telefono'].toString().trim().isNotEmpty) {
+      if (userData['telefono'] != null && userData['telefono'].toString().trim().isNotEmpty) {
         phoneNumber = userData['telefono'].toString().trim();
+      } else if (userData['celular'] != null && userData['celular'].toString().trim().isNotEmpty) {
+        phoneNumber = userData['celular'].toString().trim();
       }
       
       // SOLAMENTE NOMBRES - NUNCA APELLIDOS (privacidad estricta)
-      final rawNombres = userData?['nombres'] as String? ?? '';
-      final rawApellidos = userData?['apellidos'] as String? ?? '';
+      final rawNombres = userData['nombres'] as String? ?? '';
+      final rawApellidos = userData['apellidos'] as String? ?? '';
       final soloNombres = _sanitizeOnlyNames(rawNombres, rawApellidos);
       
       // Verificar si el usuario está vetado
-      if (userData?['vetado'] == true) {
+      if (userData['vetado'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -1368,7 +1357,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       final commentData = {
         'text': commentText,
         'timestamp': FieldValue.serverTimestamp(),
-        'userId': user.uid,
+        'userId': citizenUid,
         'phoneNumber': phoneNumber,
         'userName': soloNombres, // SÓLO NOMBRES (sin apellidos)
         'nombres': soloNombres,  // SÓLO NOMBRES (sin apellidos)
@@ -1718,9 +1707,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   ) {
     final bool hasFoto = widget.desaparecido.fotoUrl != null &&
         widget.desaparecido.fotoUrl!.trim().isNotEmpty;
-    final bool hasFicha = widget.desaparecido.imagenFichaUrl != null &&
-        widget.desaparecido.imagenFichaUrl!.trim().isNotEmpty &&
-        widget.desaparecido.imagenFichaUrl != widget.desaparecido.fotoUrl;
+    final String? fichaRaw = widget.desaparecido.imagenFichaUrl?.trim();
+    final bool hasFicha = fichaRaw != null &&
+        fichaRaw.isNotEmpty &&
+        fichaRaw != widget.desaparecido.fotoUrl &&
+        !fichaRaw.contains('/archivos/sistema_denuncias/imagenes/') &&
+        !fichaRaw.contains('/archivos/fotos_desaparecidos/');
 
     if (!hasFoto && !hasFicha) {
       return Container(
@@ -1778,10 +1770,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             ),
           ),
 
-        // 2. Contenedor de Imagen 100% LIMPIO (Tap en cualquier parte agranda)
+        // 2. Contenedor de Imagen 100% LIMPIO (Tap en cualquier parte agranda, Swipe horizontal alterna)
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _openCurrentSlideFullScreen,
+          onHorizontalDragEnd: (details) {
+            if (details.primaryVelocity != null) {
+              if (details.primaryVelocity! < -200 && _currentPage == 0) {
+                setState(() => _currentPage = 1);
+              } else if (details.primaryVelocity! > 200 && _currentPage == 1) {
+                setState(() => _currentPage = 0);
+              }
+            }
+          },
           child: Container(
             height: 330,
             decoration: BoxDecoration(
@@ -1804,33 +1805,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // PageView de Imágenes (Rostro vs Afiche)
-                  PageView.builder(
-                    controller: _pageController,
-                    itemCount: slideCount,
-                    onPageChanged: (i) => setState(() => _currentPage = i),
-                    itemBuilder: (context, index) {
-                      if (hasFoto && hasFicha) {
-                        if (index == 0) {
-                          return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
-                        } else {
-                          return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
-                        }
-                      }
-                      if (hasFoto && !hasFicha) {
-                        if (index == 0) {
-                          return _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor);
-                        } else {
-                          return _buildAficheMockupSlide(isDark, primaryColor);
-                        }
-                      }
-                      // !hasFoto && hasFicha
-                      if (index == 0) {
-                        return _buildNoPhotoAvailableSlide(isDark);
-                      } else {
-                        return _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor);
-                      }
-                    },
+                  // Slide Activo Dinámico (Garantiza que la foto NO se superponga ni filtre en Web cuando se selecciona Afiche)
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_currentPage),
+                      child: _currentPage == 0
+                          ? (hasFoto
+                              ? _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor)
+                              : _buildNoPhotoAvailableSlide(isDark))
+                          : (hasFicha
+                              ? _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor)
+                              : _buildAficheMockupSlide(isDark, primaryColor)),
+                    ),
                   ),
 
                   // Botón flotante inferior para indicar acción de agrandar
@@ -1871,11 +1858,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   }
 
   void _openCurrentSlideFullScreen() {
-    final bool hasFoto = widget.desaparecido.fotoUrl != null &&
-        widget.desaparecido.fotoUrl!.trim().isNotEmpty;
-    final bool hasFicha = widget.desaparecido.imagenFichaUrl != null &&
-        widget.desaparecido.imagenFichaUrl!.trim().isNotEmpty &&
-        widget.desaparecido.imagenFichaUrl != widget.desaparecido.fotoUrl;
+    final String? fichaRaw = widget.desaparecido.imagenFichaUrl?.trim();
+    final bool hasFicha = fichaRaw != null &&
+        fichaRaw.isNotEmpty &&
+        fichaRaw != widget.desaparecido.fotoUrl &&
+        !fichaRaw.contains('/archivos/sistema_denuncias/imagenes/') &&
+        !fichaRaw.contains('/archivos/fotos_desaparecidos/');
 
     if (_currentPage == 1 && !hasFicha) {
       _shareDetails();
@@ -1885,18 +1873,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     String? targetImg;
     String? fallbackImg;
 
-    if (hasFoto && hasFicha) {
-      if (_currentPage == 0) {
-        targetImg = widget.desaparecido.fotoUrl;
-        fallbackImg = widget.desaparecido.imagenFichaUrl;
-      } else {
-        targetImg = widget.desaparecido.imagenFichaUrl;
-        fallbackImg = widget.desaparecido.fotoUrl;
-      }
-    } else if (hasFoto) {
+    if (_currentPage == 0) {
       targetImg = widget.desaparecido.fotoUrl;
       fallbackImg = widget.desaparecido.imagenFichaUrl;
-    } else if (hasFicha) {
+    } else {
       targetImg = widget.desaparecido.imagenFichaUrl;
       fallbackImg = widget.desaparecido.fotoUrl;
     }
@@ -2091,7 +2071,6 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         color: const Color(0xFF0F172A),
         child: AppCachedImage(
           imageUrl: photoUrl,
-          fallbackImageUrl: widget.desaparecido.imagenFichaUrl,
           fit: BoxFit.cover,
           memCacheWidth: 1000,
           memCacheHeight: 1200,
@@ -2115,7 +2094,6 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         color: Colors.white,
         child: AppCachedImage(
           imageUrl: fichaUrl,
-          fallbackImageUrl: widget.desaparecido.fotoUrl,
           fit: BoxFit.contain,
           memCacheWidth: 1200,
           memCacheHeight: 1800,
@@ -2169,11 +2147,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           const SizedBox(height: 10),
           ElevatedButton.icon(
             onPressed: () {
-              _pageController.animateToPage(
-                1,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-              );
+              setState(() {
+                _currentPage = 1;
+              });
             },
             icon: const Icon(Icons.assignment_turned_in_rounded, size: 14, color: Colors.white),
             label: const Text(
@@ -2200,11 +2176,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   }) {
     return InkWell(
       onTap: () {
-        _pageController.animateToPage(
-          index,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeInOut,
-        );
+        setState(() {
+          _currentPage = index;
+        });
       },
       borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
@@ -2449,39 +2423,6 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       color: Color(0xFF78350F),
                       fontSize: 11,
                       height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: () async {
-                      final urlStr = widget.desaparecido.urlNotaAlertaOficial;
-                      final uri = Uri.parse(urlStr);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E293B),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.description_rounded, color: Colors.white, size: 14),
-                          SizedBox(width: 6),
-                          Text(
-                            'Ver Nota de Alerta Policial Formal ↗',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ],

@@ -1,3 +1,4 @@
+import '../../../common/assets/app_assets.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,8 @@ class DirectorioCemScreen extends StatefulWidget {
 
 class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer;
 
   List<CemModel> _cemsFiltrados = [];
   List<String> _departamentos = [];
@@ -41,13 +44,26 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
   @override
   void initState() {
     super.initState();
+    _searchController.addListener(_onSearchChanged);
     _cargarDirectorio();
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.removeListener(_onSearchChanged);
+    _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 160), () {
+      if (mounted) {
+        _aplicarFiltros();
+      }
+    });
   }
 
   Future<void> _cargarDirectorio() async {
@@ -199,13 +215,15 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
       _departamentoSeleccionado = null;
       _provinciaSeleccionada = null;
       _provinciasDisponibles = [];
+      _searchController.clear();
     });
     _aplicarFiltros();
   }
 
   Future<void> _aplicarFiltros() async {
+    final rawQuery = _searchController.text.trim();
     final filtrados = await CemService.buscar(
-      query: null,
+      query: rawQuery.isEmpty ? null : rawQuery,
       departamento: _departamentoSeleccionado,
       provincia: _provinciaSeleccionada,
     );
@@ -296,137 +314,19 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
       child: Scaffold(
         backgroundColor: bgColor,
         body: SafeArea(
-          child: Column(
-            children: [
-              _buildHeader(isDark),
-              Expanded(
-                child: _isLoading
-                    ? _buildLoadingState(isDark)
-                    : _errorMessage != null
-                        ? _buildErrorState(isDark)
-                        : _buildContenido(isDark),
-              ),
-            ],
+          top: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: _isLoading
+                  ? _buildLoadingState(isDark)
+                  : _errorMessage != null
+                      ? _buildErrorState(isDark)
+                      : _buildContenido(isDark),
+            ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(bool isDark) {
-    final canPop = Navigator.canPop(context);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
-          ),
-        ),
-        boxShadow: isDark
-            ? []
-            : [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          if (canPop) ...[
-            IconButton(
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                size: 20,
-              ),
-              onPressed: () => Navigator.of(context).maybePop(),
-              tooltip: 'Atrás',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            ),
-            const SizedBox(width: 4),
-          ],
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF9333EA), Color(0xFFEC4899)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF9333EA).withOpacity(0.3),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.health_and_safety_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'DIRECTORIO CEM',
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEC4899).withOpacity(isDark ? 0.2 : 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFEC4899), width: 0.8),
-                      ),
-                      child: const Text(
-                        'MIMP / AURORA',
-                        style: TextStyle(
-                          color: Color(0xFFEC4899),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Centros Emergencia Mujer - 240 sedes en todo el Perú',
-                  style: TextStyle(
-                    color: isDark ? Colors.white.withOpacity(0.65) : const Color(0xFF64748B),
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: isDark ? Colors.white70 : const Color(0xFF64748B),
-              size: 20,
-            ),
-            tooltip: 'Recargar',
-            onPressed: _cargarDirectorio,
-          ),
-        ],
       ),
     );
   }
@@ -434,8 +334,10 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
   Widget _buildContenido(bool isDark) {
     return Column(
       children: [
-        // 🎛️ FILTROS COMPACTOS (Solo Selectores de Departamento y Provincia)
+        // 🎛️ FILTROS Y BÚSQUEDA COMPACTOS FIJOS (Sticky en la parte superior)
         _buildFiltrosCompactos(isDark),
+
+        const SizedBox(height: 4),
 
         // 📋 LISTA DESPLAZABLE DE TARJETAS CEM (Espacio maximizado)
         Expanded(
@@ -443,778 +345,778 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
             onRefresh: _cargarDirectorio,
             color: const Color(0xFFEC4899),
             backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-            child: ListView(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              children: [
-                // Banner Oficial de Línea 100
-                _buildBannerLinea100(isDark),
-                const SizedBox(height: 12),
-
-                // Lista de Tarjetas CEM
-                if (_cemsFiltrados.isEmpty)
-                  _buildEmptyState(isDark)
-                else
-                  ..._cemsFiltrados.map((cem) => _buildCemCard(cem, isDark)),
-              ],
-            ),
+            child: _cemsFiltrados.isEmpty
+                ? _buildEmptyState(isDark)
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 60),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    itemCount: _cemsFiltrados.length,
+                    itemBuilder: (context, index) {
+                      return _buildCemCard(_cemsFiltrados[index], isDark);
+                    },
+                  ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildBannerLinea100(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF701A75).withOpacity(0.95),
-            const Color(0xFF831843).withOpacity(0.9),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF472B6).withOpacity(0.4), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFEC4899).withOpacity(isDark ? 0.18 : 0.22),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.15),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.phone_in_talk_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Text(
-                      'LÍNEA 100',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      '• Gratuita y 24/7',
-                      style: TextStyle(
-                        color: Color(0xFFFBCFE8),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Orientación confidencial en violencia familiar o de género a nivel nacional.',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton.icon(
-            onPressed: () => _llamarNumero('100'),
-            icon: const Icon(Icons.call, size: 14),
-            label: const Text('Llamar 100', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFF43F5E),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              elevation: 4,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
+  /// Panel Fijo de Búsqueda y Filtros Territoriales CEM
   Widget _buildFiltrosCompactos(bool isDark) {
-    final bool tieneFiltrosActivos =
-        _departamentoSeleccionado != null || _provinciaSeleccionada != null;
+    final bool tieneFiltrosActivos = _departamentoSeleccionado != null ||
+        _provinciaSeleccionada != null ||
+        _searchController.text.isNotEmpty;
 
-    final borderColor = isDark ? Colors.white.withOpacity(0.12) : const Color(0xFFCBD5E1);
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
     final inputBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
     const accentPink = Color(0xFFEC4899);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? accentPink.withOpacity(0.28) : accentPink.withOpacity(0.18),
-            width: 1.2,
-          ),
+        color: isDark ? const Color(0xFF160D24) : const Color(0xFFFDF2F8),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: accentPink.withValues(alpha: isDark ? 0.35 : 0.40),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              // 1. Selector Departamento
-              Expanded(
-                flex: 6,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+          Positioned.fill(
+            child: Opacity(
+              opacity: isDark ? 0.12 : 0.05,
+              child: Image.asset(
+                AppAssets.textureTacticalDots,
+                fit: BoxFit.cover,
+                repeat: ImageRepeat.repeat,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 1. Barra de Búsqueda de Centros CEM
+                Container(
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: inputBg,
+                    color: isDark ? const Color(0xFF111827) : Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: _departamentoSeleccionado != null ? accentPink : borderColor,
-                      width: _departamentoSeleccionado != null ? 1.4 : 1,
+                      color: isDark ? const Color(0xFF374151) : const Color(0xFFCBD5E1),
+                      width: 1.1,
                     ),
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _departamentoSeleccionado,
-                      hint: Row(
-                        children: [
-                          const Icon(Icons.location_on_rounded, size: 14, color: accentPink),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              'Todo el Perú (240)',
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (_) => _onSearchChanged(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Buscar centro CEM por nombre, distrito o dirección...',
+                      hintStyle: TextStyle(
+                        color: isDark ? const Color(0xFF6B7280) : const Color(0xFF94A3B8),
+                        fontSize: 12,
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, color: accentPink, size: 19),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.cancel_rounded, size: 17),
+                              color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF94A3B8),
+                              onPressed: () {
+                                _searchController.clear();
+                                _aplicarFiltros();
+                              },
+                            )
+                          : null,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                // 2. Fila de Filtros de Departamento y Provincia
+                Row(
+                  children: [
+                    // Selector Departamento
+                    Expanded(
+                      flex: 6,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: _departamentoSeleccionado != null
+                              ? const Color(0xFF831843)
+                              : inputBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _departamentoSeleccionado != null ? accentPink : borderColor,
+                            width: _departamentoSeleccionado != null ? 1.4 : 1,
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _departamentoSeleccionado,
+                            hint: Row(
+                              children: [
+                                const Icon(Icons.location_on_rounded, size: 14, color: accentPink),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    'Todo el Perú (240)',
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            isExpanded: true,
+                            dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                            icon: const Icon(Icons.arrow_drop_down_rounded, color: accentPink, size: 20),
+                            items: [
+                              DropdownMenuItem<String>(
+                                value: null,
+                                child: Text(
+                                  'Todo el Perú (240 sedes)',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    fontSize: 12,
+                                    fontWeight: _departamentoSeleccionado == null ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                              ..._departamentos.map((d) {
+                                final count = _conteoPorDepartamento[d] ?? 0;
+                                final esMiDepto = _departamentoPerfil != null &&
+                                    GpsLocationService.matches(d, _departamentoPerfil!);
+
+                                return DropdownMenuItem<String>(
+                                  value: d,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          d,
+                                          style: TextStyle(
+                                            color: d == _departamentoSeleccionado
+                                                ? accentPink
+                                                : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                            fontWeight: (d == _departamentoSeleccionado || esMiDepto)
+                                                ? FontWeight.bold
+                                                : FontWeight.normal,
+                                            fontSize: 12,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+                                          borderRadius: BorderRadius.circular(5),
+                                        ),
+                                        child: Text(
+                                          '$count',
+                                          style: TextStyle(
+                                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                            onChanged: _onDepartamentoChanged,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+
+                    // Selector Provincia
+                    Expanded(
+                      flex: 5,
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: _provinciaSeleccionada != null
+                              ? const Color(0xFF9D174D)
+                              : (_departamentoSeleccionado == null
+                                  ? (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC))
+                                  : inputBg),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: _provinciaSeleccionada != null
+                                ? accentPink
+                                : (_departamentoSeleccionado == null
+                                    ? (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0))
+                                    : borderColor),
+                            width: _provinciaSeleccionada != null ? 1.4 : 1,
+                          ),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _provinciaSeleccionada,
+                            hint: Text(
+                              _departamentoSeleccionado == null ? 'Provincia' : 'Todas prov.',
                               style: TextStyle(
-                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
                                 fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
-                      isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      icon: const Icon(Icons.arrow_drop_down_rounded, color: accentPink, size: 20),
-                      items: [
-                        DropdownMenuItem<String>(
-                          value: null,
-                          child: Text(
-                            'Todo el Perú (240 sedes)',
-                            style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              fontSize: 12,
-                              fontWeight: _departamentoSeleccionado == null ? FontWeight.bold : FontWeight.normal,
+                            isExpanded: true,
+                            dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                            icon: Icon(
+                              Icons.arrow_drop_down_rounded,
+                              color: _departamentoSeleccionado == null
+                                  ? (isDark ? Colors.white24 : const Color(0xFFCBD5E1))
+                                  : accentPink,
+                              size: 20,
                             ),
-                          ),
-                        ),
-                        ..._departamentos.map((d) {
-                          final count = _conteoPorDepartamento[d] ?? 0;
-                          final esMiDepto = _departamentoPerfil != null &&
-                              GpsLocationService.matches(d, _departamentoPerfil!);
+                            items: [
+                              DropdownMenuItem<String>(
+                                value: null,
+                                child: Text(
+                                  'Todas las provincias',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                              ..._provinciasDisponibles.map((p) {
+                                final esMiProv = _provinciaPerfil != null &&
+                                    GpsLocationService.matches(p, _provinciaPerfil!);
 
-                          return DropdownMenuItem<String>(
-                            value: d,
-                            child: Row(
-                              children: [
-                                Expanded(
+                                return DropdownMenuItem<String>(
+                                  value: p,
                                   child: Text(
-                                    d,
+                                    p,
                                     style: TextStyle(
-                                      color: d == _departamentoSeleccionado
+                                      color: p == _provinciaSeleccionada
                                           ? accentPink
                                           : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                                      fontWeight: (d == _departamentoSeleccionado || esMiDepto)
+                                      fontWeight: (p == _provinciaSeleccionada || esMiProv)
                                           ? FontWeight.bold
                                           : FontWeight.normal,
                                       fontSize: 12,
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0),
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: Text(
-                                    '$count',
-                                    style: TextStyle(
-                                      color: isDark ? Colors.white70 : const Color(0xFF475569),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
-                      onChanged: _onDepartamentoChanged,
+                                );
+                              }),
+                            ],
+                            onChanged: _departamentoSeleccionado == null ? null : _onProvinciaChanged,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
 
-              // 2. Selector Provincia
-              Expanded(
-                flex: 5,
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: _departamentoSeleccionado == null
-                        ? (isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC))
-                        : inputBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: _provinciaSeleccionada != null
-                          ? accentPink
-                          : (_departamentoSeleccionado == null
-                              ? (isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFE2E8F0))
-                              : borderColor),
-                      width: _provinciaSeleccionada != null ? 1.4 : 1,
+                const SizedBox(height: 6),
+
+                // 3. Fila de Conteo y Limpiar Filtros
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: accentPink,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _provinciaSeleccionada,
-                      hint: Text(
-                        _departamentoSeleccionado == null ? 'Provincia' : 'Todas prov.',
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${_cemsFiltrados.length} ${_cemsFiltrados.length == 1 ? "sede encontrada" : "sedes encontradas"}'
+                        '${_departamentoSeleccionado != null ? " en $_departamentoSeleccionado" : " a nivel nacional"}'
+                        '${_provinciaSeleccionada != null ? " › $_provinciaSeleccionada" : ""}',
                         style: TextStyle(
-                          color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-                          fontSize: 11.5,
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      isExpanded: true,
-                      dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      icon: Icon(
-                        Icons.arrow_drop_down_rounded,
-                        color: _departamentoSeleccionado == null
-                            ? (isDark ? Colors.white24 : const Color(0xFFCBD5E1))
-                            : accentPink,
-                        size: 20,
-                      ),
-                      items: [
-                        DropdownMenuItem<String>(
-                          value: null,
-                          child: Text(
-                            'Todas las provincias',
-                            style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        ..._provinciasDisponibles.map((p) {
-                          final esMiProv = _provinciaPerfil != null &&
-                              GpsLocationService.matches(p, _provinciaPerfil!);
-
-                          return DropdownMenuItem<String>(
-                            value: p,
-                            child: Text(
-                              p,
-                              style: TextStyle(
-                                color: p == _provinciaSeleccionada
-                                    ? accentPink
-                                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                                fontWeight: (p == _provinciaSeleccionada || esMiProv)
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                fontSize: 12,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          );
-                        }),
-                      ],
-                      onChanged: _departamentoSeleccionado == null ? null : _onProvinciaChanged,
                     ),
-                  ),
-                ),
-              ),
-
-              // 3. Botón para restablecer filtros (aparece solo si hay filtro activo)
-              if (tieneFiltrosActivos) ...[
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: _limpiarFiltros,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    height: 38,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(isDark ? 0.18 : 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.redAccent.withOpacity(0.4), width: 1),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.clear_rounded, color: Colors.redAccent, size: 14),
-                        SizedBox(width: 2),
-                        Text(
-                          'Limpiar',
+                    if (tieneFiltrosActivos)
+                      InkWell(
+                        onTap: _limpiarFiltros,
+                        child: const Text(
+                          'Limpiar filtros',
                           style: TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: accentPink,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
               ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          // Resumen compacto de 1 línea para dar feedback inmediato sin ocupar altura
-          Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: accentPink,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  '${_cemsFiltrados.length} ${_cemsFiltrados.length == 1 ? "sede de atención" : "sedes de atención"}'
-                  '${_departamentoSeleccionado != null ? " en $_departamentoSeleccionado" : " a nivel nacional"}'
-                  '${_provinciaSeleccionada != null ? " › $_provinciaSeleccionada" : ""}',
-                  style: TextStyle(
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
+  /// Tarjeta CEM con Mockup / Textura Guilloché Oficial y Marca de Agua
   Widget _buildCemCard(CemModel cem, bool isDark) {
     final tieneCelular = cem.tieneCelular;
     final celular = cem.primerCelular;
 
+    final cardGradient = isDark
+        ? const [Color(0xFF1E1030), Color(0xFF120820)]
+        : const [Color(0xFFFFFFFF), Color(0xFFFDF2F8)];
+    const cardBorderColor = Color(0xFFEC4899);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A).withOpacity(0.95) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: cardGradient,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0),
-          width: 1.1,
+          color: cardBorderColor.withValues(alpha: isDark ? 0.35 : 0.45),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.35 : 0.05),
+            color: const Color(0xFFEC4899).withValues(alpha: isDark ? 0.14 : 0.08),
             blurRadius: 10,
-            offset: const Offset(0, 4),
+            offset: const Offset(0, 3),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Cabecera: Nombre y Badge
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF9333EA).withOpacity(isDark ? 0.18 : 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF9333EA), width: 1.2),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            // 🎨 Textura Guilloché Mockup de Seguridad en el Fondo
+            Positioned.fill(
+              child: Opacity(
+                opacity: isDark ? 0.07 : 0.035,
+                child: Image.asset(
+                  AppAssets.textureGuilloche,
+                  repeat: ImageRepeat.repeat,
+                  fit: BoxFit.cover,
                 ),
-                child: const Icon(
-                  Icons.health_and_safety_rounded,
-                  color: Color(0xFF9333EA),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cem.nombre,
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEC4899).withOpacity(isDark ? 0.15 : 0.1),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: const Text(
-                            'CEM REGULAR',
-                            style: TextStyle(
-                              color: Color(0xFFEC4899),
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${cem.distrito}, ${cem.provincia} (${cem.departamento})',
-                            style: TextStyle(
-                              color: isDark ? Colors.white.withOpacity(0.7) : const Color(0xFF64748B),
-                              fontSize: 11,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.share_rounded,
-                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                  size: 18,
-                ),
-                tooltip: 'Compartir sede',
-                onPressed: () => _compartirCem(cem),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                padding: EdgeInsets.zero,
-              ),
-            ],
-          ),
-
-          // Bloque de datos de la sede (Solo Lectura)
-          Container(
-            margin: const EdgeInsets.only(top: 10),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B).withOpacity(0.5) : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
               ),
             ),
-            child: Column(
+
+            // 🌸 Marca de Agua Oficial Línea 100 / MIMP en el Fondo
+            Positioned(
+              right: -10,
+              top: -10,
+              child: Opacity(
+                opacity: isDark ? 0.06 : 0.03,
+                child: Image.asset(
+                  AppAssets.iconLinea100,
+                  width: 100,
+                  height: 100,
+                ),
+              ),
+            ),
+
+            // Contenido de la Tarjeta CEM
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 11,
-                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'INFORMACIÓN DE LA SEDE',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-                if (cem.direccion.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.location_on_rounded, size: 14, color: Color(0xFF0284C7)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          cem.direccion,
-                          style: TextStyle(
-                            color: isDark ? Colors.white70 : const Color(0xFF334155),
-                            fontSize: 11.5,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      InkWell(
-                        onTap: () => _abrirEnlace(cem.googleMapsUrl),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0284C7).withOpacity(isDark ? 0.2 : 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFF0284C7).withOpacity(0.5), width: 0.8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.directions, size: 11, color: Color(0xFF0284C7)),
-                              SizedBox(width: 3),
-                              Text('Mapa', style: TextStyle(color: Color(0xFF0284C7), fontSize: 10, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (cem.coordinador.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.person_rounded,
-                        size: 13,
-                        color: isDark ? Colors.white.withOpacity(0.4) : const Color(0xFF94A3B8),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Coordinador/a: ${cem.coordinador}',
-                          style: TextStyle(
-                            color: isDark ? Colors.white.withOpacity(0.6) : const Color(0xFF64748B),
-                            fontSize: 11,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-          Divider(height: 1, color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-          const SizedBox(height: 10),
-
-          // Teléfonos y Botonera de Acción
-          Row(
-            children: [
-              // Botón de llamada principal (Elevado, táctil)
-              if (cem.tieneTelefono) ...[
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _llamarNumero(cem.telefonoPrincipal),
-                    icon: const Icon(Icons.phone_rounded, size: 14),
-                    label: Text(
-                      'Llamar: ${cem.telefonoPrincipal}',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 3,
-                      shadowColor: const Color(0xFF059669).withOpacity(0.4),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-
-                // Botón copiar teléfono
+                // Tira Superior Aurora MIMP
                 Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isDark ? Colors.white.withOpacity(0.12) : const Color(0xFFCBD5E1),
+                  height: 3.5,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFEC4899), Color(0xFF9333EA)],
                     ),
-                  ),
-                  child: IconButton(
-                    icon: Icon(
-                      Icons.copy_rounded,
-                      color: isDark ? Colors.white70 : const Color(0xFF475569),
-                      size: 16,
-                    ),
-                    tooltip: 'Copiar teléfono',
-                    onPressed: () => _copiarTexto(cem.telefonoPrincipal, 'Teléfono de ${cem.nombre}'),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: EdgeInsets.zero,
                   ),
                 ),
-                const SizedBox(width: 6),
 
-                // Botón WhatsApp si es celular
-                if (tieneCelular)
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF25D366).withOpacity(isDark ? 0.15 : 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF25D366).withOpacity(0.5)),
-                    ),
-                    child: IconButton(
-                      icon: const FaIcon(
-                        FontAwesomeIcons.whatsapp,
-                        color: Color(0xFF25D366),
-                        size: 18,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Cabecera: Nombre y Badge
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF9333EA).withValues(alpha: isDark ? 0.20 : 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.5), width: 1.0),
+                            ),
+                            child: const Icon(
+                              Icons.health_and_safety_rounded,
+                              color: Color(0xFFEC4899),
+                              size: 18,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cem.nombre,
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEC4899).withValues(alpha: isDark ? 0.20 : 0.12),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(
+                                          color: const Color(0xFFEC4899).withValues(alpha: 0.4),
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'CEM REGULAR • PROGRAMA AURORA',
+                                        style: TextStyle(
+                                          color: Color(0xFFF472B6),
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.share_rounded,
+                              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              size: 18,
+                            ),
+                            tooltip: 'Compartir sede',
+                            onPressed: () => _compartirCem(cem),
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
                       ),
-                      tooltip: 'WhatsApp',
-                      onPressed: () => _abrirWhatsApp(celular, cem.nombre),
-                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-              ] else ...[
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.phone_disabled_rounded,
-                          size: 13,
-                          color: isDark ? Colors.white.withOpacity(0.4) : const Color(0xFF94A3B8),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Sin teléfono local registrado',
-                          style: TextStyle(
-                            color: isDark ? Colors.white.withOpacity(0.45) : const Color(0xFF94A3B8),
-                            fontSize: 11,
+
+                      // Bloque de datos de la sede (Solo Lectura)
+                      Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
                           ),
                         ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (cem.direccion.isNotEmpty) ...[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.location_on_rounded, size: 13, color: Color(0xFFEC4899)),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      '${cem.direccion} • ${(cem.distrito.isNotEmpty ? cem.distrito : cem.provincia).toUpperCase()}',
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                        fontSize: 11,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    onTap: () => _abrirEnlace(cem.googleMapsUrl),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.5), width: 0.8),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.directions, size: 10, color: Color(0xFF0284C7)),
+                                          SizedBox(width: 3),
+                                          Text('Mapa', style: TextStyle(color: Color(0xFF0284C7), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (cem.coordinador.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_rounded,
+                                    size: 12,
+                                    color: isDark ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF94A3B8),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      'Coordinador/a: ${cem.coordinador}',
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF64748B),
+                                        fontSize: 10.5,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Teléfonos y Botonera de Acción
+                      Row(
+                        children: [
+                          // Botón de llamada principal
+                          if (cem.tieneTelefono) ...[
+                            Expanded(
+                              child: SizedBox(
+                                height: 34,
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _llamarNumero(cem.telefonoPrincipal),
+                                  icon: const Icon(Icons.call_rounded, size: 14),
+                                  label: Text(
+                                    'Llamar: ${cem.telefonoPrincipal}',
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF059669),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    elevation: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+
+                            // Botón copiar teléfono
+                            SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.copy_rounded,
+                                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                  size: 14,
+                                ),
+                                tooltip: 'Copiar teléfono',
+                                padding: EdgeInsets.zero,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  side: BorderSide(
+                                    color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                onPressed: () => _copiarTexto(cem.telefonoPrincipal, 'Teléfono de ${cem.nombre}'),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+
+                            // Botón WhatsApp si es celular
+                            if (tieneCelular)
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: IconButton(
+                                  icon: const FaIcon(
+                                    FontAwesomeIcons.whatsapp,
+                                    color: Color(0xFF25D366),
+                                    size: 16,
+                                  ),
+                                  tooltip: 'WhatsApp',
+                                  padding: EdgeInsets.zero,
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: const Color(0xFF25D366).withValues(alpha: isDark ? 0.18 : 0.12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    side: BorderSide(color: const Color(0xFF25D366).withValues(alpha: 0.5), width: 0.8),
+                                  ),
+                                  onPressed: () => _abrirWhatsApp(celular, cem.nombre),
+                                ),
+                              ),
+                          ] else ...[
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.phone_disabled_rounded,
+                                      size: 13,
+                                      color: isDark ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF94A3B8),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Sin teléfono local registrado',
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF94A3B8),
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(width: 6),
+                          // Botón rápido de emergencia 100
+                          SizedBox(
+                            height: 34,
+                            child: ElevatedButton(
+                              onPressed: () => _llamarNumero('100'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFE11D48).withValues(alpha: isDark ? 0.25 : 0.12),
+                                foregroundColor: const Color(0xFFE11D48),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  side: const BorderSide(color: Color(0xFFE11D48), width: 1),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.phone_in_talk_rounded, size: 13, color: Color(0xFFE11D48)),
+                                  SizedBox(width: 4),
+                                  Text('100', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Teléfonos alternativos si existen
+                      if (cem.telefonos.length > 1) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: cem.telefonos.skip(1).map((tel) {
+                            return InkWell(
+                              onTap: () => _llamarNumero(tel),
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFCBD5E1),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.phone_in_talk,
+                                      size: 10,
+                                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'Alt: $tel',
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ],
-
-              const SizedBox(width: 6),
-              // Botón rápido de emergencia 100
-              ElevatedButton(
-                onPressed: () => _llamarNumero('100'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE11D48).withOpacity(isDark ? 0.2 : 0.1),
-                  foregroundColor: const Color(0xFFE11D48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: const BorderSide(color: Color(0xFFE11D48), width: 1),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.phone_in_talk_rounded, size: 13, color: Color(0xFFE11D48)),
-                    SizedBox(width: 4),
-                    Text('100', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          // Mostrar teléfonos alternativos si hay más de 1
-          if (cem.telefonos.length > 1) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: cem.telefonos.skip(1).map((tel) {
-                return InkWell(
-                  onTap: () => _llamarNumero(tel),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFCBD5E1),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.phone_in_talk,
-                          size: 10,
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Alt: $tel',
-                          style: TextStyle(
-                            color: isDark ? Colors.white70 : const Color(0xFF334155),
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
