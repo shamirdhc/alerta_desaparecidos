@@ -28,7 +28,7 @@ class MarcarComoEncontradoConVerificacionUseCase {
 
       // 2. Obtener información del desaparecido
       final desaparecidoResult = await _desaparecidoRepository.getDesaparecidoById(desaparecidoId);
-      return desaparecidoResult.fold(
+      return await desaparecidoResult.fold(
         (failure) => Left(failure),
         (desaparecido) async {
           if (desaparecido == null) {

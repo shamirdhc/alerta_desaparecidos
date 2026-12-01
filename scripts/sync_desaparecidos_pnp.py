@@ -1547,6 +1547,21 @@ def run_delta_sync(mode: str = "daily") -> None:
 
     name_to_doc_id, photo_by_doc_id = load_local_ingested_cache()
 
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not PNP_PROXY:
+        try:
+            probe_req = urllib.request.Request(
+                f"{BASE_URL}/Desaparecidos/Index",
+                headers={"User-Agent": HEADERS["User-Agent"]},
+            )
+            with PNP_OPENER.open(probe_req, timeout=8):
+                pass
+        except Exception as e:
+            print(
+                f"[AVISO] Portal PNP bloqueado o inaccesible desde GitHub Actions sin secreto PNP_PROXY ({e}). "
+                "Omitiendo ciclo en CI para evitar timeout; la sincronización local/proxy continúa activa."
+            )
+            return
+
     print(f"[2/5] Consultando casos de los últimos 8 meses en {BASE_URL}/Desaparecidos/Buscar...")
     portal_cases = fetch_portal_cases(name_to_doc_id, mode=mode)
     print(f"      -> Total de casos únicos vigentes (últimos 8 meses) extraídos: {len(portal_cases)}")

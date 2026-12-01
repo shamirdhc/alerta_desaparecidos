@@ -82,7 +82,7 @@ class DesaparecidoRemoteDataSource {
       final cleanQuery = PeruLocations.normalize(searchQuery).toLowerCase();
       final searchTerms = cleanQuery.split(RegExp(r'\s+')).where((term) => term.isNotEmpty).toList();
       if (searchTerms.isEmpty) {
-        return _getDesaparecidosSimple(
+        return await _getDesaparecidosSimple(
           filter: filter,
           limit: limit,
           lastDesaparecido: null,

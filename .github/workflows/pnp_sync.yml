@@ -37,11 +37,11 @@ jobs:
       - name: Instalar Dependencias
         run: |
           python -m pip install --upgrade pip
-          pip install Pillow
+          pip install Pillow google-auth
 
       - name: Instalar Google Chrome (para captura de Notas de Alerta)
         run: |
-          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/google-chrome.gpg
           echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get update -qq
           sudo apt-get install -y -qq google-chrome-stable
@@ -49,8 +49,10 @@ jobs:
 
       - name: Ejecutar Sincronización Incremental PNP
         env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_ACCESS_TOKEN: ${{ secrets.FIREBASE_ACCESS_TOKEN }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS }}
+          PNP_PROXY: ${{ secrets.PNP_PROXY }}
         run: |
           echo "🚀 Iniciando agente de sincronización PNP en GitHub Actions..."
           python tools/sync_incremental_pnp.py --origin=github_actions

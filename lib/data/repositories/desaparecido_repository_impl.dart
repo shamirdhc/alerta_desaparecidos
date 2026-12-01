@@ -67,7 +67,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
         _triggerBackgroundInitialSync();
 
         // Responder de inmediato con los primeros casos remotos para que el usuario NO espere
-        return _getDesaparecidosFromRemote(
+        return await _getDesaparecidosFromRemote(
           filter: filter,
           limit: limit,
           lastDesaparecido: lastDesaparecido,
