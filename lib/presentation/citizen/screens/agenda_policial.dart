@@ -5,7 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../common/constants/peru_locations.dart';
-import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/styles.dart';
 import '../../../data/models/comisaria_model.dart';
 import '../../../data/models/mininter_comisaria_model.dart';
 import '../../../services/agenda_policial_service.dart';
@@ -14,17 +14,20 @@ import '../../../services/gps_location_service.dart';
 import '../../../services/mininter_geoservice.dart';
 import 'citizen_home_screen.dart';
 import '../../../common/assets/app_assets.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 class AgendaPolicialScreen extends StatefulWidget {
   final String? initialSearchQuery;
   final String? initialDepartamento;
   final String? initialProvincia;
+  final bool embeddedInDirectoryTabs;
 
   const AgendaPolicialScreen({
     super.key,
     this.initialSearchQuery,
     this.initialDepartamento,
     this.initialProvincia,
+    this.embeddedInDirectoryTabs = false,
   });
 
   @override
@@ -650,23 +653,21 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
           children: [
             Icon(
               icono ?? (esExito ? Icons.check_circle : Icons.info_outline),
-              color: Colors.white,
+              color: AppColors.surfaceWhite,
               size: 20,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 mensaje,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.surfaceWhite),
               ),
             ),
           ],
         ),
-        backgroundColor: esExito
-            ? const Color(0xFF059669)
-            : const Color(0xFF1E293B),
+        backgroundColor: esExito ? AppColors.successColor : AppColors.sidebarTop,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -683,79 +684,109 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
         String queryModal = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final sem = context.semantic;
             final deptsFiltrados = _departamentos
                 .where((d) => d.toUpperCase().contains(queryModal.toUpperCase()))
                 .toList();
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.75,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              decoration: BoxDecoration(
+                color: sem.surfaceCard,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
               ),
               child: Column(
                 children: [
                   Container(
                     width: 40,
                     height: 4,
-                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
+                      color: sem.borderHairline,
+                      borderRadius: AppRadii.pillRadius,
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(AppSpacing.xs),
                           decoration: BoxDecoration(
-                            color: AppColors.primaryColor.withValues(alpha: 0.12),
+                            color: sem.actionSoftBg,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.map_rounded, color: AppColors.primaryColor, size: 22),
+                          child: Icon(Icons.map_rounded, color: sem.actionPrimary, size: 22),
                         ),
-                        const SizedBox(width: 12),
-                        const Expanded(
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Seleccionar Departamento',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
+                                  fontWeight: FontWeight.w800,
+                                  color: sem.textPrimary,
                                 ),
                               ),
                               Text(
                                 'Filtra las comisarías por región política',
-                                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: sem.textSecondary,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                          icon: Icon(Icons.close_rounded, color: sem.textSecondary),
                           onPressed: () => Navigator.pop(ctx),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(),
+                  Divider(color: sem.borderHairline),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
                     child: TextField(
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: sem.textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Buscar departamento...',
-                        prefixIcon: const Icon(Icons.search, size: 20),
+                        hintStyle: TextStyle(
+                          color: sem.textMuted,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 20,
+                          color: sem.goldAccent,
+                        ),
                         filled: true,
-                        fillColor: const Color(0xFFF1F5F9),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        fillColor: sem.inputFill,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.md),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(color: sem.inputBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(color: sem.inputBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(
+                            color: sem.inputFocusBorder,
+                            width: AppBorders.focus,
+                          ),
                         ),
                       ),
                       onChanged: (val) {
@@ -764,18 +795,24 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.public_rounded, color: AppColors.accentColor),
-                    title: const Text('Todo el Perú (Nacional)', style: TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${_todasComisarias.length} comisarías en todo el país'),
+                    leading: Icon(Icons.public_rounded, color: sem.goldAccent),
+                    title: Text(
+                      'Todo el Perú (Nacional)',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: sem.textPrimary),
+                    ),
+                    subtitle: Text(
+                      '${_todasComisarias.length} comisarías en todo el país',
+                      style: TextStyle(color: sem.textSecondary),
+                    ),
                     trailing: _departamentoSeleccionado == null
-                        ? const Icon(Icons.check_circle_rounded, color: AppColors.primaryColor)
+                        ? Icon(Icons.check_circle_rounded, color: sem.actionPrimary)
                         : null,
                     onTap: () {
                       _seleccionarDepartamento(null);
                       Navigator.pop(ctx);
                     },
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: sem.borderHairline),
                   Expanded(
                     child: ListView.builder(
                       itemCount: deptsFiltrados.length,
@@ -787,9 +824,9 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: esSeleccionado
-                                ? AppColors.primaryColor
-                                : const Color(0xFFF1F5F9),
-                            foregroundColor: esSeleccionado ? Colors.white : const Color(0xFF334155),
+                                ? AppColors.sidebarTop
+                                : sem.surfaceSubtle,
+                            foregroundColor: esSeleccionado ? AppColors.goldLight : sem.textPrimary,
                             radius: 16,
                             child: Text(
                               dept.isNotEmpty ? dept[0] : '?',
@@ -800,12 +837,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             dept,
                             style: TextStyle(
                               fontWeight: esSeleccionado ? FontWeight.w800 : FontWeight.w600,
-                              color: esSeleccionado ? AppColors.primaryColor : const Color(0xFF1E293B),
+                              color: esSeleccionado ? sem.actionPrimary : sem.textPrimary,
                             ),
                           ),
-                          subtitle: Text('$count comisarías', style: const TextStyle(fontSize: 12)),
+                          subtitle: Text(
+                            '$count comisarías',
+                            style: TextStyle(fontSize: 12, color: sem.textSecondary),
+                          ),
                           trailing: esSeleccionado
-                              ? const Icon(Icons.check_circle_rounded, color: AppColors.primaryColor)
+                              ? Icon(Icons.check_circle_rounded, color: sem.actionPrimary)
                               : null,
                           onTap: () {
                             _seleccionarDepartamento(dept);
@@ -841,79 +881,109 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
         String queryModal = '';
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final sem = context.semantic;
             final provsFiltradas = _provinciasDisponibles
                 .where((p) => p.toUpperCase().contains(queryModal.toUpperCase()))
                 .toList();
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.70,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              decoration: BoxDecoration(
+                color: sem.surfaceCard,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
               ),
               child: Column(
                 children: [
                   Container(
                     width: 40,
                     height: 4,
-                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
+                      color: sem.borderHairline,
+                      borderRadius: AppRadii.pillRadius,
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(AppSpacing.xs),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF047857).withValues(alpha: 0.12),
+                            color: sem.actionSoftBg,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.location_city_rounded, color: Color(0xFF047857), size: 22),
+                          child: Icon(Icons.location_city_rounded, color: sem.actionPrimary, size: 22),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Provincias de $_departamentoSeleccionado',
-                                style: const TextStyle(
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
+                                  fontWeight: FontWeight.w800,
+                                  color: sem.textPrimary,
                                 ),
                               ),
-                              const Text(
+                              Text(
                                 'Elige una provincia para afinar tu búsqueda',
-                                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: sem.textSecondary,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                          icon: Icon(Icons.close_rounded, color: sem.textSecondary),
                           onPressed: () => Navigator.pop(ctx),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(),
+                  Divider(color: sem.borderHairline),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
                     child: TextField(
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: sem.textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Buscar provincia...',
-                        prefixIcon: const Icon(Icons.search, size: 20),
+                        hintStyle: TextStyle(
+                          color: sem.textMuted,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 20,
+                          color: sem.goldAccent,
+                        ),
                         filled: true,
-                        fillColor: const Color(0xFFF1F5F9),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                        fillColor: sem.inputFill,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.md),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(color: sem.inputBorder),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(color: sem.inputBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadii.cardRadius,
+                          borderSide: BorderSide(
+                            color: sem.inputFocusBorder,
+                            width: AppBorders.focus,
+                          ),
                         ),
                       ),
                       onChanged: (val) {
@@ -922,17 +992,20 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.clear_all_rounded, color: Color(0xFF047857)),
-                    title: const Text('Todas las Provincias', style: TextStyle(fontWeight: FontWeight.bold)),
+                    leading: Icon(Icons.clear_all_rounded, color: sem.actionPrimary),
+                    title: Text(
+                      'Todas las Provincias',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: sem.textPrimary),
+                    ),
                     trailing: _provinciaSeleccionada == null
-                        ? const Icon(Icons.check_circle_rounded, color: Color(0xFF047857))
+                        ? Icon(Icons.check_circle_rounded, color: sem.actionPrimary)
                         : null,
                     onTap: () {
                       _seleccionarProvincia(null);
                       Navigator.pop(ctx);
                     },
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: sem.borderHairline),
                   Expanded(
                     child: ListView.builder(
                       itemCount: provsFiltradas.length,
@@ -943,9 +1016,9 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: esSeleccionada
-                                ? const Color(0xFF047857)
-                                : const Color(0xFFF1F5F9),
-                            foregroundColor: esSeleccionada ? Colors.white : const Color(0xFF334155),
+                                ? AppColors.sidebarTop
+                                : sem.surfaceSubtle,
+                            foregroundColor: esSeleccionada ? AppColors.goldLight : sem.textPrimary,
                             radius: 16,
                             child: Text(
                               prov.isNotEmpty ? prov[0] : '?',
@@ -956,11 +1029,11 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             prov,
                             style: TextStyle(
                               fontWeight: esSeleccionada ? FontWeight.w800 : FontWeight.w600,
-                              color: esSeleccionada ? const Color(0xFF047857) : const Color(0xFF1E293B),
+                              color: esSeleccionada ? sem.actionPrimary : sem.textPrimary,
                             ),
                           ),
                           trailing: esSeleccionada
-                              ? const Icon(Icons.check_circle_rounded, color: Color(0xFF047857))
+                              ? Icon(Icons.check_circle_rounded, color: sem.actionPrimary)
                               : null,
                           onTap: () {
                             _seleccionarProvincia(prov);
@@ -984,8 +1057,12 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
+    final Color scrollWellBg =
+        isDark ? AppColors.obsidianNavy : AppColors.canvasSubtleRefined;
+
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070D18) : const Color(0xFFF8FAFC),
+      backgroundColor: scrollWellBg,
       body: SafeArea(
         top: false,
         child: Align(
@@ -994,50 +1071,45 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
             constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               children: [
-                // 1. Cabecera Institucional
-                _buildAppBar(),
-
-                // 2. Marcación Directa de Emergencias 24/7
-                _buildQuickEmergencyDial(),
-
-                // 3. Contenido de Directorio
-                Expanded(
-                  child: _isLoading
-                      ? _buildLoadingState()
-                      : _errorMessage != null
-                      ? _buildErrorState()
-                      : RefreshIndicator(
-                          onRefresh: () async {
-                            await _inicializarDirectorio();
-                          },
-                          child: ListView(
-                            controller: _scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(
-                              parent: BouncingScrollPhysics(),
+                if (!widget.embeddedInDirectoryTabs) _buildAppBar(),
+                if (_isLoading) ...[
+                  _buildQuickEmergencyDial(),
+                  Expanded(child: _buildLoadingState()),
+                ] else if (_errorMessage != null) ...[
+                  _buildQuickEmergencyDial(),
+                  Expanded(child: _buildErrorState()),
+                ] else ...[
+                  _buildPoliceFilterPanel(isDark),
+                  const SizedBox(height: 6),
+                  _buildResultsHeader(),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: RefreshIndicator(
+                      color: sem.goldAccent,
+                      backgroundColor: sem.surfaceCard,
+                      onRefresh: _inicializarDirectorio,
+                      child: _comisariasFiltradas.isEmpty
+                          ? ListView(
+                              controller: _scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              children: [_buildEmptyResults()],
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(
+                                parent: BouncingScrollPhysics(),
+                              ),
+                              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                              itemCount: _comisariasFiltradas.length,
+                              itemBuilder: (context, index) {
+                                return _buildComisariaCard(_comisariasFiltradas[index]);
+                              },
                             ),
-                            padding: const EdgeInsets.only(bottom: 40),
-                            children: [
-                              // Panel Unificado de Filtros y Búsqueda (Fondo Neutral Policial Diferenciado)
-                              _buildPoliceFilterPanel(isDark),
-
-                              const SizedBox(height: 4),
-
-                              // Contador de Resultados
-                              _buildResultsHeader(),
-
-                              const SizedBox(height: 6),
-
-                              // Lista de Comisarías
-                              if (_comisariasFiltradas.isEmpty)
-                                _buildEmptyResults()
-                              else
-                                ...List.generate(_comisariasFiltradas.length, (index) {
-                                  return _buildComisariaCard(_comisariasFiltradas[index]);
-                                }),
-                            ],
-                          ),
-                        ),
-                ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1046,35 +1118,35 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     );
   }
 
-  /// App Bar Táctico Institucional
+  /// App Bar Táctico Compacto (solo cuando se abre fuera de las pestañas de Directorio)
   Widget _buildAppBar() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: AppColors.policeHeroGradient,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 16,
-            offset: Offset(0, 6),
-          ),
-        ],
+        border: const Border(
+          bottom: BorderSide(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        ),
+        boxShadow: AppShadows.topBar(isDark: isDark),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 6, AppSpacing.sm, 8),
           child: Row(
             children: [
               IconButton(
                 tooltip: 'Regresar',
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
                 icon: Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                    color: AppColors.surfaceWhite.withValues(alpha: 0.14),
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: AppColors.sidebarBorder),
                   ),
-                  child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                  child: const Icon(Icons.arrow_back_rounded, color: AppColors.surfaceWhite, size: 18),
                 ),
                 onPressed: () {
                   if (Navigator.of(context).canPop()) {
@@ -1088,76 +1160,62 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   }
                 },
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentColor.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.accentColor.withValues(alpha: 0.6)),
-                          ),
-                          child: const Text(
-                            'DIRECTORIO NACIONAL',
-                            style: TextStyle(
-                              color: AppColors.accentColor,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_todasComisarias.length} Comisarías',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    const Text(
-                      'Directorio de Comisarías y Auxilio',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: AppSpacing.xs),
+              const Expanded(
+                child: Text(
+                  'Directorio Policial PNP',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: AppColors.surfaceWhite,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.accentColor.withValues(alpha: 0.18),
+                  borderRadius: AppRadii.badgeRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
+                ),
+                child: Text(
+                  '${_todasComisarias.length}',
+                  style: const TextStyle(
+                    color: AppColors.goldLight,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               IconButton(
                 tooltip: 'Recalcular mi ubicación GPS',
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
                 icon: _detectandoGps
                     ? const SizedBox(
-                        width: 20,
-                        height: 20,
+                        width: 18,
+                        height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.accentColor),
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
                         ),
                       )
                     : Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                          color: AppColors.surfaceWhite.withValues(alpha: 0.14),
+                          borderRadius: AppRadii.tileRadius,
+                          border: Border.all(color: AppColors.goldSoftBorder),
                         ),
                         child: const Icon(
                           Icons.my_location_rounded,
-                          color: AppColors.accentColor,
-                          size: 20,
+                          color: AppColors.goldLight,
+                          size: 18,
                         ),
                       ),
                 onPressed: _detectandoGps
@@ -1171,37 +1229,80 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     );
   }
 
-  /// Marcación Rápida de Líneas Nacionales de Emergencia (24/7)
+  /// Marcación Rápida de Líneas Nacionales de Emergencia (24/7) + Botón GPS compacto
   Widget _buildQuickEmergencyDial() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
-        ),
+      margin: widget.embeddedInDirectoryTabs
+          ? const EdgeInsets.fromLTRB(14, 2, 14, 0)
+          : EdgeInsets.zero,
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.embeddedInDirectoryTabs ? 10 : AppSpacing.md,
+        vertical: 5,
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: [
-            const Icon(Icons.bolt_rounded, color: AppColors.accentColor, size: 16),
-            const SizedBox(width: 6),
-            const Text(
-              'Emergencias 24h:',
-              style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
+      decoration: BoxDecoration(
+        color: AppColors.sidebarTop,
+        borderRadius: widget.embeddedInDirectoryTabs ? AppRadii.tileRadius : BorderRadius.zero,
+        border: widget.embeddedInDirectoryTabs
+            ? Border.all(color: AppColors.goldSoftBorder.withValues(alpha: 0.55), width: AppBorders.hairline)
+            : const Border(
+                bottom: BorderSide(color: AppColors.sidebarBorder, width: AppBorders.hairline),
+              ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  const Icon(Icons.bolt_rounded, color: AppColors.goldLight, size: 14),
+                  const SizedBox(width: 4),
+                  const Text(
+                    '24h:',
+                    style: TextStyle(color: AppColors.sidebarMutedFg, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildEmergencyPill(numero: '105', titulo: 'PNP', color: AppColors.errorColor, iconPath: AppAssets.iconLinea105),
+                  const SizedBox(width: 5),
+                  _buildEmergencyPill(numero: '114', titulo: 'Desap.', color: AppColors.goldLight, iconPath: AppAssets.iconLinea114),
+                  const SizedBox(width: 5),
+                  _buildEmergencyPill(numero: '1818', titulo: 'Auxilio', color: AppColors.sidebarActiveFg),
+                  const SizedBox(width: 5),
+                  _buildEmergencyPill(numero: '100', titulo: 'Mujer', color: AppColors.kpiTerracotta, iconPath: AppAssets.iconLinea100),
+                ],
+              ),
             ),
-            const SizedBox(width: 8),
-            _buildEmergencyPill(numero: '105', titulo: 'Emergencias 105', color: const Color(0xFFEF4444), iconPath: AppAssets.iconLinea105),
+          ),
+          if (widget.embeddedInDirectoryTabs) ...[
             const SizedBox(width: 6),
-            _buildEmergencyPill(numero: '114', titulo: 'Desaparecidos', color: const Color(0xFFF59E0B), iconPath: AppAssets.iconLinea114),
-            const SizedBox(width: 6),
-            _buildEmergencyPill(numero: '1818', titulo: 'Central de Auxilio 1818', color: const Color(0xFF3B82F6)),
-            const SizedBox(width: 6),
-            _buildEmergencyPill(numero: '100', titulo: 'Línea Mujer', color: const Color(0xFFA855F7), iconPath: AppAssets.iconLinea100),
+            InkWell(
+              onTap: _detectandoGps ? null : () => _detectarUbicacionYCercana(silencioso: false),
+              borderRadius: AppRadii.badgeRadius,
+              child: Tooltip(
+                message: 'Recalcular mi ubicación GPS',
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceWhite.withValues(alpha: 0.12),
+                    borderRadius: AppRadii.badgeRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder),
+                  ),
+                  child: _detectandoGps
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
+                          ),
+                        )
+                      : const Icon(Icons.my_location_rounded, color: AppColors.goldLight, size: 15),
+                ),
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1214,12 +1315,12 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
   }) {
     return InkWell(
       onTap: () => _llamar(numero),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadii.heroRadius,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.heroRadius,
           border: Border.all(color: color.withValues(alpha: 0.45)),
         ),
         child: Row(
@@ -1229,15 +1330,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
               Image.asset(iconPath, width: 14, height: 14)
             else
               Icon(Icons.phone_rounded, color: color, size: 12),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xxs),
             Text(
               numero,
               style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w900),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xxs),
             Text(
               titulo,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 10.5, fontWeight: FontWeight.w500),
+              style: const TextStyle(color: AppColors.surfaceWhite, fontSize: 10.5, fontWeight: FontWeight.w500),
             ),
           ],
         ),
@@ -1254,18 +1355,13 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final sem = ctx.semantic;
         return Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 20,
-                offset: const Offset(0, -4),
-              ),
-            ],
+            color: sem.surfaceCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
           child: SafeArea(
             top: false,
@@ -1279,8 +1375,8 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
+                      color: sem.borderHairline,
+                      borderRadius: AppRadii.pillRadius,
                     ),
                   ),
                 ),
@@ -1290,25 +1386,30 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: AppColors.primaryColor.withValues(alpha: 0.12),
+                          color: sem.actionSoftBg,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.my_location_rounded, color: AppColors.primaryColor, size: 24),
+                        child: Icon(Icons.my_location_rounded, color: sem.actionPrimary, size: 24),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Ubicar Comisaría Cercana',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                              style: TextStyle(
+                                fontFamily: AppTheme.displayFontFamily,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: sem.textPrimary,
+                              ),
                             ),
                             Text(
                               _miDepartamentoGps != null
                                   ? 'Zona detectada: $_miProvinciaGps ($_miDepartamentoGps)'
                                   : 'Activa tu ubicación GPS para calcular la más próxima en vivo.',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 12, color: sem.textSecondary),
                             ),
                           ],
                         ),
@@ -1318,7 +1419,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
-                    height: 44,
+                    height: AppSpacing.buttonMinHeight,
                     child: ElevatedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
@@ -1327,9 +1428,9 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                       icon: const Icon(Icons.gps_fixed_rounded, size: 18),
                       label: const Text('DETECTAR AHORA CON GPS', style: TextStyle(fontWeight: FontWeight.w800)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        backgroundColor: AppColors.successColor,
+                        foregroundColor: AppColors.surfaceWhite,
+                        shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
                         elevation: 0,
                       ),
                     ),
@@ -1338,21 +1439,21 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.5)),
+                          color: sem.foundEmerald.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(AppRadii.xs),
+                          border: Border.all(color: sem.foundEmerald.withValues(alpha: 0.45)),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.near_me_rounded, color: Color(0xFF059669), size: 12),
-                            SizedBox(width: 4),
+                            Icon(Icons.near_me_rounded, color: sem.foundEmerald, size: 12),
+                            const SizedBox(width: AppSpacing.xxs),
                             Text(
                               'COMISARÍA MÁS CERCANA (GPS)',
                               style: TextStyle(
-                                color: Color(0xFF059669),
+                                color: sem.foundEmerald,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -1362,15 +1463,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                       ),
                       const Spacer(),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF059669),
-                          borderRadius: BorderRadius.circular(6),
+                          color: AppColors.successColor,
+                          borderRadius: BorderRadius.circular(AppRadii.xs),
                         ),
                         child: Text(
                           'A ${c.formattedDistancia}',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AppColors.surfaceWhite,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1382,29 +1483,31 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   Text(
                     c.nombre,
                     style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: sem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     c.tipoSubtitulo,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 12, color: sem.textSecondary, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.inputRadius,
+                      border: Border.all(color: sem.borderHairline),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.location_on_rounded, size: 15, color: Color(0xFF059669)),
+                            Icon(Icons.location_on_rounded, size: 15, color: sem.foundEmerald),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
@@ -1412,20 +1515,20 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white70 : const Color(0xFF1E293B),
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xxs),
                         Row(
                           children: [
-                            const Icon(Icons.map_outlined, size: 14, color: Color(0xFF64748B)),
+                            Icon(Icons.map_outlined, size: 14, color: sem.textMuted),
                             const SizedBox(width: 6),
                             Text(
                               '${c.distrito} • ${c.provincia} (${c.departamento})',
-                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                              style: TextStyle(fontSize: 11.5, color: sem.textSecondary),
                             ),
                           ],
                         ),
@@ -1436,7 +1539,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                              color: sem.textSecondary,
                             ),
                           ),
                         ],
@@ -1458,7 +1561,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                                   : '105';
                               _llamar(phone);
                             },
-                            icon: const Icon(Icons.call_rounded, color: Colors.white, size: 16),
+                            icon: const Icon(Icons.call_rounded, color: AppColors.surfaceWhite, size: 16),
                             label: Text(
                               (c.telefono != null && c.telefono!.trim().isNotEmpty)
                                   ? 'LLAMAR (${c.telefono!.trim()})'
@@ -1468,15 +1571,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                               overflow: TextOverflow.ellipsis,
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF059669),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              backgroundColor: AppColors.successColor,
+                              foregroundColor: AppColors.surfaceWhite,
+                              shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
                               elevation: 0,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         flex: 4,
                         child: SizedBox(
@@ -1489,16 +1592,16 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             icon: const Icon(Icons.directions_rounded, size: 16),
                             label: const Text('Cómo llegar', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF0284C7),
-                              side: const BorderSide(color: Color(0xFF0284C7), width: 1.2),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              foregroundColor: sem.actionPrimary,
+                              side: BorderSide(color: sem.actionPrimary, width: 1.2),
+                              shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
                             ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -1530,94 +1633,150 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     );
   }
 
-  /// Panel Unificado de Filtros y Búsqueda (Fondo Neutral Policial Diferenciado de los Cards)
+  /// Panel Fijo de Control y Filtros (Zona Estática Oscura claramente separada del scroll)
   Widget _buildPoliceFilterPanel(bool isDark) {
-    final panelBg = isDark ? const Color(0xFF0F1E33) : const Color(0xFFEDF2F7);
-    final panelBorder = isDark ? const Color(0xFF1E3A5F) : const Color(0xFFCBD5E1);
-
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 2),
       decoration: BoxDecoration(
-        color: panelBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: panelBorder, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        gradient: isDark ? AppColors.policeCardGradient : AppColors.policeHeroGradient,
+        borderRadius: AppRadii.modalRadius,
+        border: Border.all(
+          color: AppColors.goldAmber.withValues(alpha: 0.68),
+          width: 1.2,
+        ),
+        boxShadow: AppShadows.elevated(isDark: isDark),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Positioned.fill(
-            child: Opacity(
-              opacity: isDark ? 0.14 : 0.06,
-              child: Image.asset(
-                AppAssets.textureTacticalDots,
-                fit: BoxFit.cover,
-                repeat: ImageRepeat.repeat,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.22),
+              border: Border(
+                bottom: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  width: AppBorders.hairline,
+                ),
               ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bolt_rounded, color: AppColors.goldLight, size: 13),
+                        const SizedBox(width: 4),
+                        const Text(
+                          '24h:',
+                          style: TextStyle(
+                            color: AppColors.goldLight,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildEmergencyPill(numero: '105', titulo: 'PNP', color: AppColors.errorColor, iconPath: AppAssets.iconLinea105),
+                        const SizedBox(width: 5),
+                        _buildEmergencyPill(numero: '114', titulo: 'Desap.', color: AppColors.goldLight, iconPath: AppAssets.iconLinea114),
+                        const SizedBox(width: 5),
+                        _buildEmergencyPill(numero: '1818', titulo: 'Auxilio', color: AppColors.sidebarActiveFg),
+                        const SizedBox(width: 5),
+                        _buildEmergencyPill(numero: '100', titulo: 'Mujer', color: AppColors.kpiTerracotta, iconPath: AppAssets.iconLinea100),
+                      ],
+                    ),
+                  ),
+                ),
+                if (widget.embeddedInDirectoryTabs) ...[
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: _detectandoGps ? null : () => _detectarUbicacionYCercana(silencioso: false),
+                    borderRadius: AppRadii.badgeRadius,
+                    child: Tooltip(
+                      message: 'Recalcular mi ubicación GPS',
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: AppRadii.badgeRadius,
+                          border: Border.all(color: AppColors.goldSoftBorder.withValues(alpha: 0.6)),
+                        ),
+                        child: _detectandoGps
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
+                                ),
+                              )
+                            : const Icon(Icons.my_location_rounded, color: AppColors.goldLight, size: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
             child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Barra de Búsqueda Omni-Canal
-          _buildSearchBar(isDark),
-
-          const SizedBox(height: 8),
-
-          // 2. ÚNICA Fila de Filtros Territoriales: Departamento y Provincia
-          _buildTerritorialFilterRow(isDark),
-
-          const SizedBox(height: 8),
-
-          // 3. Botón Táctico: Comisaría Más Cercana (GPS)
-          _buildNearestPoliceButton(isDark),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildSearchBar(isDark),
+                const SizedBox(height: 6),
+                _buildTerritorialFilterRow(isDark),
+                const SizedBox(height: 6),
+                _buildNearestPoliceButton(isDark),
+              ],
+            ),
+          ),
         ],
       ),
-            ),
-          ],
-        ),
-      );
+    );
   }
 
-  /// Barra de Búsqueda Omni-Canal Compacta
+  /// Barra de Búsqueda Omni-Canal de Alto Contraste dentro del Panel Estático
   Widget _buildSearchBar(bool isDark) {
+    final sem = context.semantic;
     return Container(
-      height: 40,
+      height: 36,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF111827) : Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        color: isDark ? AppColors.obsidianNavy : AppColors.surfaceWhite,
+        borderRadius: AppRadii.inputRadius,
         border: Border.all(
-          color: isDark ? const Color(0xFF374151) : const Color(0xFFCBD5E1),
-          width: 1.1,
+          color: AppColors.goldAmber.withValues(alpha: 0.55),
+          width: AppBorders.hairline,
         ),
       ),
       child: TextField(
         controller: _searchController,
         onChanged: (_) => _onSearchChanged(),
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          color: sem.textPrimary,
         ),
         decoration: InputDecoration(
           hintText: 'Buscar por comisaría, distrito o teléfono...',
           hintStyle: TextStyle(
-            color: isDark ? const Color(0xFF6B7280) : const Color(0xFF94A3B8),
+            color: sem.textMuted,
             fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
-          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF059669), size: 19),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: isDark ? AppColors.goldLight : AppColors.goldDark,
+            size: 18,
+          ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.cancel_rounded, size: 17),
-                  color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF94A3B8),
+                  icon: const Icon(Icons.cancel_rounded, size: 16),
+                  color: sem.textMuted,
                   onPressed: () {
                     _searchController.clear();
                     _aplicarFiltros();
@@ -1625,52 +1784,53 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         ),
       ),
     );
   }
 
-  /// Única Fila de Filtros Territoriales: Departamento y Provincia
+  /// Única Fila de Filtros Territoriales (Crema Dorado activo / Cristal translúcido inactivo)
   Widget _buildTerritorialFilterRow(bool isDark) {
+    final bool hasDept = _departamentoSeleccionado != null;
+    final bool hasProv = _provinciaSeleccionada != null;
+
     return Row(
       children: [
-        // Selector de Departamento
         Expanded(
           child: InkWell(
             onTap: _mostrarSelectorDepartamento,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadii.inputRadius,
             child: Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               decoration: BoxDecoration(
-                color: _departamentoSeleccionado != null
-                    ? const Color(0xFF065F46)
-                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                borderRadius: BorderRadius.circular(10),
+                color: hasDept
+                    ? AppColors.goldLight
+                    : Colors.white.withValues(alpha: 0.11),
+                borderRadius: AppRadii.inputRadius,
                 border: Border.all(
-                  color: _departamentoSeleccionado != null
-                      ? const Color(0xFF059669)
-                      : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  color: hasDept
+                      ? AppColors.goldAmber
+                      : Colors.white.withValues(alpha: 0.22),
+                  width: hasDept ? 1.2 : AppBorders.hairline,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.map_rounded,
-                    size: 15,
-                    color: _departamentoSeleccionado != null ? Colors.white : const Color(0xFF059669),
+                    size: 14,
+                    color: hasDept ? AppColors.obsidianNavy : AppColors.goldAmber,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      _departamentoSeleccionado ?? '🇵🇪 Todo el Perú',
+                      _departamentoSeleccionado ?? 'Todo el Perú',
                       style: TextStyle(
-                        color: _departamentoSeleccionado != null
-                            ? Colors.white
-                            : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                        color: hasDept ? AppColors.obsidianNavy : Colors.white,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1678,10 +1838,10 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   ),
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: _departamentoSeleccionado != null
-                        ? Colors.white
-                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    size: 15,
+                    color: hasDept
+                        ? AppColors.obsidianNavy
+                        : Colors.white.withValues(alpha: 0.8),
                   ),
                 ],
               ),
@@ -1689,45 +1849,43 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
           ),
         ),
 
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
 
-        // Selector de Provincia
         Expanded(
           child: InkWell(
             onTap: _mostrarSelectorProvincia,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadii.inputRadius,
             child: Container(
-              height: 38,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               decoration: BoxDecoration(
-                color: _provinciaSeleccionada != null
-                    ? const Color(0xFF047857)
-                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                borderRadius: BorderRadius.circular(10),
+                color: hasProv
+                    ? AppColors.goldLight
+                    : Colors.white.withValues(alpha: 0.11),
+                borderRadius: AppRadii.inputRadius,
                 border: Border.all(
-                  color: _provinciaSeleccionada != null
-                      ? const Color(0xFF047857)
-                      : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  color: hasProv
+                      ? AppColors.goldAmber
+                      : Colors.white.withValues(alpha: 0.22),
+                  width: hasProv ? 1.2 : AppBorders.hairline,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
                     Icons.location_city_rounded,
-                    size: 15,
-                    color: _provinciaSeleccionada != null ? Colors.white : const Color(0xFF047857),
+                    size: 14,
+                    color: hasProv ? AppColors.obsidianNavy : AppColors.goldAmber,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       _provinciaSeleccionada ??
-                          (_departamentoSeleccionado != null ? 'Todas las provincias' : '🏛️ Provincias'),
+                          (hasDept ? 'Todas las provincias' : 'Provincias'),
                       style: TextStyle(
-                        color: _provinciaSeleccionada != null
-                            ? Colors.white
-                            : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                        color: hasProv ? AppColors.obsidianNavy : Colors.white,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1735,10 +1893,10 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   ),
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: _provinciaSeleccionada != null
-                        ? Colors.white
-                        : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    size: 15,
+                    color: hasProv
+                        ? AppColors.obsidianNavy
+                        : Colors.white.withValues(alpha: 0.8),
                   ),
                 ],
               ),
@@ -1749,48 +1907,34 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     );
   }
 
-  /// Botón Táctico Compacto: Comisaría Más Cercana (GPS)
+  /// Barra GPS Estática en Acento Latón Dorado (Diferenciada de los Cards)
   Widget _buildNearestPoliceButton(bool isDark) {
     final c = _comisariaCercana;
     return InkWell(
       onTap: _mostrarModalComisariaCercana,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: AppRadii.inputRadius,
       child: Container(
-        height: 38,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [const Color(0xFF0F2544), const Color(0xFF0B192E)]
-                : [const Color(0xFF064E3B), const Color(0xFF065F46)],
-          ),
-          borderRadius: BorderRadius.circular(10),
+          color: AppColors.goldAmber.withValues(alpha: 0.17),
+          borderRadius: AppRadii.inputRadius,
           border: Border.all(
-            color: const Color(0xFF10B981).withValues(alpha: 0.5),
-            width: 1.1,
+            color: AppColors.goldAmber.withValues(alpha: 0.65),
+            width: AppBorders.hairline,
           ),
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981).withValues(alpha: 0.25),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.6)),
-              ),
-              child: Image.asset(AppAssets.iconRadarGps, width: 16, height: 16),
-            ),
-            const SizedBox(width: 8),
+            Image.asset(AppAssets.iconRadarGps, width: 15, height: 15),
+            const SizedBox(width: 6),
             Expanded(
               child: Row(
                 children: [
                   const Text(
                     'GPS: ',
                     style: TextStyle(
-                      color: Color(0xFF6EE7B7),
+                      color: AppColors.goldLight,
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.3,
@@ -1800,7 +1944,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     child: Text(
                       c != null ? c.nombre : 'Ubicar comisaría más cercana',
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.surfaceWhite,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1814,15 +1958,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
             if (c != null) ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981),
+                  gradient: AppColors.loginGoldButtonGradient,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   c.formattedDistancia,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.obsidianNavy,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1831,36 +1975,50 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
             ] else ...[
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
+                  color: AppColors.goldLight.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(AppRadii.xs),
                 ),
                 child: const Text(
                   'Detectar',
-                  style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: AppColors.goldLight, fontSize: 10, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 14),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.goldLight, size: 14),
           ],
         ),
       ),
     );
   }
 
-  /// Encabezado de Resultados y Conteo
+  /// Encabezado de Resultados y Conteo (Sobre el lienzo desplazable)
   Widget _buildResultsHeader() {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: Row(
         children: [
-          Text(
-            '${_comisariasFiltradas.length} comisarías encontradas',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: sem.foundEmerald,
+              shape: BoxShape.circle,
+            ),
           ),
-          const Spacer(),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${_comisariasFiltradas.length} comisarías encontradas',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: sem.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           if (_departamentoSeleccionado != null ||
               _provinciaSeleccionada != null ||
               _searchController.text.isNotEmpty)
@@ -1875,12 +2033,26 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                 });
                 _aplicarFiltros();
               },
-              child: const Text(
-                'Limpiar filtros',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryColor,
+              borderRadius: AppRadii.pillRadius,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? AppColors.goldAmber.withValues(alpha: 0.16)
+                      : AppColors.goldBadgeBg,
+                  borderRadius: AppRadii.pillRadius,
+                  border: Border.all(
+                    color: AppColors.goldAmber.withValues(alpha: 0.6),
+                    width: AppBorders.hairline,
+                  ),
+                ),
+                child: Text(
+                  'Limpiar filtros',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                  ),
                 ),
               ),
             ),
@@ -1897,21 +2069,16 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
       backgroundColor: Colors.transparent,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final sem = ctx.semantic;
         final infoDir = _extraerInfoDireccion(c);
         final telefono = c.telefono.trim();
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xl),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 20,
-                offset: const Offset(0, -4),
-              ),
-            ],
+            color: sem.surfaceCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
           child: SafeArea(
             top: false,
@@ -1925,29 +2092,29 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 14),
                     decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
+                      color: sem.borderHairline,
+                      borderRadius: AppRadii.pillRadius,
                     ),
                   ),
                 ),
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF065F46).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.5)),
+                        color: sem.foundEmerald.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                        border: Border.all(color: sem.foundEmerald.withValues(alpha: 0.45)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.local_police_rounded, color: Color(0xFF059669), size: 13),
-                          SizedBox(width: 4),
+                          Icon(Icons.local_police_rounded, color: sem.foundEmerald, size: 13),
+                          const SizedBox(width: AppSpacing.xxs),
                           Text(
                             'DEPENDENCIA DE AUXILIO',
                             style: TextStyle(
-                              color: Color(0xFF059669),
+                              color: sem.foundEmerald,
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                             ),
@@ -1959,13 +2126,13 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                        color: sem.foundEmerald.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text(
+                      child: Text(
                         '🟢 ATENCIÓN 24 HORAS',
                         style: TextStyle(
-                          color: Color(0xFF059669),
+                          color: sem.foundEmerald,
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1977,25 +2144,26 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                 Text(
                   c.nombre,
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: sem.textPrimary,
                   ),
                 ),
                 if (c.unidad.isNotEmpty && c.unidad.toUpperCase() != c.nombre.toUpperCase()) ...[
                   const SizedBox(height: 2),
                   Text(
                     c.unidad,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 12, color: sem.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                    color: sem.surfaceSubtle,
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: sem.borderHairline),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2003,15 +2171,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.home_work_outlined, size: 16, color: Color(0xFF059669)),
-                          const SizedBox(width: 8),
+                          Icon(Icons.home_work_outlined, size: 16, color: sem.foundEmerald),
+                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               infoDir.calle,
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                color: sem.textPrimary,
                               ),
                             ),
                           ),
@@ -2020,11 +2188,11 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(Icons.map_outlined, size: 15, color: Color(0xFF64748B)),
-                          const SizedBox(width: 8),
+                          Icon(Icons.map_outlined, size: 15, color: sem.textMuted),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
                             '${c.distrito} • ${c.provincia} (${c.departamento})',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                            style: TextStyle(fontSize: 12, color: sem.textSecondary, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
@@ -2032,11 +2200,11 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                         const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Icon(Icons.near_me_rounded, size: 14, color: Color(0xFF059669)),
-                            const SizedBox(width: 8),
+                            Icon(Icons.near_me_rounded, size: 14, color: sem.foundEmerald),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
                               'Distancia GPS: ${c.formattedDistancia}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF059669), fontWeight: FontWeight.w700),
+                              style: TextStyle(fontSize: 12, color: sem.foundEmerald, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ),
@@ -2056,7 +2224,7 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             Navigator.pop(ctx);
                             _llamar(telefono.isNotEmpty ? telefono : '105');
                           },
-                          icon: const Icon(Icons.call_rounded, color: Colors.white, size: 16),
+                          icon: const Icon(Icons.call_rounded, color: AppColors.surfaceWhite, size: 16),
                           label: Text(
                             telefono.isNotEmpty ? 'LLAMAR ($telefono)' : 'LLAMAR CENTRAL 105',
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
@@ -2064,15 +2232,15 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                             overflow: TextOverflow.ellipsis,
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            backgroundColor: AppColors.successColor,
+                            foregroundColor: AppColors.surfaceWhite,
+                            shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
                             elevation: 0,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       flex: 4,
                       child: SizedBox(
@@ -2085,16 +2253,16 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                           icon: const Icon(Icons.directions_rounded, size: 16),
                           label: const Text('Cómo llegar', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF0284C7),
-                            side: const BorderSide(color: Color(0xFF0284C7), width: 1.2),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            foregroundColor: sem.actionPrimary,
+                            side: BorderSide(color: sem.actionPrimary, width: 1.2),
+                            shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
                           ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -2125,9 +2293,10 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     );
   }
 
-  /// Tarjeta de Dependencia Policial (Diseño Táctico Institucional PNP Compacto)
+  /// Tarjeta de Dependencia Policial con acabado ejecutivo SINTRAP-PNP
   Widget _buildComisariaCard(ComisariaModel c) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
     final bool esFamilia = c.nombre.toUpperCase().contains('FAMILIA') || c.unidad.toUpperCase().contains('FAMILIA');
     final bool esDepincri = c.nombre.toUpperCase().contains('DEPINCRI') ||
         c.nombre.toUpperCase().contains('DIVINCRI') ||
@@ -2138,257 +2307,277 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
     final String telefono = c.telefono.trim();
     final infoDir = _extraerInfoDireccion(c);
 
-    // Identidad visual táctica policial
-    final Color stripeStart;
-    final Color stripeEnd;
+    final Color categoryColor;
     final Color badgeBg;
     final Color badgeText;
     final IconData iconPrincipal;
     final String categoriaLabel;
 
     if (esFamilia) {
-      stripeStart = const Color(0xFF7C3AED);
-      stripeEnd = const Color(0xFF4C1D95);
-      badgeBg = isDark ? const Color(0xFF3B185F) : const Color(0xFFEDE9FE);
-      badgeText = isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9);
+      categoryColor = sem.kpiMutedPurple;
+      badgeBg = sem.kpiMutedPurple.withValues(alpha: isDark ? 0.24 : 0.10);
+      badgeText = isDark ? AppColors.goldLight : sem.kpiMutedPurple;
       iconPrincipal = Icons.family_restroom_rounded;
       categoriaLabel = 'FAMILIA';
     } else if (esDepincri) {
-      stripeStart = const Color(0xFFD97706);
-      stripeEnd = const Color(0xFF9A3412);
-      badgeBg = isDark ? const Color(0xFF431407) : const Color(0xFFFFEDD5);
-      badgeText = isDark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);
+      categoryColor = sem.kpiTerracotta;
+      badgeBg = sem.kpiTerracotta.withValues(alpha: isDark ? 0.24 : 0.10);
+      badgeText = isDark ? AppColors.goldLight : sem.kpiTerracotta;
       iconPrincipal = Icons.security_rounded;
       categoriaLabel = 'DEPINCRI';
     } else if (esTransito) {
-      stripeStart = const Color(0xFF2563EB);
-      stripeEnd = const Color(0xFF1E3A8A);
-      badgeBg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFDBEAFE);
-      badgeText = isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8);
+      categoryColor = sem.kpiBronzeGold;
+      badgeBg = sem.kpiBronzeGold.withValues(alpha: isDark ? 0.24 : 0.12);
+      badgeText = isDark ? AppColors.goldLight : sem.kpiBronzeGold;
       iconPrincipal = Icons.traffic_rounded;
       categoriaLabel = 'TRÁNSITO';
     } else {
-      stripeStart = const Color(0xFF059669);
-      stripeEnd = const Color(0xFF064E3B);
-      badgeBg = isDark ? const Color(0xFF064E3B).withValues(alpha: 0.3) : const Color(0xFFD1FAE5);
-      badgeText = isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46);
+      categoryColor = sem.kpiSteelBlue;
+      badgeBg = sem.kpiSteelBlue.withValues(alpha: isDark ? 0.24 : 0.10);
+      badgeText = isDark ? AppColors.goldLight : sem.kpiSteelBlue;
       iconPrincipal = Icons.local_police_rounded;
-      categoriaLabel = 'COMISARÍA';
+      categoriaLabel = 'COMISARÍA PNP';
     }
 
-    final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-    final textTitleColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textMutedColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cardBorder, width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => _mostrarModalFichaComisaria(c),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Tira Táctica Superior Estilo Patrullero PNP
-              Container(
-                height: 3.5,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [stripeStart, stripeEnd],
-                  ),
-                ),
-              ),
-
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Fila Superior: Insignia + Categoría Oficial + Distancia GPS
+    return SintrapTexturedCard(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+      crownColors: [AppColors.sidebarTop, categoryColor, AppColors.goldBrass],
+      onTap: () => _mostrarModalFichaComisaria(c),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(iconPrincipal, color: stripeStart, size: 14),
-                        const SizedBox(width: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             color: badgeBg,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            categoriaLabel,
-                            style: TextStyle(
-                              color: badgeText,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.3,
+                            borderRadius: AppRadii.tileRadius,
+                            border: Border.all(
+                              color: categoryColor.withValues(alpha: 0.30),
+                              width: AppBorders.hairline,
                             ),
                           ),
+                          child: Icon(iconPrincipal, color: badgeText, size: 16),
                         ),
-                        const Spacer(),
-                        if (c.distanciaMetros != null)
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: badgeBg,
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: categoryColor.withValues(alpha: 0.28),
+                                        width: 0.7,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      categoriaLabel,
+                                      style: TextStyle(
+                                        color: badgeText,
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '• 24h',
+                                    style: TextStyle(
+                                      color: sem.eyebrowGold,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                c.nombre,
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: sem.textPrimary,
+                                  letterSpacing: -0.2,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (c.distanciaMetros != null) ...[
+                          const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(4),
+                              color: sem.execNoteBg,
+                              borderRadius: AppRadii.badgeRadius,
+                              border: Border.all(
+                                color: AppColors.goldAmber.withValues(alpha: 0.65),
+                                width: 0.9,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.near_me_rounded, size: 9, color: Color(0xFF059669)),
-                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.near_me_rounded,
+                                  size: 10,
+                                  color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                                ),
+                                const SizedBox(width: 3),
                                 Text(
                                   c.formattedDistancia,
-                                  style: const TextStyle(
-                                    color: Color(0xFF059669),
+                                  style: TextStyle(
+                                    color: isDark ? AppColors.goldLight : AppColors.goldDark,
                                     fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                        ],
                       ],
                     ),
-
-                    const SizedBox(height: 4),
-
-                    // Fila Central: Nombre Oficial de la Comisaría
-                    Text(
-                      c.nombre,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: textTitleColor,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-
-                    const SizedBox(height: 2),
-
-                    // Fila de Ubicación Táctica Condensada en 1 Línea
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, color: Color(0xFF059669), size: 12),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            '${infoDir.calle} • ${(c.distrito.isNotEmpty ? c.distrito : c.provincia).toUpperCase()}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: textMutedColor,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: sem.surfaceSubtle.withValues(alpha: isDark ? 0.65 : 0.78),
+                        borderRadius: AppRadii.inputRadius,
+                        border: Border.all(
+                          color: Color.lerp(sem.borderHairline, AppColors.goldSoftBorder, 0.5)!,
+                          width: 0.8,
                         ),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.location_on_outlined, color: sem.eyebrowGold, size: 13),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              '${infoDir.calle} • ${(c.distrito.isNotEmpty ? c.distrito : c.provincia).toUpperCase()}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: sem.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-
-                    const SizedBox(height: 6),
-
-                    // Fila Inferior: Botonera Táctica Compacta (30px)
+                    const SizedBox(height: 7),
                     Row(
                       children: [
-                        // Botón Verde Patrulla LLAMAR
                         Expanded(
                           child: SizedBox(
-                            height: 30,
+                            height: 34,
                             child: ElevatedButton.icon(
                               onPressed: () => _llamar(telefono),
-                              icon: const Icon(Icons.call_rounded, color: Colors.white, size: 13),
+                              icon: const Icon(Icons.call_rounded, color: Colors.white, size: 14),
                               label: Text(
-                                telefono.isNotEmpty ? telefono : 'Central 105',
+                                telefono.isNotEmpty ? 'Llamar: $telefono' : 'Llamar Central 105',
                                 style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.2,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.1,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF059669),
+                                backgroundColor: telefono.isNotEmpty
+                                    ? sem.foundEmerald
+                                    : sem.emergencyCrimson,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadii.tileRadius,
+                                ),
                                 elevation: 0,
                               ),
                             ),
                           ),
                         ),
-
-                        const SizedBox(width: 5),
-
-                        // Botón Mapa GPS
+                        const SizedBox(width: 6),
                         SizedBox(
-                          width: 30,
-                          height: 30,
+                          width: 34,
+                          height: 34,
                           child: IconButton(
-                            tooltip: 'Ver en Google Maps',
+                            tooltip: 'Ver ruta en Google Maps',
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor: isDark
+                                  ? AppColors.goldAmber.withValues(alpha: 0.16)
+                                  : AppColors.goldBadgeBg,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadii.tileRadius,
+                                side: BorderSide(
+                                  color: AppColors.goldAmber.withValues(alpha: 0.6),
+                                  width: AppBorders.hairline,
+                                ),
+                              ),
                             ),
-                            icon: const Icon(Icons.directions_rounded, size: 15, color: Color(0xFF0284C7)),
+                            icon: Icon(
+                              Icons.directions_rounded,
+                              size: 16,
+                              color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                            ),
                             onPressed: () => _abrirEnMapa(c),
                           ),
                         ),
-
-                        const SizedBox(width: 5),
-
-                        // Botón Copiar
-                        if (telefono.isNotEmpty)
+                        if (telefono.isNotEmpty) ...[
+                          const SizedBox(width: 6),
                           SizedBox(
-                            width: 30,
-                            height: 30,
+                            width: 34,
+                            height: 34,
                             child: IconButton(
                               tooltip: 'Copiar número',
                               padding: EdgeInsets.zero,
                               style: IconButton.styleFrom(
-                                backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                backgroundColor: sem.surfaceSubtle,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: AppRadii.tileRadius,
+                                  side: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
+                                ),
                               ),
-                              icon: Icon(Icons.copy_rounded, size: 13, color: textMutedColor),
+                              icon: Icon(Icons.copy_rounded, size: 14, color: sem.textSecondary),
                               onPressed: () => _copiarTelefono(telefono),
                             ),
                           ),
-
-                        const SizedBox(width: 5),
-
-                        // Botón Compartir
+                        ],
+                        const SizedBox(width: 6),
                         SizedBox(
-                          width: 30,
-                          height: 30,
+                          width: 34,
+                          height: 34,
                           child: IconButton(
                             tooltip: 'Compartir ficha',
                             padding: EdgeInsets.zero,
                             style: IconButton.styleFrom(
-                              backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              backgroundColor: sem.surfaceSubtle,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadii.tileRadius,
+                                side: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
+                              ),
                             ),
-                            icon: Icon(Icons.share_outlined, size: 13, color: textMutedColor),
+                            icon: Icon(Icons.share_outlined, size: 14, color: sem.textSecondary),
                             onPressed: () => _compartirComisaria(c),
                           ),
                         ),
@@ -2397,10 +2586,6 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -2426,22 +2611,23 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
   }
 
   Widget _buildLoadingState() {
+    final sem = context.semantic;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: const [
+        children: [
           CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryColor),
+            valueColor: AlwaysStoppedAnimation<Color>(sem.goldAccent),
           ),
-          SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Cargando Directorio de Comisarías...',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: sem.textSecondary),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             'Sincronizando comisarías en todo el Perú',
-            style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+            style: TextStyle(fontSize: 12, color: sem.textMuted),
           ),
         ],
       ),
@@ -2449,32 +2635,34 @@ class _AgendaPolicialScreenState extends State<AgendaPolicialScreen>
   }
 
   Widget _buildErrorState() {
+    final sem = context.semantic;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 52),
-            const SizedBox(height: 12),
-            const Text(
+            Icon(Icons.warning_amber_rounded, color: sem.emergencyCrimson, size: 52),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
               'No se pudo cargar la agenda',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
+              style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: sem.textPrimary,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               _errorMessage ?? 'Ocurrió un error inesperado.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 13, color: sem.textSecondary),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             ElevatedButton(
               onPressed: _inicializarDirectorio,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              style: AppButtonStyles.primaryButtonStyle,
               child: const Text('Reintentar'),
             ),
           ],

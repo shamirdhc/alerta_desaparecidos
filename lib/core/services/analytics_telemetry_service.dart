@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import '../../services/session_service.dart';
 
 /// Servicio silencioso de métricas, telemetría de adopción, instalaciones y uso de módulos.
 /// Diseñado para operar en segundo plano sin interrumpir ni bloquear la experiencia del usuario.
@@ -71,8 +72,9 @@ class AnalyticsTelemetryService {
 
       _initialized = true;
 
-      // 4. Registrar o actualizar sesión silenciosa
-      _recordSessionHeartbeat(isFirstLaunch, prefs);
+      // 4. Registrar o actualizar sesión silenciosa garantizando Auth previa
+      await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 4));
+      await _recordSessionHeartbeat(isFirstLaunch, prefs);
     } catch (e) {
       debugPrint('⚠️ [AnalyticsTelemetry] Error en init: $e');
     }
@@ -135,6 +137,9 @@ class AnalyticsTelemetryService {
   /// Registra el uso de un módulo específico (Ruta Segura, Mi Familia, Central Auxilio, etc.)
   Future<void> logModuleUsage(String moduleName, {Map<String, dynamic>? extraDetails}) async {
     try {
+      final authUser = await SessionService.ensureFirebaseAuth();
+      if (authUser == null) return;
+
       final now = DateTime.now();
       final String monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
 
@@ -166,6 +171,9 @@ class AnalyticsTelemetryService {
       final deptoClean = departamento.trim().toUpperCase();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('last_known_region', deptoClean);
+
+      final authUser = await SessionService.ensureFirebaseAuth();
+      if (authUser == null) return;
 
       await FirebaseFirestore.instance.collection(_installationsCollection).doc(_instanceId).set({
         'departamento': deptoClean,

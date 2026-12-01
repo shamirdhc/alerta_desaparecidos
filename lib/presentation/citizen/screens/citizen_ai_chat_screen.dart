@@ -10,6 +10,7 @@ import '../../../services/learning_tree_service.dart';
 import 'video_player_screen.dart';
 import 'tutorial_screen.dart';
 import '../../../common/localization/app_strings.dart';
+import '../../../common/styles/styles.dart';
 
 /// Pantalla Principal de "Guías Educativas"
 ///
@@ -149,43 +150,30 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? const Color(0xFF0B131E) : const Color(0xFFF4F6F9);
+    final sem = context.semantic;
 
     return Scaffold(
-      backgroundColor: scaffoldBg,
-      appBar: _buildCustomAppBar(isDark),
+      backgroundColor: sem.canvasBg,
+      appBar: _buildCustomAppBar(sem),
       body: SafeArea(
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xxl),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Gran Banner Hero de Progreso y Rango Cívico
                   _buildHeroProgressCard(isDark),
-
                   const SizedBox(height: 18),
-
-                  // 2. Barra de Acciones Rápidas (Reto Express + Medallas)
                   _buildQuickActionButtons(isDark),
-
                   const SizedBox(height: 18),
-
-                  // 3. Selector de Ramas Temáticas (Filtros Horizontales)
-                  _buildBranchFilterChips(isDark),
-
+                  _buildBranchFilterChips(sem, isDark),
                   const SizedBox(height: 18),
-
-                  // 4. Lista de Ramas y sus 28 Hojas de Habilidad
-                  ..._filteredBranches.map((branch) => _buildBranchSectionCard(branch, isDark)),
-
-                  const SizedBox(height: 16),
-
-                  // 5. Pie de Página Pedagógico Oficial
-                  _buildPedagogicalFooter(isDark),
+                  ..._filteredBranches.map((branch) => _buildBranchSectionCard(branch, sem, isDark)),
+                  const SizedBox(height: AppSpacing.md),
+                  _buildPedagogicalFooter(sem, isDark),
                 ],
               ),
             ),
@@ -195,28 +183,35 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     );
   }
 
-  /// AppBar Oficial con estilo institucional y opciones
-  PreferredSizeWidget _buildCustomAppBar(bool isDark) {
+  /// AppBar Oficial con identidad SINTRAP
+  PreferredSizeWidget _buildCustomAppBar(AppSemanticTheme sem) {
     return AppBar(
       elevation: 0,
-      backgroundColor: isDark ? const Color(0xFF131D2A) : const Color(0xFF075E54),
-      foregroundColor: Colors.white,
-      titleSpacing: 12,
+      backgroundColor: AppColors.sidebarTop,
+      foregroundColor: AppColors.surfaceWhite,
+      titleSpacing: AppSpacing.sm,
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(AppBorders.hairline),
+        child: ColoredBox(
+          color: AppColors.goldSoftBorder,
+          child: SizedBox(height: AppBorders.hairline, width: double.infinity),
+        ),
+      ),
       title: Row(
         children: [
           Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF00A884).withOpacity(0.25),
+              color: AppColors.accentColor.withValues(alpha: 0.16),
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF34D399), width: 1.5),
+              border: Border.all(color: AppColors.goldSoftBorder, width: 1.4),
             ),
             child: const Center(
-              child: Icon(Icons.school_rounded, color: Color(0xFF34D399), size: 24),
+              child: Icon(Icons.school_rounded, color: AppColors.goldLight, size: 22),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,9 +220,10 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 Text(
                   'Guías Educativas',
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.surfaceWhite,
                     letterSpacing: 0.2,
                   ),
                 ),
@@ -235,7 +231,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                   'Academia de Prevención y Protección Familiar',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFFD1FAE5),
+                    color: AppColors.sidebarMutedFg,
                     fontWeight: FontWeight.w500,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -248,12 +244,12 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
       actions: [
         IconButton(
           tooltip: 'Salón de Medallas',
-          icon: const Icon(Icons.emoji_events_rounded, color: Color(0xFFFDE047), size: 26),
-          onPressed: () => _showMedalsHallModal(isDark),
+          icon: const Icon(Icons.emoji_events_rounded, color: AppColors.goldLight, size: 24),
+          onPressed: () => _showMedalsHallModal(Theme.of(context).brightness == Brightness.dark),
         ),
         PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          icon: const Icon(Icons.more_vert_rounded, color: AppColors.surfaceWhite),
+          color: sem.surfaceCard,
           onSelected: (val) {
             if (val == 'share') {
               _shareProgress();
@@ -262,24 +258,30 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             }
           },
           itemBuilder: (context) => [
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'share',
               child: Row(
                 children: [
-                  Icon(Icons.share_rounded, color: Color(0xFF00A884), size: 20),
-                  SizedBox(width: 10),
-                  Text('Compartir mi progreso cívico', style: TextStyle(fontSize: 14)),
+                  Icon(Icons.share_rounded, color: sem.actionPrimary, size: 20),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Compartir mi progreso cívico',
+                    style: TextStyle(fontSize: 14, color: sem.textPrimary),
+                  ),
                 ],
               ),
             ),
             const PopupMenuDivider(),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'reset',
               child: Row(
                 children: [
-                  Icon(Icons.restart_alt_rounded, color: Colors.redAccent, size: 20),
-                  SizedBox(width: 10),
-                  Text('Reiniciar progreso del árbol', style: TextStyle(fontSize: 14)),
+                  Icon(Icons.restart_alt_rounded, color: sem.emergencyCrimson, size: 20),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Reiniciar progreso del árbol',
+                    style: TextStyle(fontSize: 14, color: sem.textPrimary),
+                  ),
                 ],
               ),
             ),
@@ -299,61 +301,49 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF132230), const Color(0xFF1A3245)]
-              : [const Color(0xFF047857), const Color(0xFF065F46)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: (isDark ? Colors.black : const Color(0xFF065F46)).withOpacity(0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Rango Cívico actual con insignia
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1.2),
+                  color: AppColors.accentColor.withValues(alpha: 0.18),
+                  borderRadius: AppRadii.pillRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.shield_rounded, color: Color(0xFFFDE047), size: 18),
+                    const Icon(Icons.shield_rounded, color: AppColors.goldLight, size: 18),
                     const SizedBox(width: 6),
                     Text(
                       _treeService.currentRankTitle,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppColors.surfaceWhite,
                       ),
                     ),
                   ],
                 ),
               ),
               const Spacer(),
-              // Porcentaje grande
               Text(
                 '$percentage%',
                 style: const TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF34D399),
+                  color: AppColors.goldLight,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -362,13 +352,13 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
           const SizedBox(height: 14),
 
-          // Título Motivacional en tipografía legible
           Text(
             strings.isQuechua ? 'Ayllupaq Yachachinakuna' : 'Tus Guías Educativas Familiares',
             style: const TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 22,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
+              color: AppColors.surfaceWhite,
               height: 1.25,
             ),
           ),
@@ -377,28 +367,26 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             _treeService.currentRankDescription,
             style: const TextStyle(
               fontSize: 14.5,
-              color: Color(0xFFE2E8F0),
+              color: AppColors.sidebarMutedFg,
               height: 1.4,
             ),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
 
-          // Barra de progreso interactiva
           LinearPercentIndicator(
             padding: EdgeInsets.zero,
             lineHeight: 12.0,
             percent: progress,
-            backgroundColor: Colors.white.withOpacity(0.2),
-            progressColor: const Color(0xFF34D399),
-            barRadius: const Radius.circular(8),
+            backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.16),
+            progressColor: AppColors.goldLight,
+            barRadius: const Radius.circular(AppRadii.badge),
             animation: true,
             animateFromLastPercent: true,
           ),
 
           const SizedBox(height: 10),
 
-          // Contador de Hojas
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -409,17 +397,17 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFD1FAE5),
+                  color: AppColors.goldLight,
                 ),
               ),
               Text(
                 completed == total
                     ? (strings.isQuechua ? '¡Yachaykuna Tukusqa! 🎉' : '¡Guías Completas! 🎉')
                     : (strings.isQuechua ? '${total - completed} yachanaraq' : '${total - completed} temas por aprender'),
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white.withOpacity(0.85),
+                  color: AppColors.sidebarMutedFg,
                 ),
               ),
             ],
@@ -435,40 +423,35 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
     return Row(
       children: [
-        // 1. Botón Reto Express
         Expanded(
           child: ElevatedButton.icon(
             onPressed: _startDailyQuickQuiz,
-            icon: const Icon(Icons.flash_on_rounded, color: Colors.white, size: 18),
+            icon: const Icon(Icons.flash_on_rounded, size: 18),
             label: Text(
               strings.quickQuizButton,
               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE11D48),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
+            style: AppButtonStyles.goldButtonStyle,
           ),
         ),
         const SizedBox(width: 10),
-        // 2. Botón Medallas
         Expanded(
           child: ElevatedButton.icon(
             onPressed: () => _showMedalsHallModal(isDark),
-            icon: const Icon(Icons.military_tech_rounded, color: Color(0xFFFDE047), size: 20),
+            icon: const Icon(Icons.military_tech_rounded, color: AppColors.goldLight, size: 20),
             label: Text(
               strings.medalsButton,
               style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-              foregroundColor: Colors.white,
+              backgroundColor: AppColors.sidebarTop,
+              foregroundColor: AppColors.surfaceWhite,
               padding: const EdgeInsets.symmetric(vertical: 13),
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadii.cardRadius,
+                side: const BorderSide(color: AppColors.goldSoftBorder),
+              ),
             ),
           ),
         ),
@@ -476,10 +459,8 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     );
   }
 
-
-
   /// Selector horizontal interactivo tipo Carrusel con flechas y microanimaciones
-  Widget _buildBranchFilterChips(bool isDark) {
+  Widget _buildBranchFilterChips(AppSemanticTheme sem, bool isDark) {
     final strings = AppStrings.of(context);
     final filters = [
       {
@@ -487,63 +468,62 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         'emoji': '🎓',
         'title': strings.isQuechua ? 'Tukuy Yachaykuna' : 'Todas las Guías',
         'subtitle': strings.isQuechua ? '28 yachachinakuna' : '28 temas formativos',
-        'color': const Color(0xFF00A884),
+        'color': sem.actionPrimary,
       },
       {
         'id': 1,
         'emoji': '⏱️',
         'title': strings.isQuechua ? '1. Quri Pacha' : '1. Hora Dorada',
         'subtitle': strings.isQuechua ? 'Ñawpaq 60 min' : 'Primeros 60 min',
-        'color': const Color(0xFFE11D48),
+        'color': sem.emergencyCrimson,
       },
       {
         'id': 2,
         'emoji': '🔴',
         'title': strings.isQuechua ? '2. Amber Willakuy' : '2. Alerta Amber',
         'subtitle': strings.isQuechua ? 'Wamrakuna TEA' : 'Menores y TEA',
-        'color': const Color(0xFFF97316),
+        'color': sem.kpiTerracotta,
       },
       {
         'id': 3,
         'emoji': '📱',
         'title': strings.isQuechua ? '3. Llikapi Amachakuy' : '3. Ciberseguridad',
         'subtitle': strings.isQuechua ? 'Redes Umachay' : 'Redes y Engaños',
-        'color': const Color(0xFF0284C7),
+        'color': sem.kpiSteelBlue,
       },
       {
         'id': 4,
         'emoji': '🛡️',
         'title': strings.isQuechua ? '4. Wamrakuna Warmakuna' : '4. Niños y Jóvenes',
         'subtitle': strings.isQuechua ? 'Yachaywasi Kawsay' : 'Entorno y Colegio',
-        'color': const Color(0xFF8B5CF6),
+        'color': sem.kpiMutedPurple,
       },
       {
         'id': 5,
         'emoji': '👵',
         'title': strings.isQuechua ? '5. Yuyaq Runakuna' : '5. Adultos Mayores',
         'subtitle': strings.isQuechua ? 'Yuyay Waqaychay' : 'Cuidados y Memoria',
-        'color': const Color(0xFFEC4899),
+        'color': sem.kpiSlateNavy,
       },
       {
         'id': 6,
         'emoji': '📢',
         'title': strings.isQuechua ? '6. Llikakunapi Willay' : '6. Difusión Redes',
-        'subtitle': strings.isQuechua ? 'Oficial Afichekuna' : 'Afiches Oficiales',
-        'color': const Color(0xFF10B981),
+        'subtitle': strings.isQuechua ? 'Maskana Afichekuna' : 'Afiches de Búsqueda',
+        'color': sem.foundEmerald,
       },
       {
         'id': 7,
         'emoji': '🤝',
         'title': strings.isQuechua ? '7. Allinlla Kutimuy' : '7. Retorno Seguro',
         'subtitle': strings.isQuechua ? 'Tukuy Qespichiy' : 'Cierre y Contención',
-        'color': const Color(0xFF6366F1),
+        'color': sem.kpiBronzeGold,
       },
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Cabecera del carrusel con indicador y botones de flechas
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
@@ -551,31 +531,33 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
               Container(
                 padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00A884).withValues(alpha: isDark ? 0.22 : 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  color: sem.execNoteBg,
+                  borderRadius: AppRadii.badgeRadius,
+                  border: Border.all(color: sem.execNoteBorder),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.auto_stories_rounded,
                   size: 15,
-                  color: Color(0xFF00A884),
+                  color: sem.goldAccent,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 strings.isQuechua ? 'YACHAYKUNATA T\'AQANMANTA QHAYWAY' : 'EXPLORAR GUÍAS POR RAMAS',
                 style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.6,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                  color: sem.textSecondary,
                 ),
               ),
               const Spacer(),
-              // Flechas de navegación interactiva
               _buildScrollArrow(
                 icon: Icons.chevron_left_rounded,
                 isEnabled: _canScrollFilterLeft,
                 onTap: _canScrollFilterLeft ? _scrollFilterLeft : null,
+                sem: sem,
                 isDark: isDark,
               ),
               const SizedBox(width: 6),
@@ -583,13 +565,13 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 icon: Icons.chevron_right_rounded,
                 isEnabled: _canScrollFilterRight,
                 onTap: _canScrollFilterRight ? _scrollFilterRight : null,
+                sem: sem,
                 isDark: isDark,
               ),
             ],
           ),
         ),
         const SizedBox(height: 10),
-        // Carrusel horizontal interactivo
         SizedBox(
           height: 64,
           child: ListView.separated(
@@ -617,7 +599,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
               return AnimatedScale(
                 scale: isSelected ? 1.02 : 1.0,
-                duration: const Duration(milliseconds: 220),
+                duration: AppDurations.normal,
                 curve: Curves.easeOutCubic,
                 child: Material(
                   color: Colors.transparent,
@@ -627,7 +609,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         _selectedBranchFilter = branchId;
                       });
                       HapticFeedback.lightImpact();
-                      // Centrar suavemente en el carrusel
                       if (_filterScrollController.hasClients) {
                         final targetOffset = (idx * 165.0 - 60.0).clamp(
                           0.0,
@@ -640,66 +621,37 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         );
                       }
                     },
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: AppRadii.modalRadius,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: AppDurations.normal,
                       curve: Curves.easeOutCubic,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.xs),
                       decoration: BoxDecoration(
-                        gradient: isSelected
-                            ? LinearGradient(
-                                colors: [
-                                  itemColor,
-                                  Color.lerp(itemColor, Colors.black, isDark ? 0.25 : 0.15)!,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
-                            : null,
-                        color: isSelected
-                            ? null
-                            : (isDark
-                                ? const Color(0xFF131F2E).withValues(alpha: 0.90)
-                                : Colors.white),
-                        borderRadius: BorderRadius.circular(18),
+                        gradient: isSelected ? AppColors.sidebarActivePillGradient : null,
+                        color: isSelected ? null : sem.surfaceCard,
+                        borderRadius: AppRadii.modalRadius,
                         border: Border.all(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.45)
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : const Color(0xFFE2E8F0)),
-                          width: isSelected ? 1.8 : 1.2,
+                          color: isSelected ? AppColors.goldSoftBorder : sem.borderHairline,
+                          width: isSelected ? 1.5 : AppBorders.hairline,
                         ),
-                        boxShadow: [
-                          if (isSelected)
-                            BoxShadow(
-                              color: itemColor.withValues(alpha: 0.45),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            )
-                          else
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                        ],
+                        boxShadow: isSelected
+                            ? AppShadows.sidebarActivePill()
+                            : AppShadows.card(isDark: isDark),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Avatar circular animado con Emoji
                           Container(
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? Colors.white.withValues(alpha: 0.22)
+                                  ? AppColors.surfaceWhite.withValues(alpha: 0.16)
                                   : itemColor.withValues(alpha: isDark ? 0.20 : 0.12),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: isSelected
-                                    ? Colors.white.withValues(alpha: 0.4)
+                                    ? AppColors.goldSoftBorder
                                     : itemColor.withValues(alpha: 0.25),
                                 width: 1.2,
                               ),
@@ -712,7 +664,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                             ),
                           ),
                           const SizedBox(width: 10),
-                          // Textos descriptivos
                           Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -720,11 +671,10 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               Text(
                                 title,
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 13,
                                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                                  color: isSelected ? AppColors.goldLight : sem.textPrimary,
                                   letterSpacing: 0.1,
                                 ),
                               ),
@@ -735,26 +685,25 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                   fontSize: 10.5,
                                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                   color: isSelected
-                                      ? Colors.white.withValues(alpha: 0.90)
-                                      : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                      ? AppColors.sidebarMutedFg
+                                      : sem.textSecondary,
                                 ),
                               ),
                             ],
                           ),
-                          // Badge de progreso si hay avance
                           if (completedCount > 0) ...[
                             const SizedBox(width: 10),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? Colors.white.withValues(alpha: 0.28)
-                                    : const Color(0xFF10B981).withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(12),
+                                    ? AppColors.surfaceWhite.withValues(alpha: 0.16)
+                                    : sem.foundEmerald.withValues(alpha: 0.15),
+                                borderRadius: AppRadii.tileRadius,
                                 border: Border.all(
                                   color: isSelected
-                                      ? Colors.white.withValues(alpha: 0.4)
-                                      : const Color(0xFF10B981).withValues(alpha: 0.3),
+                                      ? AppColors.goldSoftBorder
+                                      : sem.foundEmerald.withValues(alpha: 0.35),
                                   width: 1.0,
                                 ),
                               ),
@@ -765,7 +714,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w900,
-                                  color: isSelected ? Colors.white : const Color(0xFF10B981),
+                                  color: isSelected ? AppColors.goldLight : sem.foundEmerald,
                                 ),
                               ),
                             ),
@@ -788,45 +737,32 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     required IconData icon,
     required bool isEnabled,
     required VoidCallback? onTap,
+    required AppSemanticTheme sem,
     required bool isDark,
   }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadii.inputRadius,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppDurations.fast,
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: isDark
-                ? (isEnabled ? const Color(0xFF1E293B) : const Color(0xFF131D2A).withValues(alpha: 0.3))
-                : (isEnabled ? Colors.white : Colors.white.withValues(alpha: 0.4)),
-            borderRadius: BorderRadius.circular(10),
+            color: isEnabled ? sem.surfaceCard : sem.surfaceSubtle,
+            borderRadius: AppRadii.inputRadius,
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: isEnabled ? 0.16 : 0.04)
-                  : const Color(0xFFCBD5E1).withValues(alpha: isEnabled ? 0.9 : 0.3),
-              width: 1.1,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: isEnabled
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            boxShadow: isEnabled ? AppShadows.card(isDark: isDark) : null,
           ),
           child: Center(
             child: Icon(
               icon,
               size: 19,
-              color: isEnabled
-                  ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                  : (isDark ? Colors.white24 : Colors.black26),
+              color: isEnabled ? sem.textPrimary : sem.textMuted.withValues(alpha: 0.4),
             ),
           ),
         ),
@@ -835,169 +771,161 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
   }
 
   /// Tarjeta de Sección para cada Rama del Árbol
-  Widget _buildBranchSectionCard(LearningBranch branch, bool isDark) {
+  Widget _buildBranchSectionCard(LearningBranch branch, AppSemanticTheme sem, bool isDark) {
     final completedCount = _treeService.getBranchCompletedCount(branch.id);
     final isFullyCompleted = _treeService.isBranchCompleted(branch.id);
-    final cardBg = isDark ? const Color(0xFF14202E) : Colors.white;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(22),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: isFullyCompleted
-              ? const Color(0xFF10B981)
-              : branch.color.withOpacity(0.35),
-          width: isFullyCompleted ? 2.0 : 1.2,
+          color: isFullyCompleted ? sem.foundEmerald : sem.borderHairline,
+          width: isFullyCompleted ? 1.8 : AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Cabecera destacada de la Rama
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              color: branch.color.withOpacity(isDark ? 0.16 : 0.08),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: branch.color.withOpacity(0.18),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: branch.color.withOpacity(0.5), width: 1.5),
-                  ),
-                  child: Center(
-                    child: Icon(branch.iconData, color: branch.color, size: 24),
-                  ),
+      child: ClipRRect(
+        borderRadius: AppRadii.heroRadius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                color: sem.surfaceSubtle,
+                border: Border(
+                  bottom: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${branch.iconEmoji} Rama ${branch.id}: ${branch.title}',
-                              style: TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: branch.color.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: branch.color.withValues(alpha: 0.45), width: 1.5),
+                    ),
+                    child: Center(
+                      child: Icon(branch.iconData, color: branch.color, size: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${branch.iconEmoji} Rama ${branch.id}: ${branch.title}',
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: sem.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                          if (isFullyCompleted)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check, size: 14, color: Colors.white),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    '100%',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
+                            if (isFullyCompleted)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.successColor,
+                                  borderRadius: AppRadii.tileRadius,
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.check, size: 14, color: AppColors.surfaceWhite),
+                                    SizedBox(width: AppSpacing.xxs),
+                                    Text(
+                                      '100%',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.surfaceWhite,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          branch.subtitle,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: sem.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.cardRadius,
+                      border: Border.all(color: sem.borderHairline),
+                    ),
+                    child: Text(
+                      branch.overviewExplanation,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.45,
+                        color: sem.textSecondary,
                       ),
-                      const SizedBox(height: 4),
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
                       Text(
-                        branch.subtitle,
+                        'Hojas de Aprendizaje ($completedCount de 4):',
                         style: TextStyle(
-                          fontSize: 13,
-                          color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                          fontFamily: AppTheme.displayFontFamily,
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: sem.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isFullyCompleted ? '¡Rama Florecida! 🌸' : 'Toca para aprender',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: isFullyCompleted ? sem.foundEmerald : sem.actionPrimary,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 10),
+
+                  ...branch.subtopics.map((subtopic) => _buildSubtopicLeafTile(subtopic, branch, sem, isDark)),
+                ],
+              ),
             ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Resumen conceptual de la rama
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0D1622) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF223244) : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Text(
-                    branch.overviewExplanation,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      height: 1.45,
-                      color: isDark ? Colors.white70 : const Color(0xFF334155),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Progreso de hojas en esta rama
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Hojas de Aprendizaje ($completedCount de 4):',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF1E293B),
-                      ),
-                    ),
-                    Text(
-                      isFullyCompleted ? '¡Rama Florecida! 🌸' : 'Toca para aprender',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: isFullyCompleted ? const Color(0xFF10B981) : branch.color,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // Las 4 Hojas / Subtemas didácticos
-                ...branch.subtopics.map((subtopic) => _buildSubtopicLeafTile(subtopic, branch, isDark)),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1006,6 +934,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
   Widget _buildSubtopicLeafTile(
     LearningSubtopic subtopic,
     LearningBranch branch,
+    AppSemanticTheme sem,
     bool isDark,
   ) {
     final isCompleted = _treeService.isSubtopicCompleted(subtopic.id);
@@ -1014,46 +943,42 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: isCompleted
-            ? (isDark ? const Color(0xFF064E3B).withOpacity(0.35) : const Color(0xFFDCFCE7))
-            : (isDark ? const Color(0xFF192534) : Colors.white),
-        borderRadius: BorderRadius.circular(14),
+            ? sem.foundEmerald.withValues(alpha: isDark ? 0.16 : 0.08)
+            : sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
         border: Border.all(
-          color: isCompleted
-              ? const Color(0xFF10B981)
-              : (isDark ? const Color(0xFF2A3A4E) : const Color(0xFFE2E8F0)),
-          width: isCompleted ? 1.5 : 1.0,
+          color: isCompleted ? sem.foundEmerald : sem.borderHairline,
+          width: isCompleted ? 1.4 : AppBorders.hairline,
         ),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => _openLessonModal(subtopic, branch, isDark),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppRadii.cardRadius,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.sm),
             child: Row(
               children: [
-                // Icono de estado (Check o Icono temático)
                 Container(
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? const Color(0xFF10B981).withOpacity(0.2)
-                        : branch.color.withOpacity(0.12),
+                        ? sem.foundEmerald.withValues(alpha: 0.18)
+                        : branch.color.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Center(
                     child: Icon(
                       isCompleted ? Icons.check_circle_rounded : subtopic.icon,
-                      color: isCompleted ? const Color(0xFF10B981) : branch.color,
+                      color: isCompleted ? sem.foundEmerald : branch.color,
                       size: 22,
                     ),
                   ),
                 ),
                 const SizedBox(width: 14),
 
-                // Textos grandes y legibles
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1061,11 +986,10 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       Text(
                         subtopic.title,
                         style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: isCompleted
-                              ? (isDark ? const Color(0xFF34D399) : const Color(0xFF065F46))
-                              : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                          color: isCompleted ? sem.foundEmerald : sem.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -1073,7 +997,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         subtopic.shortDescription,
                         style: TextStyle(
                           fontSize: 13,
-                          color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                          color: sem.textSecondary,
                           height: 1.3,
                         ),
                         maxLines: 2,
@@ -1082,26 +1006,26 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       if (subtopic.hasVideo) ...[
                         const SizedBox(height: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE11D48).withOpacity(isDark ? 0.22 : 0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            color: sem.emergencyCrimson.withValues(alpha: isDark ? 0.20 : 0.10),
+                            borderRadius: AppRadii.badgeRadius,
                             border: Border.all(
-                              color: const Color(0xFFE11D48).withOpacity(0.4),
+                              color: sem.emergencyCrimson.withValues(alpha: 0.4),
                               width: 1,
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.play_circle_fill_rounded, size: 13, color: Color(0xFFE11D48)),
-                              const SizedBox(width: 4),
+                              Icon(Icons.play_circle_fill_rounded, size: 13, color: sem.emergencyCrimson),
+                              const SizedBox(width: AppSpacing.xxs),
                               Text(
                                 'Video Informativo • ${subtopic.video!.duration} min',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFFE11D48),
+                                  color: sem.emergencyCrimson,
                                 ),
                               ),
                             ],
@@ -1111,23 +1035,20 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.xs),
 
-                // Chip de estado o flecha
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isCompleted
-                        ? const Color(0xFF10B981)
-                        : branch.color.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(12),
+                    color: isCompleted ? AppColors.successColor : sem.actionSoftBg,
+                    borderRadius: AppRadii.tileRadius,
                   ),
                   child: Text(
                     isCompleted ? 'Listo ✅' : 'Estudiar 📖',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
-                      color: isCompleted ? Colors.white : branch.color,
+                      color: isCompleted ? AppColors.surfaceWhite : sem.actionPrimary,
                     ),
                   ),
                 ),
@@ -1157,7 +1078,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         return StatefulBuilder(
           builder: (context, setModalState) {
             final isCompleted = _treeService.isSubtopicCompleted(activeSubtopic.id);
-            final sheetBg = isDark ? const Color(0xFF131F2E) : Colors.white;
+            final sem = context.semantic;
             final nextSubtopic = LearningTopicsCatalog.getNextSubtopic(activeSubtopic.id);
             final previousSubtopic = LearningTopicsCatalog.getPreviousSubtopic(activeSubtopic.id);
             final branchSubtopicIndex = LearningTopicsCatalog.getSubtopicIndexInBranch(activeSubtopic.id);
@@ -1203,25 +1124,23 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             return Container(
               height: MediaQuery.of(context).size.height * 0.90,
               decoration: BoxDecoration(
-                color: sheetBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                color: sem.surfaceCard,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
               ),
               child: Column(
                 children: [
-                  // Tirador táctil superior
                   Container(
                     margin: const EdgeInsets.symmetric(vertical: 10),
                     width: 48,
                     height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.4),
-                      borderRadius: BorderRadius.circular(3),
+                      color: sem.borderHairline,
+                      borderRadius: AppRadii.pillRadius,
                     ),
                   ),
 
-                  // Barra superior de navegación y progreso de la rama
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 2, AppSpacing.md, 6),
                     child: Column(
                       children: [
                         Row(
@@ -1229,15 +1148,13 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                             if (previousSubtopic != null)
                               InkWell(
                                 onTap: goToPreviousSubtopic,
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: AppRadii.inputRadius,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                    ),
+                                    color: sem.surfaceSubtle,
+                                    borderRadius: AppRadii.inputRadius,
+                                    border: Border.all(color: sem.borderHairline),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -1245,7 +1162,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                       Icon(
                                         Icons.chevron_left_rounded,
                                         size: 18,
-                                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                        color: sem.textSecondary,
                                       ),
                                       const SizedBox(width: 2),
                                       Text(
@@ -1253,7 +1170,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                          color: sem.textSecondary,
                                         ),
                                       ),
                                     ],
@@ -1263,13 +1180,12 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                             else
                               const SizedBox(width: 65),
                             const Spacer(),
-                            // Chip de progreso dentro de la rama
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
                               decoration: BoxDecoration(
-                                color: activeBranch.color.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: activeBranch.color.withOpacity(0.3), width: 1.0),
+                                color: activeBranch.color.withValues(alpha: 0.12),
+                                borderRadius: AppRadii.tileRadius,
+                                border: Border.all(color: activeBranch.color.withValues(alpha: 0.35), width: 1.0),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1283,14 +1199,14 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text('•', style: TextStyle(color: activeBranch.color.withOpacity(0.6))),
+                                  Text('•', style: TextStyle(color: activeBranch.color.withValues(alpha: 0.6))),
                                   const SizedBox(width: 6),
-                                  const Text(
+                                  Text(
                                     '⏱️ 1 min',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.grey,
+                                      color: sem.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -1298,30 +1214,23 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                             ),
                             const Spacer(),
                             IconButton(
-                              icon: const Icon(Icons.close_rounded, size: 24),
+                              icon: Icon(Icons.close_rounded, size: 24, color: sem.textSecondary),
                               tooltip: 'Cerrar',
                               onPressed: () => Navigator.pop(context),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        // Mini barra segmentada visual de la rama
+                        const SizedBox(height: AppSpacing.xs),
                         Row(
                           children: List.generate(totalSubtopicsInBranch, (stepIdx) {
                             final isStepDone = stepIdx < branchSubtopicIndex;
-                            final isCurrent = stepIdx == branchSubtopicIndex - 1;
                             return Expanded(
                               child: Container(
                                 height: 3.5,
                                 margin: EdgeInsets.only(right: stepIdx < totalSubtopicsInBranch - 1 ? 5 : 0),
                                 decoration: BoxDecoration(
-                                  color: isStepDone
-                                      ? activeBranch.color
-                                      : (isDark ? const Color(0xFF283A50) : const Color(0xFFE2E8F0)),
+                                  color: isStepDone ? activeBranch.color : sem.borderHairline,
                                   borderRadius: BorderRadius.circular(2),
-                                  boxShadow: isCurrent
-                                      ? [BoxShadow(color: activeBranch.color.withOpacity(0.4), blurRadius: 3)]
-                                      : null,
                                 ),
                               ),
                             );
@@ -1331,21 +1240,20 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     ),
                   ),
 
-                  // Fila de título de la lección
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 6, AppSpacing.md, 10),
                     child: Row(
                       children: [
                         Container(
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: activeBranch.color.withOpacity(0.15),
+                            color: activeBranch.color.withValues(alpha: 0.14),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(activeSubtopic.icon, color: activeBranch.color, size: 24),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1360,9 +1268,11 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               ),
                               Text(
                                 activeSubtopic.title,
-                                style: const TextStyle(
+                                style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             ],
@@ -1370,24 +1280,24 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         ),
                         if (isCompleted)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
                             margin: const EdgeInsets.only(left: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF10B981), width: 1.2),
+                              color: sem.foundEmerald.withValues(alpha: 0.14),
+                              borderRadius: AppRadii.inputRadius,
+                              border: Border.all(color: sem.foundEmerald, width: 1.2),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 16),
-                                SizedBox(width: 4),
+                                Icon(Icons.verified_rounded, color: sem.foundEmerald, size: 16),
+                                const SizedBox(width: AppSpacing.xxs),
                                 Text(
                                   'Dominado',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF10B981),
+                                    color: sem.foundEmerald,
                                   ),
                                 ),
                               ],
@@ -1397,21 +1307,19 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     ),
                   ),
 
-                  const Divider(height: 1),
+                  Divider(height: 1, color: sem.borderHairline),
 
-                  // Contenido didáctico scrollable con tipografía grande y cómoda
                   Expanded(
                     child: ListView(
                       controller: modalScrollController,
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xxl),
                       children: [
-                        // Tarjeta 1: La Idea Clave
                         Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
-                            color: activeBranch.color.withOpacity(isDark ? 0.12 : 0.07),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: activeBranch.color.withOpacity(0.3), width: 1.2),
+                            color: activeBranch.color.withValues(alpha: isDark ? 0.12 : 0.07),
+                            borderRadius: AppRadii.heroRadius,
+                            border: Border.all(color: activeBranch.color.withValues(alpha: 0.35), width: 1.2),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1424,7 +1332,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: sem.textPrimary,
                                     height: 1.35,
                                   ),
                                 ),
@@ -1433,7 +1341,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           ),
                         ),
 
-                        // Tarjeta de Video Explicativo Oficial (si el subtema cuenta con video PNP)
                         if (activeSubtopic.hasVideo) ...[
                           const SizedBox(height: 18),
                           _buildOfficialVideoCard(activeSubtopic.video!, isDark),
@@ -1441,60 +1348,57 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
                         const SizedBox(height: 18),
 
-                        // Tarjeta 2: Explicación completa oficial
                         Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F1824) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isDark ? const Color(0xFF223246) : const Color(0xFFE2E8F0),
-                            ),
+                            color: sem.surfaceSubtle,
+                            borderRadius: AppRadii.modalRadius,
+                            border: Border.all(color: sem.borderHairline),
                           ),
                           child: Text(
                             activeSubtopic.fullContent,
                             style: TextStyle(
                               fontSize: 15.5,
                               height: 1.55,
-                              color: isDark ? Colors.white : const Color(0xFF1E293B),
+                              color: sem.textPrimary,
                             ),
                           ),
                         ),
 
                         const SizedBox(height: 18),
 
-                        // Tarjeta 3: Consejo de Oro para la Familia
                         Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFF59E0B), width: 1.2),
+                            color: sem.execNoteBg,
+                            borderRadius: AppRadii.heroRadius,
+                            border: Border.all(color: sem.execNoteBorder, width: 1.2),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.lightbulb_rounded, color: Color(0xFFB45309), size: 24),
+                              Icon(Icons.lightbulb_rounded, color: sem.goldAccent, size: 24),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Regla de Oro para la Familia:',
                                       style: TextStyle(
+                                        fontFamily: AppTheme.displayFontFamily,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w900,
-                                        color: Color(0xFF78350F),
+                                        color: sem.textPrimary,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: AppSpacing.xxs),
                                     Text(
                                       activeSubtopic.audienceTip,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 14.5,
                                         height: 1.45,
-                                        color: Color(0xFF92400E),
+                                        color: sem.textSecondary,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1505,7 +1409,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           ),
                         ),
 
-                        // Tarjeta de Integración y Promoción del Módulo de la App
                         if (activeSubtopic.relatedAppModuleTab != null && activeSubtopic.relatedAppModuleLabel != null) ...[
                           const SizedBox(height: 18),
                           _buildAppModulePromoCard(
@@ -1518,9 +1421,8 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           ),
                         ],
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
 
-                        // Tarjeta 4: El Mini-Reto Didáctico
                         _buildInteractiveTriviaBox(
                           activeSubtopic,
                           isDark,
@@ -1530,7 +1432,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           modalScrollController,
                         ),
 
-                        // Navegación rápida inferior
                         const SizedBox(height: 18),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1569,28 +1470,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
   Widget _buildOfficialVideoCard(EducationalVideo video, bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-              : [const Color(0xFF0F172A), const Color(0xFF1E293B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.modalRadius,
         border: Border.all(
-          color: video.color.withOpacity(0.7),
-          width: 1.5,
+          color: AppColors.goldSoftBorder,
+          width: 1.4,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: video.color.withOpacity(0.25),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1599,31 +1488,31 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: video.color.withOpacity(0.2),
+                    color: AppColors.accentColor.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
-                    border: Border.all(color: video.color.withOpacity(0.6), width: 1.2),
+                    border: Border.all(color: AppColors.goldSoftBorder, width: 1.2),
                   ),
-                  child: Icon(video.icon, color: Colors.white, size: 22),
+                  child: Icon(video.icon, color: AppColors.goldLight, size: 22),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
                         spacing: 6,
-                        runSpacing: 4,
+                        runSpacing: AppSpacing.xxs,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppColors.errorColor,
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
                             ),
                             child: const Text(
                               'GUÍA EN VIDEO',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.surfaceWhite,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 9.5,
                                 letterSpacing: 0.5,
@@ -1633,18 +1522,18 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.18),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppColors.surfaceWhite.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(video.orientationIcon, size: 11, color: Colors.white),
-                                const SizedBox(width: 4),
+                                Icon(video.orientationIcon, size: 11, color: AppColors.goldLight),
+                                const SizedBox(width: AppSpacing.xxs),
                                 Text(
                                   '${video.duration} min • ${video.orientationLabel}',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.surfaceWhite,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 10,
                                   ),
@@ -1658,7 +1547,8 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       Text(
                         video.title,
                         style: const TextStyle(
-                          color: Colors.white,
+                          fontFamily: AppTheme.displayFontFamily,
+                          color: AppColors.surfaceWhite,
                           fontWeight: FontWeight.w900,
                           fontSize: 16.5,
                         ),
@@ -1671,8 +1561,8 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             const SizedBox(height: 10),
             Text(
               video.description,
-              style: TextStyle(
-                color: Colors.white.withOpacity(0.85),
+              style: const TextStyle(
+                color: AppColors.sidebarMutedFg,
                 fontSize: 13,
                 height: 1.35,
               ),
@@ -1689,7 +1579,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     ),
                   );
                 },
-                icon: const Icon(Icons.play_arrow_rounded, size: 24, color: Colors.white),
+                icon: const Icon(Icons.play_arrow_rounded, size: 24),
                 label: Text(
                   'Ver Video Explicativo (${video.duration} min)',
                   style: const TextStyle(
@@ -1698,13 +1588,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     letterSpacing: 0.2,
                   ),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: video.color,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 3,
-                ),
+                style: AppButtonStyles.goldButtonStyle,
               ),
             ),
           ],
@@ -1719,27 +1603,13 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     bool isDark,
     VoidCallback onGoToModule,
   ) {
-    const modColor = Color(0xFF4F46E5);
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E1B4B), const Color(0xFF0F172A)]
-              : [const Color(0xFFEEF2FF), const Color(0xFFE0E7FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF818CF8), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: modColor.withOpacity(0.15),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        gradient: AppColors.policeCardGradient,
+        borderRadius: AppRadii.modalRadius,
+        border: Border.all(color: AppColors.goldSoftBorder, width: 1.4),
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1749,23 +1619,17 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: modColor,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: modColor.withOpacity(0.3),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: AppColors.accentColor.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
                 child: Icon(
                   subtopic.relatedAppModuleIcon ?? Icons.rocket_launch_rounded,
-                  color: Colors.white,
+                  color: AppColors.goldLight,
                   size: 22,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1776,16 +1640,17 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         fontSize: 11.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
-                        color: Color(0xFF4338CA),
+                        color: AppColors.goldLight,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtopic.relatedAppModuleLabel ?? 'Conocer Módulo',
-                      style: TextStyle(
+                      style: const TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
                         fontSize: 15.5,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF1E1B4B),
+                        color: AppColors.surfaceWhite,
                       ),
                     ),
                   ],
@@ -1794,12 +1659,12 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             ],
           ),
           const SizedBox(height: 10),
-          Text(
+          const Text(
             'Pon en práctica esta lección de inmediato en la aplicación. Toca el botón para ir directamente al módulo sin rodeos:',
             style: TextStyle(
               fontSize: 13.5,
               height: 1.4,
-              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+              color: AppColors.sidebarMutedFg,
             ),
           ),
           const SizedBox(height: 14),
@@ -1812,13 +1677,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 'Ir a ${subtopic.relatedAppModuleLabel} ➔',
                 style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: modColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 2,
-              ),
+              style: AppButtonStyles.goldButtonStyle,
             ),
           ),
         ],
@@ -1826,7 +1685,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     );
   }
 
-  /// Caja interactiva de la Mini-Trivia con tipografía amplia, auto-scroll al feedback y opción de continuar
+  /// Caja interactiva de la Mini-Trivia
   Widget _buildInteractiveTriviaBox(
     LearningSubtopic subtopic,
     bool isDark,
@@ -1838,47 +1697,42 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
     final trivia = subtopic.trivia;
     final selectedOption = _answeredTrivias[subtopic.id];
     final isAlreadyCompleted = _treeService.isSubtopicCompleted(subtopic.id);
+    final sem = context.semantic;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F1B2A) : const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(20),
+        color: sem.surfaceSubtle,
+        borderRadius: AppRadii.modalRadius,
         border: Border.all(
-          color: const Color(0xFF3B82F6).withOpacity(0.5),
-          width: 1.5,
+          color: sem.borderHairline,
+          width: 1.2,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Insignia del reto
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3B82F6),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.sidebarTop,
+                  borderRadius: AppRadii.badgeRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.quiz_rounded, size: 16, color: Colors.white),
+                    Icon(Icons.quiz_rounded, size: 16, color: AppColors.goldLight),
                     SizedBox(width: 6),
                     Text(
                       'MINI-RETO DIDÁCTICO',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: AppColors.goldLight,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -1887,16 +1741,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
               ),
               const Spacer(),
               if (isAlreadyCompleted)
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20),
-                    SizedBox(width: 4),
+                    Icon(Icons.check_circle_rounded, color: sem.foundEmerald, size: 20),
+                    const SizedBox(width: AppSpacing.xxs),
                     Text(
                       'Hoja Florecida',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF10B981),
+                        color: sem.foundEmerald,
                       ),
                     ),
                   ],
@@ -1904,45 +1758,44 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             ],
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
 
-          // Pregunta grande y nítida
           Text(
             trivia.question,
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 16.5,
               fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: sem.textPrimary,
               height: 1.35,
             ),
           ),
 
           const SizedBox(height: 14),
 
-          // Opciones de respuesta en botones anchos y legibles
           ...List.generate(trivia.options.length, (optIndex) {
             final optText = trivia.options[optIndex];
             final isSelected = selectedOption == optIndex;
             final isCorrect = optIndex == trivia.correctOptionIndex;
 
-            Color btnBg = isDark ? const Color(0xFF152334) : Colors.white;
-            Color borderCol = isDark ? const Color(0xFF283A50) : const Color(0xFFCBD5E1);
-            Color textCol = isDark ? Colors.white : const Color(0xFF1E293B);
+            Color btnBg = sem.surfaceCard;
+            Color borderCol = sem.borderHairline;
+            Color textCol = sem.textPrimary;
 
             if (selectedOption != null) {
               if (isCorrect) {
-                btnBg = const Color(0xFF10B981).withOpacity(0.2);
-                borderCol = const Color(0xFF10B981);
-                textCol = const Color(0xFF10B981);
+                btnBg = sem.foundEmerald.withValues(alpha: 0.16);
+                borderCol = sem.foundEmerald;
+                textCol = sem.foundEmerald;
               } else if (isSelected) {
-                btnBg = const Color(0xFFEF4444).withOpacity(0.18);
-                borderCol = const Color(0xFFEF4444);
-                textCol = const Color(0xFFEF4444);
+                btnBg = sem.emergencyCrimson.withValues(alpha: 0.15);
+                borderCol = sem.emergencyCrimson;
+                textCol = sem.emergencyCrimson;
               }
             }
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: InkWell(
                 onTap: () async {
                   setModalState(() {
@@ -1965,7 +1818,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     HapticFeedback.heavyImpact();
                   }
 
-                  // Auto-scroll fluido hacia abajo para mostrar de inmediato el botón Continuar
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (modalScrollController.hasClients) {
                       modalScrollController.animateTo(
@@ -1976,13 +1828,13 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                     }
                   });
                 },
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.tileRadius,
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: btnBg,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.tileRadius,
                     border: Border.all(color: borderCol, width: 1.3),
                   ),
                   child: Row(
@@ -1993,26 +1845,28 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(color: borderCol, width: 1.5),
-                          color: isSelected ? borderCol : (selectedOption != null && isCorrect ? const Color(0xFF10B981) : Colors.transparent),
+                          color: isSelected
+                              ? borderCol
+                              : (selectedOption != null && isCorrect ? sem.foundEmerald : Colors.transparent),
                         ),
                         child: Center(
                           child: (selectedOption != null && (isCorrect || isSelected))
                               ? Icon(
                                   isCorrect ? Icons.check_rounded : Icons.close_rounded,
                                   size: 16,
-                                  color: Colors.white,
+                                  color: AppColors.surfaceWhite,
                                 )
                               : Text(
                                   String.fromCharCode(65 + optIndex),
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
-                                    color: isSelected ? Colors.white : borderCol,
+                                    color: isSelected ? AppColors.surfaceWhite : sem.textSecondary,
                                   ),
                                 ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(
                           optText,
@@ -2031,30 +1885,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             );
           }),
 
-          // Explicación de retroalimentación y botón para continuar
           if (selectedOption != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             if (selectedOption == trivia.correctOptionIndex) ...[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [const Color(0xFF064E3B).withOpacity(0.4), const Color(0xFF0F172A)]
-                        : [const Color(0xFFD1FAE5), const Color(0xFFECFDF5)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF10B981), width: 1.6),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF10B981).withOpacity(0.2),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: sem.foundEmerald.withValues(alpha: isDark ? 0.16 : 0.10),
+                  borderRadius: AppRadii.heroRadius,
+                  border: Border.all(color: sem.foundEmerald, width: 1.4),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2063,11 +1903,11 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       children: [
                         Container(
                           padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
+                          decoration: BoxDecoration(
+                            color: sem.foundEmerald,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
+                          child: const Icon(Icons.check_rounded, color: AppColors.surfaceWhite, size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2080,15 +1920,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                   fontSize: 12,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.5,
-                                  color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                                  color: sem.foundEmerald,
                                 ),
                               ),
                               Text(
                                 '¡Hoja dominada y añadida a tu progreso!',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             ],
@@ -2102,17 +1943,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.45,
-                        color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
+                        color: sem.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.md),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         onPressed: onNext,
                         icon: Icon(
                           hasNext ? Icons.arrow_forward_rounded : Icons.emoji_events_rounded,
-                          color: Colors.white,
                           size: 20,
                         ),
                         label: Text(
@@ -2120,11 +1960,11 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                           style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
+                          backgroundColor: AppColors.successColor,
+                          foregroundColor: AppColors.surfaceWhite,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 3,
+                          shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+                          elevation: 0,
                         ),
                       ),
                     ),
@@ -2134,11 +1974,11 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             ] else ...[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF2A1215) : const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEF4444), width: 1.4),
+                  color: sem.emergencyCrimson.withValues(alpha: isDark ? 0.16 : 0.08),
+                  borderRadius: AppRadii.heroRadius,
+                  border: Border.all(color: sem.emergencyCrimson, width: 1.4),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2147,11 +1987,11 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       children: [
                         Container(
                           padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEF4444),
+                          decoration: BoxDecoration(
+                            color: sem.emergencyCrimson,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.priority_high_rounded, color: Colors.white, size: 18),
+                          child: const Icon(Icons.priority_high_rounded, color: AppColors.surfaceWhite, size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2164,15 +2004,16 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                   fontSize: 12,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.5,
-                                  color: isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
+                                  color: sem.emergencyCrimson,
                                 ),
                               ),
                               Text(
                                 'La respuesta correcta era la opción ${String.fromCharCode(65 + trivia.correctOptionIndex)}',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             ],
@@ -2186,7 +2027,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.45,
-                        color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF475569),
+                        color: sem.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -2204,12 +2045,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                             },
                             icon: const Icon(Icons.refresh_rounded, size: 18),
                             label: const Text('Reintentar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: isDark ? Colors.white38 : const Color(0xFF94A3B8), width: 1.2),
-                              foregroundColor: isDark ? Colors.white70 : const Color(0xFF475569),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
+                            style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -2221,12 +2057,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               hasNext ? 'Avanzar ➔' : 'Medallas 🏆',
                               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF00A884),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
+                            style: AppButtonStyles.primaryButtonStyle,
                           ),
                         ),
                       ],
@@ -2237,7 +2068,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             ],
           ],
 
-          // Si ya estaba completado y no se ha respondido en esta sesión, dar la opción de avanzar directamente
           if (isAlreadyCompleted && selectedOption == null) ...[
             const SizedBox(height: 14),
             SizedBox(
@@ -2247,21 +2077,17 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                 icon: Icon(
                   hasNext ? Icons.arrow_forward_rounded : Icons.emoji_events_rounded,
                   size: 18,
-                  color: const Color(0xFF00A884),
+                  color: sem.actionPrimary,
                 ),
                 label: Text(
                   hasNext ? 'Continuar al siguiente tema ➔' : 'Ver Medallas del Árbol 🏆',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF00A884),
+                    color: sem.actionPrimary,
                   ),
                 ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF00A884), width: 1.5),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
+                style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
               ),
             ),
           ],
@@ -2272,7 +2098,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
 
   /// Reto Express Aleatorio del Día
   void _startDailyQuickQuiz() {
-    // Buscar un subtema aún no completado
     LearningSubtopic? candidate;
     LearningBranch? candidateBranch;
 
@@ -2287,7 +2112,6 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
       if (candidate != null) break;
     }
 
-    // Si ya completó todos, elegir uno al azar para repasar
     if (candidate == null) {
       final rand = math.Random();
       final b = LearningTopicsCatalog.branches[rand.nextInt(LearningTopicsCatalog.branches.length)];
@@ -2305,20 +2129,20 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.park_rounded, color: Colors.white, size: 24),
-            const SizedBox(width: 12),
+            const Icon(Icons.park_rounded, color: AppColors.surfaceWhite, size: 24),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 '¡Hoja florecida! "${subtopic.title}" dominada (${_treeService.overallProgressPercentageString} del Árbol)',
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.surfaceWhite),
               ),
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF059669),
+        backgroundColor: AppColors.successColor,
         duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
       ),
     );
   }
@@ -2333,7 +2157,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         'target': 7,
         'unlocked': completed >= 1,
         'icon': Icons.military_tech_rounded,
-        'color': const Color(0xFFCD7F32), // Bronce
+        'color': AppColors.kpiTerracotta,
       },
       {
         'title': 'Defensor Familiar 🥈',
@@ -2341,7 +2165,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         'target': 18,
         'unlocked': completed >= 8,
         'icon': Icons.shield_rounded,
-        'color': const Color(0xFF94A3B8), // Plata
+        'color': AppColors.kpiSlateNavy,
       },
       {
         'title': 'Guardián Comunitario 🥇',
@@ -2349,7 +2173,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         'target': 27,
         'unlocked': completed >= 19,
         'icon': Icons.emoji_events_rounded,
-        'color': const Color(0xFFF59E0B), // Oro
+        'color': AppColors.goldLight,
       },
       {
         'title': 'Maestro Protector Alerta Desaparecidos 👑',
@@ -2357,7 +2181,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
         'target': 28,
         'unlocked': completed == 28,
         'icon': Icons.workspace_premium_rounded,
-        'color': const Color(0xFF10B981), // Esmeralda corona
+        'color': AppColors.successColor,
       },
     ];
 
@@ -2366,64 +2190,69 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        final bg = isDark ? const Color(0xFF131F2E) : Colors.white;
+        final sem = context.semantic;
 
         return Container(
           height: MediaQuery.of(context).size.height * 0.75,
           decoration: BoxDecoration(
-            color: bg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            color: sem.surfaceCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
           ),
           child: Column(
             children: [
               Container(
-                margin: const EdgeInsets.symmetric(vertical: 12),
+                margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 width: 48,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(3),
+                  color: sem.borderHairline,
+                  borderRadius: AppRadii.pillRadius,
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
                 child: Row(
                   children: [
-                    const Icon(Icons.emoji_events_rounded, color: Color(0xFFF59E0B), size: 28),
+                    Icon(Icons.emoji_events_rounded, color: sem.goldAccent, size: 28),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Salón de Medallas Cívicas',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: sem.textPrimary,
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      icon: Icon(Icons.close_rounded, color: sem.textSecondary),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: sem.borderHairline),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   children: [
                     ...medals.map((m) {
                       final isUnlocked = m['unlocked'] as bool;
                       final col = m['color'] as Color;
 
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
+                        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        padding: const EdgeInsets.all(AppSpacing.md),
                         decoration: BoxDecoration(
                           color: isUnlocked
-                              ? col.withOpacity(isDark ? 0.15 : 0.08)
-                              : (isDark ? const Color(0xFF192534) : const Color(0xFFF1F5F9)),
-                          borderRadius: BorderRadius.circular(16),
+                              ? col.withValues(alpha: isDark ? 0.14 : 0.08)
+                              : sem.surfaceSubtle,
+                          borderRadius: AppRadii.heroRadius,
                           border: Border.all(
-                            color: isUnlocked ? col : (isDark ? const Color(0xFF2A3A4D) : const Color(0xFFCBD5E1)),
-                            width: isUnlocked ? 1.6 : 1.0,
+                            color: isUnlocked ? col : sem.borderHairline,
+                            width: isUnlocked ? 1.5 : AppBorders.hairline,
                           ),
                         ),
                         child: Row(
@@ -2433,12 +2262,12 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: isUnlocked ? col.withOpacity(0.25) : Colors.grey.withOpacity(0.2),
+                                color: isUnlocked ? col.withValues(alpha: 0.22) : sem.borderHairline,
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 isUnlocked ? (m['icon'] as IconData) : Icons.lock_rounded,
-                                color: isUnlocked ? col : Colors.grey,
+                                color: isUnlocked ? col : sem.textMuted,
                                 size: 24,
                               ),
                             ),
@@ -2453,26 +2282,25 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                         child: Text(
                                           m['title'] as String,
                                           style: TextStyle(
+                                            fontFamily: AppTheme.displayFontFamily,
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: isUnlocked
-                                                ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                                : Colors.grey,
+                                            color: isUnlocked ? sem.textPrimary : sem.textMuted,
                                           ),
                                         ),
                                       ),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: isUnlocked ? col : Colors.grey.withOpacity(0.4),
-                                          borderRadius: BorderRadius.circular(10),
+                                          color: isUnlocked ? col : sem.textMuted.withValues(alpha: 0.35),
+                                          borderRadius: AppRadii.inputRadius,
                                         ),
                                         child: Text(
                                           isUnlocked ? 'DESBLOQUEADO' : 'BLOQUEADO',
                                           style: const TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
-                                            color: Colors.white,
+                                            color: AppColors.surfaceWhite,
                                           ),
                                         ),
                                       ),
@@ -2484,7 +2312,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                                     style: TextStyle(
                                       fontSize: 13.5,
                                       height: 1.35,
-                                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                      color: sem.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -2502,12 +2330,7 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                       },
                       icon: const Icon(Icons.share_rounded, size: 18),
                       label: const Text('Compartir mi rango con mi familia'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00A884),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                      style: AppButtonStyles.primaryButtonStyle,
                     ),
                   ],
                 ),
@@ -2539,61 +2362,84 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
   void _confirmResetProgress() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Reiniciar Guías Educativas?'),
-        content: const Text(
-          'Se restablecerán los temas completados para que puedas volver a leer y responder los mini-retos desde cero.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+      builder: (context) {
+        final sem = context.semantic;
+        return AlertDialog(
+          backgroundColor: sem.surfaceCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadii.modalRadius,
+            side: BorderSide(color: sem.borderHairline),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () async {
-              Navigator.pop(context);
-              await _treeService.resetProgress();
-              setState(() {
-                _answeredTrivias.clear();
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Progreso reiniciado exitosamente.')),
-              );
-            },
-            child: const Text('Reiniciar', style: TextStyle(color: Colors.white)),
+          title: Text(
+            '¿Reiniciar Guías Educativas?',
+            style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
+              fontWeight: FontWeight.w800,
+              color: sem.textPrimary,
+            ),
           ),
-        ],
-      ),
+          content: Text(
+            'Se restablecerán los temas completados para que puedas volver a leer y responder los mini-retos desde cero.',
+            style: TextStyle(color: sem.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text('Cancelar', style: TextStyle(color: sem.textSecondary)),
+            ),
+            ElevatedButton(
+              style: AppButtonStyles.dangerButtonStyle,
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(this.context);
+                Navigator.pop(context);
+                await _treeService.resetProgress();
+                if (!mounted) return;
+                setState(() {
+                  _answeredTrivias.clear();
+                });
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: const Text('Progreso reiniciado exitosamente.'),
+                    backgroundColor: AppColors.sidebarTop,
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
+                  ),
+                );
+              },
+              child: const Text('Reiniciar'),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// Pie de Página Pedagógico Oficial con Accesos Rápidos
-  Widget _buildPedagogicalFooter(bool isDark) {
+  Widget _buildPedagogicalFooter(AppSemanticTheme sem, bool isDark) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131F2E) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? const Color(0xFF223246) : const Color(0xFFE2E8F0),
-        ),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.modalRadius,
+        border: Border.all(color: sem.borderHairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.school_rounded, color: Color(0xFF00A884), size: 24),
+              Icon(Icons.school_rounded, color: sem.goldAccent, size: 24),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Recursos y Marco Normativo Oficial',
+                  'Recursos y Marco Normativo Público',
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: sem.textPrimary,
                   ),
                 ),
               ),
@@ -2605,24 +2451,25 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
             style: TextStyle(
               fontSize: 13,
               height: 1.45,
-              color: isDark ? Colors.white70 : const Color(0xFF64748B),
+              color: sem.textSecondary,
             ),
           ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
+          const SizedBox(height: AppSpacing.md),
+          Divider(height: 1, color: sem.borderHairline),
           const SizedBox(height: 14),
 
-          // Enlaces rápidos oficiales
           Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
-              // 1. Tutorial Paso a Paso
               ActionChip(
-                avatar: const Icon(Icons.menu_book_rounded, size: 16, color: Color(0xFF0D9488)),
-                label: const Text('Tutorial Paso a Paso', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                backgroundColor: isDark ? const Color(0xFF1A2B3C) : const Color(0xFFCCFBF1),
-                side: BorderSide(color: const Color(0xFF0D9488).withOpacity(0.4)),
+                avatar: Icon(Icons.menu_book_rounded, size: 16, color: sem.goldAccent),
+                label: Text(
+                  'Tutorial Paso a Paso',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: sem.textPrimary),
+                ),
+                backgroundColor: sem.surfaceSubtle,
+                side: BorderSide(color: sem.borderHairline),
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -2630,24 +2477,28 @@ class _CitizenAiChatScreenState extends State<CitizenAiChatScreen> with TickerPr
                   );
                 },
               ),
-              // 2. Portal Nacional de Búsqueda
               ActionChip(
-                avatar: const Icon(Icons.language_rounded, size: 16, color: Color(0xFF2563EB)),
-                label: const Text('Portal de Desaparecidos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFDBEAFE),
-                side: BorderSide(color: const Color(0xFF2563EB).withOpacity(0.4)),
+                avatar: Icon(Icons.language_rounded, size: 16, color: sem.actionPrimary),
+                label: Text(
+                  'Portal de Desaparecidos',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: sem.textPrimary),
+                ),
+                backgroundColor: sem.actionSoftBg,
+                side: BorderSide(color: sem.actionPrimary.withValues(alpha: 0.35)),
                 onPressed: () {
                   _launchExternalUrl(
                     'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/desaparecidos_menor_mujer_hombre',
                   );
                 },
               ),
-              // 3. Línea 114 PNP
               ActionChip(
-                avatar: const Icon(Icons.phone_in_talk_rounded, size: 16, color: Color(0xFFDC2626)),
-                label: const Text('Línea 114 (24/7)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                backgroundColor: isDark ? const Color(0xFF2E191C) : const Color(0xFFFEE2E2),
-                side: BorderSide(color: const Color(0xFFDC2626).withOpacity(0.4)),
+                avatar: Icon(Icons.phone_in_talk_rounded, size: 16, color: sem.emergencyCrimson),
+                label: Text(
+                  'Línea 114 (24/7)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: sem.emergencyCrimson),
+                ),
+                backgroundColor: sem.emergencyCrimson.withValues(alpha: 0.1),
+                side: BorderSide(color: sem.emergencyCrimson.withValues(alpha: 0.35)),
                 onPressed: () => _launchPhoneCall('114'),
               ),
             ],

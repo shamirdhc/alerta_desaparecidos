@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../../common/styles/styles.dart';
 import '../view_models/manage_found_view_model.dart';
 import '../view_models/police_manage_missing_view_model.dart';
 import '../../../injection.dart' as di;
@@ -52,6 +53,7 @@ class _ManageReportsSelectionScreenState
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -61,297 +63,315 @@ class _ManageReportsSelectionScreenState
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0D1B2A),
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0D1B2A), Color(0xFF1B263B), Color(0xFF415A77)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.0, 0.6, 1.0],
+        backgroundColor: sem.canvasBg,
+        body: Column(
+          children: [
+            _buildModernAppBar(context),
+            Expanded(
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: SlideTransition(
+                  position: _slideAnimation,
+                  child: _buildSelectionContent(context),
+                ),
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModernAppBar(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: AppColors.policeHeroGradient,
+        border: Border(
+          bottom: BorderSide(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildModernAppBar(),
-                Expanded(
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: _buildSelectionContent(),
-                    ),
+          child: Row(
+            children: [
+              InkWell(
+                onTap: () => Navigator.of(context).maybePop(),
+                borderRadius: AppRadii.inputRadius,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: AppRadii.inputRadius,
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                  ),
+                  child: const FaIcon(
+                    FontAwesomeIcons.arrowLeft,
+                    color: Colors.white,
+                    size: 18,
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'GESTIÓN DE REPORTES',
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    Text(
+                      'Seleccione el tipo de gestión',
+                      style: TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.goldLight.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.inputRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
+                ),
+                child: const FaIcon(
+                  FontAwesomeIcons.folderOpen,
+                  color: AppColors.goldLight,
+                  size: 18,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _buildModernAppBar() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF415A77), Color(0xFF778DA9)],
-                ),
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: const FaIcon(
-                FontAwesomeIcons.arrowLeft,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'GESTIÓN DE REPORTES',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const Text(
-                  'Seleccione el tipo de gestión',
-                  style: TextStyle(
-                    color: Color(0xFF778DA9),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.2),
-                width: 1,
-              ),
-            ),
-            child: const FaIcon(
-              FontAwesomeIcons.folderOpen,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildSelectionContent(BuildContext context) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-  Widget _buildSelectionContent() {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          const SizedBox(height: 40),
-
-          // Título principal
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.1),
-                width: 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                const FaIcon(
-                  FontAwesomeIcons.clipboardList,
-                  color: Color(0xFF778DA9),
-                  size: 48,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Cabecera ejecutiva
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  gradient: AppColors.policeHeroGradient,
+                  borderRadius: AppRadii.heroRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
+                  boxShadow: AppShadows.hero(isDark: isDark),
                 ),
-                const SizedBox(height: 16),
-                const Text(
-                  'CENTRO DE GESTIÓN',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.5,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Herramientas profesionales para la gestión policial de casos',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 40),
-
-          // Opciones de gestión
-          Expanded(
-            child: Column(
-              children: [
-                _buildManagementOption(
-                  title: 'GESTIONAR\nDESAPARECIDOS',
-                  subtitle: 'Control y seguimiento de casos activos',
-                  icon: FontAwesomeIcons.userMinus,
-                  color: const Color(0xFFE74C3C),
-                  onTap: () => _navigateToManageMissing(),
-                ),
-
-                const SizedBox(height: 20),
-
-                _buildManagementOption(
-                  title: 'GESTIONAR\nENCONTRADOS',
-                  subtitle: 'Administración de casos resueltos',
-                  icon: FontAwesomeIcons.userCheck,
-                  color: const Color(0xFF27AE60),
-                  onTap: () => _navigateToManageFound(),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // Información adicional
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF457B9D).withOpacity(0.2),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                color: const Color(0xFF457B9D).withOpacity(0.3),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                const FaIcon(
-                  FontAwesomeIcons.infoCircle,
-                  color: Color(0xFF457B9D),
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Acceso a herramientas especializadas para la gestión policial de casos',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w400,
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldLight.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.goldSoftBorder),
+                      ),
+                      child: const FaIcon(
+                        FontAwesomeIcons.clipboardList,
+                        color: AppColors.goldLight,
+                        size: 32,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
+                      'CENTRO DE GESTIÓN',
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Herramientas profesionales para la gestión policial de casos',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+
+              // Opciones de gestión
+              _buildManagementOption(
+                context,
+                title: 'GESTIONAR\nDESAPARECIDOS',
+                subtitle: 'Control y seguimiento de casos activos',
+                icon: FontAwesomeIcons.userMinus,
+                accentColor: sem.emergencyCrimson,
+                onTap: () => _navigateToManageMissing(),
+              ),
+
+              const SizedBox(height: AppSpacing.md),
+
+              _buildManagementOption(
+                context,
+                title: 'GESTIONAR\nENCONTRADOS',
+                subtitle: 'Administración de casos resueltos',
+                icon: FontAwesomeIcons.userCheck,
+                accentColor: sem.foundEmerald,
+                onTap: () => _navigateToManageFound(),
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+
+              // Información adicional
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: sem.execNoteBg,
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(color: sem.execNoteBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: sem.eyebrowGold,
+                      size: 20,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Acceso a herramientas especializadas para la gestión policial de casos',
+                        style: TextStyle(
+                          color: sem.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildManagementOption({
+  Widget _buildManagementOption(
+    BuildContext context, {
     required String title,
     required String subtitle,
     required IconData icon,
-    required Color color,
+    required Color accentColor,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [color.withOpacity(0.8), color.withOpacity(0.6)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.heroRadius,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.heroRadius,
+            border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: color.withOpacity(0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.hero - 1),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(15),
+                border: Border(
+                  top: BorderSide(color: accentColor, width: AppBorders.activeStripe),
+                ),
               ),
-              child: FaIcon(icon, color: Colors.white, size: 32),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.12),
+                      borderRadius: AppRadii.cardRadius,
+                      border: Border.all(color: accentColor.withValues(alpha: 0.25)),
+                    ),
+                    child: FaIcon(icon, color: accentColor, size: 28),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: sem.textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: sem.textSecondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.9),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.1),
+                      borderRadius: AppRadii.badgeRadius,
+                    ),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      color: accentColor,
+                      size: 22,
                     ),
                   ),
                 ],
               ),
             ),
-            const FaIcon(
-              FontAwesomeIcons.chevronRight,
-              color: Colors.white,
-              size: 20,
-            ),
-          ],
+          ),
         ),
       ),
     );

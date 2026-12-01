@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../domain/entities/policia.dart';
+import '../../services/session_service.dart';
+import '../../core/security/police_claim_sync.dart';
 
+import '../../core/utils/app_logger.dart';
 abstract class PoliciaRemoteDataSource {
   Future<List<Policia>> getAllPolicias();
   Future<Policia?> getPoliciaById(String uid);
@@ -58,20 +61,20 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
   Future<Policia?> getCurrentPolicia() async {
     try {
       final user = _auth.currentUser;
-      print('🔍 [DEBUG] Usuario actual: ${user?.uid}');
-      print('🔍 [DEBUG] Teléfono del usuario: ${user?.phoneNumber}');
-      print('🔍 [DEBUG] Email del usuario: ${user?.email}');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Usuario actual: ${user?.uid}');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Teléfono del usuario: ${user?.phoneNumber}');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Email del usuario: ${user?.email}');
       
       if (user == null) {
-        print('❌ [DEBUG] No hay usuario autenticado');
+        AppLogger.error('PoliciaRemoteDataSource', '❌ [DEBUG] No hay usuario autenticado');
         return null;
       }
 
       final email = (user.email ?? '').trim().toLowerCase();
 
-      // 0. Superadmin exclusivo por correo
-      if (email == 'shamirdhc2022@gmail.com') {
-        print('⭐ [SUPERADMIN] Acceso otorgado a Superadmin: $email');
+      // 0. Superadmin exclusivo (Custom Claim o correo autorizado)
+      if (await SessionService.isSuperAdminUser(user)) {
+        AppLogger.debug('PoliciaRemoteDataSource', '⭐ [SUPERADMIN] Acceso otorgado a Superadmin: $email');
         // Buscar documento en policias si existe
         final directDoc = await _firestore.collection('policias').doc(user.uid).get();
         if (directDoc.exists && directDoc.data() != null) {
@@ -106,7 +109,7 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
       final directDoc = await _firestore.collection('policias').doc(user.uid).get();
       if (directDoc.exists && directDoc.data() != null) {
         final data = directDoc.data()!;
-        print('🔍 [DEBUG] Policía encontrado directamente por UID: ${data['nombre']}');
+        AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Policía encontrado directamente por UID: ${data['nombre']}');
         return Policia.fromMap({...data, 'uid': directDoc.id});
       }
 
@@ -120,7 +123,7 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
         if (emailQuery.docs.isNotEmpty) {
           final doc = emailQuery.docs.first;
           final data = doc.data();
-          print('🔍 [DEBUG] Policía encontrado por email: ${data['nombre']}');
+          AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Policía encontrado por email: ${data['nombre']}');
           return Policia.fromMap({...data, 'uid': doc.id});
         }
       }
@@ -136,17 +139,18 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
         if (querySnapshot.docs.isNotEmpty) {
           final doc = querySnapshot.docs.first;
           final data = doc.data();
-          print('🔍 [DEBUG] Policía encontrado por teléfono: ${data['nombre']}');
+          AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Policía encontrado por teléfono: ${data['nombre']}');
 
-          // Sincronizar documento bajo doc(user.uid) para cumplir firestore.rules
+          // Sincronizar documento bajo doc(user.uid) y Custom Claims desde backend
+          await PoliceClaimSync.syncClaimsForUser(user);
           try {
             await _firestore
                 .collection('policias')
                 .doc(user.uid)
                 .set(data, SetOptions(merge: true));
-            print('✅ [DEBUG] Sincronizado documento policial bajo UID: ${user.uid}');
+            AppLogger.debug('PoliciaRemoteDataSource', '✅ [DEBUG] Sincronizado documento policial bajo UID: ${user.uid}');
           } catch (syncError) {
-            print('⚠️ [DEBUG] No se pudo duplicar bajo UID (continuando): $syncError');
+            AppLogger.error('PoliciaRemoteDataSource', '⚠️ [DEBUG] No se pudo duplicar bajo UID (continuando): $syncError');
           }
 
           final policia = Policia.fromMap({...data, 'uid': user.uid});
@@ -154,10 +158,10 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
         }
       }
       
-      print('❌ [DEBUG] No se encontró policía con teléfono: ${user.phoneNumber}');
+      AppLogger.error('PoliciaRemoteDataSource', '❌ [DEBUG] No se encontró policía con teléfono: ${user.phoneNumber}');
       return null;
     } catch (e) {
-      print('❌ [DEBUG] Error al obtener policía actual: $e');
+      AppLogger.error('PoliciaRemoteDataSource', '❌ [DEBUG] Error al obtener policía actual: $e');
       throw Exception('Error al obtener policía actual: $e');
     }
   }
@@ -166,18 +170,18 @@ class PoliciaRemoteDataSourceImpl implements PoliciaRemoteDataSource {
   Future<bool> isCurrentUserAdmin() async {
     try {
       final user = _auth.currentUser;
-      if (user != null && (user.email ?? '').trim().toLowerCase() == 'shamirdhc2022@gmail.com') {
-        print('⭐ [SUPERADMIN] isCurrentUserAdmin otorgado para shamirdhc2022@gmail.com');
+      if (await SessionService.isSuperAdminUser(user)) {
+        AppLogger.debug('PoliciaRemoteDataSource', '⭐ [SUPERADMIN] isCurrentUserAdmin otorgado para Superadmin');
         return true;
       }
-      print('🔍 [DEBUG] Verificando si el usuario actual es admin...');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Verificando si el usuario actual es admin...');
       final policia = await getCurrentPolicia();
       final isAdmin = policia?.admin ?? false;
-      print('🔍 [DEBUG] Resultado isCurrentUserAdmin: $isAdmin');
-      print('🔍 [DEBUG] Policía encontrado: ${policia?.toString()}');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Resultado isCurrentUserAdmin: $isAdmin');
+      AppLogger.debug('PoliciaRemoteDataSource', '🔍 [DEBUG] Policía encontrado: ${policia?.toString()}');
       return isAdmin;
     } catch (e) {
-      print('❌ [DEBUG] Error en isCurrentUserAdmin: $e');
+      AppLogger.error('PoliciaRemoteDataSource', '❌ [DEBUG] Error en isCurrentUserAdmin: $e');
       return false;
     }
   }

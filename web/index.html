@@ -18,26 +18,25 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Plataforma Ciudadana de Búsqueda y Localización de Personas Desaparecidas en el Perú">
-  <meta name="theme-color" content="#0F172A">
-  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#0E2336">
+  <meta name="color-scheme" content="light dark">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Alerta Desaparecidos">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=18">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" href="favicon.png?v=18"/>
 
   <title>Alerta Desaparecidos Perú - Red Ciudadana</title>
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json?v=18">
 
   <!-- Aceleración de red y pre-conexión de CDNs críticos -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,8 +54,8 @@
       width: 100%;
       height: 100%;
       height: 100dvh;
-      background-color: #0A0F1D;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #F3F6F9;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       overflow: hidden;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
@@ -82,7 +81,7 @@
       width: 100vw;
       height: 100vh;
       height: 100dvh;
-      background: radial-gradient(circle at center, #0F3066 0%, #0A1E3F 45%, #061021 80%, #020710 100%);
+      background: radial-gradient(circle at top, #173044 0%, #0E2336 48%, #08111E 100%);
       z-index: 99999;
       display: flex;
       align-items: center;
@@ -112,16 +111,16 @@
       width: 84px;
       height: 84px;
       border-radius: 50%;
-      border: 2px solid rgba(56, 189, 248, 0.5);
-      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+      border: 2px solid rgba(211, 174, 104, 0.55);
+      box-shadow: 0 0 24px rgba(211, 174, 104, 0.28);
       animation: splash-pulse 2s infinite ease-in-out;
     }
     .splash-logo {
-      width: 68px;
-      height: 68px;
-      border-radius: 18px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
       object-fit: cover;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       z-index: 1;
     }
     .splash-title {
@@ -130,10 +129,10 @@
       font-weight: 800;
       letter-spacing: 1.5px;
       margin-bottom: 5px;
-      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
     }
     .splash-subtitle {
-      color: #38BDF8;
+      color: #D3AE68;
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 2px;
@@ -143,7 +142,7 @@
     .splash-progress-track {
       width: 160px;
       height: 4px;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 99px;
       overflow: hidden;
       position: relative;
@@ -155,19 +154,19 @@
       left: 0;
       height: 100%;
       width: 45%;
-      background: linear-gradient(90deg, #38BDF8, #2563EB, #06B6D4);
+      background: linear-gradient(90deg, #C59B47, #D3AE68, #E6C98C);
       border-radius: 99px;
       animation: splash-loading 1.3s infinite ease-in-out;
     }
     .splash-status {
-      color: rgba(255, 255, 255, 0.55);
+      color: rgba(255, 255, 255, 0.65);
       font-size: 11px;
       font-weight: 500;
       letter-spacing: 0.3px;
     }
     @keyframes splash-pulse {
       0% { transform: scale(0.92); opacity: 0.7; }
-      50% { transform: scale(1.08); opacity: 1; box-shadow: 0 0 30px rgba(56, 189, 248, 0.65); }
+      50% { transform: scale(1.08); opacity: 1; box-shadow: 0 0 28px rgba(211, 174, 104, 0.55); }
       100% { transform: scale(0.92); opacity: 0.7; }
     }
     @keyframes splash-loading {
@@ -256,7 +255,8 @@
     };
 
     window.isIOSDevice = function () {
-      return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      return (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) ||
+             (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     };
 
     window.triggerPWAInstallPrompt = function () {
@@ -274,19 +274,6 @@
       return Promise.resolve(false);
     };
 
-    // Registro del Service Worker de Firebase Cloud Messaging para Web Push
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/firebase-messaging-sw.js')
-          .then(function (registration) {
-            console.log('✅ [PWA] Service Worker FCM registrado exitosamente con scope:', registration.scope);
-          })
-          .catch(function (error) {
-            console.warn('⚠️ [PWA] Error registrando Service Worker FCM:', error);
-          });
-      });
-    }
-
     // Helper global para mostrar notificaciones nativas de escritorio/navegador en primer plano
     window.showWebNotification = function (title, body, iconUrl, caseId) {
       if (!("Notification" in window)) return;
@@ -303,6 +290,9 @@
             window.focus();
             notification.close();
             if (caseId) {
+              if (typeof window.__flutterOnNotificationClick === 'function') {
+                window.__flutterOnNotificationClick(String(caseId));
+              }
               window.dispatchEvent(new CustomEvent('pnp_web_notification_clicked', { detail: { caseId: caseId } }));
             }
           };
@@ -311,6 +301,16 @@
         }
       }
     };
+
+    if ('serviceWorker' in navigator && navigator.serviceWorker) {
+      navigator.serviceWorker.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'OPEN_CASE' && event.data.caseId) {
+          if (typeof window.__flutterOnNotificationClick === 'function') {
+            window.__flutterOnNotificationClick(String(event.data.caseId));
+          }
+        }
+      });
+    }
 
     // Remover splash screen una vez que Flutter renderiza su primer marco
     window.addEventListener('flutter-first-frame', function () {

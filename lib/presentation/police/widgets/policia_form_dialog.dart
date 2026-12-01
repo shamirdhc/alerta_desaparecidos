@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../common/state_enum.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 import '../../../domain/entities/policia.dart';
 import '../view_models/policia_management_view_model.dart';
 
@@ -115,10 +118,15 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return ChangeNotifierProvider<PoliciaManagementViewModel>.value(
       value: widget.viewModel,
       child: Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: sem.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
+        ),
         child: SizedBox(
           width: MediaQuery.of(context).size.width * 0.9,
           height: MediaQuery.of(context).size.height * 0.8,
@@ -127,17 +135,17 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
               _buildHeader(),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       children: [
                         _buildPersonalInfoSection(),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
                         _buildContactInfoSection(),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
                         _buildProfessionalInfoSection(),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
                         _buildPermissionsSection(),
                       ],
                     ),
@@ -153,32 +161,31 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
   }
 
   Widget _buildHeader() {
+    final sem = context.semantic;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF1565C0), Color(0xFF0D47A1)],
-        ),
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.modal - 1),
         ),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(8),
+              color: sem.goldAccent.withValues(alpha: 0.18),
+              borderRadius: AppRadii.badgeRadius,
+              border: Border.all(color: sem.goldAccent.withValues(alpha: 0.4)),
             ),
             child: Icon(
               _isEditing ? Icons.edit : Icons.person_add,
-              color: Colors.white,
-              size: 24,
+              color: sem.goldAccent,
+              size: 22,
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,18 +193,19 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
                 Text(
                   _isEditing ? 'Editar Policía' : 'Nuevo Policía',
                   style: const TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
                   _isEditing
-                      ? 'Modificar información'
-                      : 'Registrar nueva cuenta',
+                      ? 'Modificar información institucional'
+                      : 'Registrar nueva cuenta autorizada',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 14,
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -342,77 +350,74 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
   }
 
   Widget _buildPermissionsSection() {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return _buildSection('Permisos y Rol', Icons.admin_panel_settings, [
       Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Colors.grey[50]!, Colors.grey[100]!],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          color: sem.surfaceSubtle,
+          borderRadius: AppRadii.heroRadius,
+          border: Border.all(
+            color: sem.borderHairline,
+            width: AppBorders.hairline,
           ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey[200]!, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
-              spreadRadius: 1,
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
         child: Column(
           children: [
-            // Header elegante
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors:
-                      _isAdmin
-                          ? [Colors.orange.shade400, Colors.orange.shade600]
-                          : [Colors.blue.shade400, Colors.blue.shade600],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                gradient: AppColors.policeHeroGradient,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadii.hero - 1),
                 ),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
+                border: Border(
+                  bottom: BorderSide(
+                    color: _isAdmin
+                        ? sem.goldAccent
+                        : Colors.white.withValues(alpha: 0.14),
+                    width: _isAdmin ? AppBorders.kpiTopStripe : AppBorders.hairline,
+                  ),
                 ),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.goldAccent.withValues(alpha: 0.18),
+                      borderRadius: AppRadii.tileRadius,
                     ),
                     child: Icon(
                       _isAdmin ? Icons.admin_panel_settings : Icons.security,
-                      color: Colors.white,
+                      color: sem.goldAccent,
                       size: 24,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Nivel de Acceso',
-                          style: const TextStyle(
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
                             color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _isAdmin ? 'ADMIN' : 'BASICO',
+                          _isAdmin ? 'ADMINISTRADOR' : 'ESTÁNDAR',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.9),
-                            fontSize: 14,
+                            color: _isAdmin
+                                ? AppColors.sidebarActiveFg
+                                : Colors.white.withValues(alpha: 0.85),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -421,37 +426,30 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
                 ],
               ),
             ),
-
-            // Contenido de selección
             Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
                 children: [
-                  // Opciones de privilegio
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildPrivilegeOption(
-                          title: 'BASICO',
-                          subtitle: '',
-                          icon: Icons.person_outline,
-                          isSelected: !_isAdmin,
-                          onTap: () => setState(() => _isAdmin = false),
-                          color: Colors.blue,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildPrivilegeOption(
-                          title: 'ADMIN',
-                          subtitle: '',
-                          icon: Icons.admin_panel_settings_outlined,
-                          isSelected: _isAdmin,
-                          onTap: () => setState(() => _isAdmin = true),
-                          color: Colors.orange,
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child: _buildPrivilegeOption(
+                      title: 'BASICO',
+                      subtitle: '',
+                      icon: Icons.person_outline,
+                      isSelected: !_isAdmin,
+                      onTap: () => setState(() => _isAdmin = false),
+                      accentColor: sem.actionPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: _buildPrivilegeOption(
+                      title: 'ADMIN',
+                      subtitle: '',
+                      icon: Icons.admin_panel_settings_outlined,
+                      isSelected: _isAdmin,
+                      onTap: () => setState(() => _isAdmin = true),
+                      accentColor: sem.eyebrowGold,
+                    ),
                   ),
                 ],
               ),
@@ -468,74 +466,71 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
     required IconData icon,
     required bool isSelected,
     required VoidCallback onTap,
-    required Color color,
+    required Color accentColor,
   }) {
-    // Definir colores específicos basados en el color base
-    final Color darkColor =
-        color == Colors.orange ? Colors.orange.shade700 : Colors.blue.shade700;
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
+        duration: AppDurations.fast,
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected
+              ? (isDark ? sem.bottomNavActivePill : sem.brandNavy)
+              : sem.surfaceCard,
+          borderRadius: AppRadii.tileRadius,
           border: Border.all(
-            color: isSelected ? color : Colors.grey[300]!,
-            width: isSelected ? 2 : 1,
+            color: isSelected ? sem.goldAccent : sem.borderHairline,
+            width: isSelected ? 1.5 : AppBorders.hairline,
           ),
-          boxShadow:
-              isSelected
-                  ? [
-                    BoxShadow(
-                      color: color.withOpacity(0.2),
-                      spreadRadius: 1,
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                  : [],
+          boxShadow: isSelected ? AppShadows.card(isDark: isDark) : const [],
         ),
         child: Column(
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: isSelected ? color : Colors.grey[100],
-                borderRadius: BorderRadius.circular(10),
+                color: isSelected
+                    ? sem.goldAccent.withValues(alpha: 0.2)
+                    : sem.surfaceSubtle,
+                borderRadius: AppRadii.inputRadius,
               ),
               child: Icon(
                 icon,
-                color: isSelected ? Colors.white : Colors.grey[600],
+                color: isSelected ? AppColors.sidebarActiveFg : accentColor,
                 size: 24,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               title,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontFamily: AppTheme.displayFontFamily,
+                fontWeight: FontWeight.w700,
                 fontSize: 14,
-                color: isSelected ? darkColor : Colors.grey[700],
+                color: isSelected ? Colors.white : sem.textPrimary,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             if (isSelected)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(12),
+                  color: sem.goldAccent,
+                  borderRadius: AppRadii.badgeRadius,
                 ),
                 child: const Text(
                   'SELECCIONADO',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.primaryDark,
                     fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -546,31 +541,33 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
   }
 
   Widget _buildSection(String title, IconData icon, List<Widget> children) {
+    final sem = context.semantic;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey[300]!),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: const Color(0xFF1565C0), size: 20),
-              const SizedBox(width: 8),
+              Icon(icon, color: sem.eyebrowGold, size: 20),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1565C0),
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: sem.textPrimary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           ...children,
         ],
       ),
@@ -585,19 +582,20 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
     String? Function(String?)? validator,
     void Function(String)? onChanged,
   }) {
+    final sem = context.semantic;
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,
       onChanged: onChanged,
+      style: TextStyle(
+        fontSize: 14,
+        color: sem.textPrimary,
+        fontWeight: FontWeight.w500,
+      ),
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color(0xFF1565C0)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF1565C0), width: 2),
-        ),
+        prefixIcon: Icon(icon, color: sem.actionPrimary),
       ),
     );
   }
@@ -610,78 +608,67 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
     required void Function(String?) onChanged,
     String? Function(String?)? validator,
   }) {
+    final sem = context.semantic;
     return DropdownButtonFormField<String>(
       value: value,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color(0xFF1565C0)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF1565C0), width: 2),
-        ),
+        prefixIcon: Icon(icon, color: sem.actionPrimary),
       ),
-      items:
-          items.map((item) {
-            return DropdownMenuItem(value: item, child: Text(item));
-          }).toList(),
+      items: items.map((item) {
+        return DropdownMenuItem(value: item, child: Text(item));
+      }).toList(),
       onChanged: onChanged,
       validator: validator,
     );
   }
 
   Widget _buildActions() {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.grey[50],
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(20),
-          bottomRight: Radius.circular(20),
+        color: sem.surfaceSubtle,
+        border: Border(top: BorderSide(color: sem.borderHairline)),
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadii.modal - 1),
         ),
       ),
       child: AnimatedBuilder(
         animation: widget.viewModel,
         builder: (context, child) {
-          final isLoading =
-              _isEditing
-                  ? widget.viewModel.updateState == RequestState.Loading
-                  : widget.viewModel.createState == RequestState.Loading;
+          final isLoading = _isEditing
+              ? widget.viewModel.updateState == RequestState.Loading
+              : widget.viewModel.createState == RequestState.Loading;
 
           return Row(
             children: [
               Expanded(
-                child: TextButton(
+                child: OutlinedButton(
                   onPressed: isLoading ? null : () => Navigator.pop(context),
+                  style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
                   child: const Text('Cancelar'),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
                 child: ElevatedButton(
                   onPressed: isLoading ? null : _submitForm,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1565C0),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child:
-                      isLoading
-                          ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                          : Text(_isEditing ? 'Actualizar' : 'Crear Policía'),
+                  style: isDark
+                      ? AppButtonStyles.goldButtonStyle
+                      : AppButtonStyles.primaryButtonStyle,
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : Text(_isEditing ? 'Actualizar' : 'Crear Policía'),
                 ),
               ),
             ],
@@ -734,35 +721,37 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
   }
 
   void _showSuccessMessage(String message) {
+    final sem = context.semantic;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             const Icon(Icons.check_circle, color: Colors.white),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.xs),
             Text(message),
           ],
         ),
-        backgroundColor: Colors.green,
+        backgroundColor: sem.foundEmerald,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.badgeRadius),
       ),
     );
   }
 
   void _showErrorMessage(String message) {
+    final sem = context.semantic;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             const Icon(Icons.error, color: Colors.white),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.xs),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: sem.emergencyCrimson,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.badgeRadius),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -781,61 +770,66 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
   }
 
   Widget _buildPhoneNumberField() {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Teléfono',
           style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: Colors.grey[700],
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: sem.textSecondary,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey[300]!),
-            borderRadius: BorderRadius.circular(8),
+            color: sem.inputFill,
+            border: Border.all(color: sem.inputBorder, width: AppBorders.hairline),
+            borderRadius: AppRadii.inputRadius,
           ),
           child: Row(
             children: [
-              // Prefijo fijo +51
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 16,
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.md,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.grey[100],
+                  color: sem.surfaceSubtle,
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(8),
-                    bottomLeft: Radius.circular(8),
+                    topLeft: Radius.circular(AppRadii.input - 1),
+                    bottomLeft: Radius.circular(AppRadii.input - 1),
                   ),
-                  border: Border(right: BorderSide(color: Colors.grey[300]!)),
+                  border: Border(right: BorderSide(color: sem.borderHairline)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.phone, color: Colors.grey[600], size: 20),
-                    const SizedBox(width: 8),
+                    Icon(Icons.phone, color: sem.textSecondary, size: 18),
+                    const SizedBox(width: AppSpacing.xs),
                     Text(
                       '+51',
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.grey[700],
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: sem.textPrimary,
                       ),
                     ),
                   ],
                 ),
               ),
-              // Campo para los 9 dígitos
               Expanded(
                 child: TextFormField(
                   controller: _telefonoController,
                   keyboardType: TextInputType.number,
                   maxLength: 9,
+                  style: TextStyle(
+                    color: sem.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(9),
@@ -843,11 +837,13 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
                   decoration: const InputDecoration(
                     hintText: '',
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 12,
-                      vertical: 16,
+                      vertical: 14,
                     ),
-                    counterText: '', // Ocultar el contador de caracteres
+                    counterText: '',
                   ),
                   validator: (value) {
                     if (value?.trim().isEmpty ?? true) {
@@ -866,7 +862,7 @@ class _PoliciaFormDialogState extends State<PoliciaFormDialog> {
         const SizedBox(height: 4),
         Text(
           'Ingrese los 9 dígitos de su número celular',
-          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 12, color: sem.textMuted),
         ),
       ],
     );

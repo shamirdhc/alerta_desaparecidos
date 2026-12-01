@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../domain/entities/desaparecido.dart';
 
+import '../core/utils/app_logger.dart';
 class NotificationHistoryItem {
   final String id;
   final String desaparecidoId;
@@ -102,9 +103,9 @@ class NotificationHistoryService {
     try {
       await _loadHistory();
       _isInitialized = true;
-      print('✅ [NOTIFICATION-HISTORY] Servicio inicializado correctamente');
+      AppLogger.debug('NotificationHistoryService', '✅ [NOTIFICATION-HISTORY] Servicio inicializado correctamente');
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al inicializar: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al inicializar: $e');
     }
   }
 
@@ -124,10 +125,10 @@ class NotificationHistoryService {
         items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
         
         _historyNotifier.value = items;
-        print('📚 [NOTIFICATION-HISTORY] Cargadas ${items.length} notificaciones del historial');
+        AppLogger.debug('NotificationHistoryService', '📚 [NOTIFICATION-HISTORY] Cargadas ${items.length} notificaciones del historial');
       }
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al cargar historial: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al cargar historial: $e');
       _historyNotifier.value = [];
     }
   }
@@ -140,14 +141,14 @@ class NotificationHistoryService {
       final historyJson = json.encode(historyList);
       
       await prefs.setString(_historyKey, historyJson);
-      print('💾 [NOTIFICATION-HISTORY] Historial guardado correctamente');
+      AppLogger.debug('NotificationHistoryService', '💾 [NOTIFICATION-HISTORY] Historial guardado correctamente');
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al guardar historial: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al guardar historial: $e');
     }
   }
 
-  // Agregar nueva notificación al historial
-  Future<void> addNotification({
+  // Agregar nueva notificación al historial (retorna true si es nueva, false si es duplicada)
+  Future<bool> addNotification({
     required String desaparecidoId,
     required String desaparecidoNombre,
     required String title,
@@ -158,6 +159,18 @@ class NotificationHistoryService {
     try {
       if (!_isInitialized) {
         await initialize();
+      }
+
+      if (hasRecentNotification(
+        desaparecidoId: desaparecidoId,
+        commentId: commentId,
+        title: title,
+      )) {
+        AppLogger.debug(
+          'NotificationHistoryService',
+          '⏭️ [NOTIFICATION-HISTORY] Duplicado omitido ($desaparecidoId / $commentId)',
+        );
+        return false;
       }
 
       final notification = NotificationHistoryItem(
@@ -185,9 +198,11 @@ class NotificationHistoryService {
       _historyNotifier.value = currentHistory;
       await _saveHistory();
       
-      print('📝 [NOTIFICATION-HISTORY] Nueva notificación agregada: $title');
+      AppLogger.debug('NotificationHistoryService', '📝 [NOTIFICATION-HISTORY] Nueva notificación agregada: $title');
+      return true;
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al agregar notificación: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al agregar notificación: $e');
+      return false;
     }
   }
 
@@ -201,10 +216,10 @@ class NotificationHistoryService {
         currentHistory[index] = currentHistory[index].copyWith(isRead: true);
         _historyNotifier.value = currentHistory;
         await _saveHistory();
-        print('✅ [NOTIFICATION-HISTORY] Notificación marcada como leída: $notificationId');
+        AppLogger.debug('NotificationHistoryService', '✅ [NOTIFICATION-HISTORY] Notificación marcada como leída: $notificationId');
       }
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al marcar como leída: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al marcar como leída: $e');
     }
   }
 
@@ -217,9 +232,9 @@ class NotificationHistoryService {
       
       _historyNotifier.value = currentHistory;
       await _saveHistory();
-      print('✅ [NOTIFICATION-HISTORY] Todas las notificaciones marcadas como leídas');
+      AppLogger.debug('NotificationHistoryService', '✅ [NOTIFICATION-HISTORY] Todas las notificaciones marcadas como leídas');
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al marcar todas como leídas: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al marcar todas como leídas: $e');
     }
   }
 
@@ -280,16 +295,34 @@ class NotificationHistoryService {
     try {
       _historyNotifier.value = [];
       await _saveHistory();
-      print('🗑️ [NOTIFICATION-HISTORY] Historial limpiado');
+      AppLogger.debug('NotificationHistoryService', '🗑️ [NOTIFICATION-HISTORY] Historial limpiado');
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al limpiar historial: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al limpiar historial: $e');
     }
   }
 
-  // Verificar si una notificación existe
+  // Verificar si una notificación existe o se registró recientemente (evita duplicados FCM + Stream)
   bool notificationExists(String desaparecidoId, String commentId) {
-    return _historyNotifier.value.any((item) => 
+    return _historyNotifier.value.any((item) =>
         item.desaparecidoId == desaparecidoId && item.commentId == commentId);
+  }
+
+  bool hasRecentNotification({
+    required String desaparecidoId,
+    String? commentId,
+    String? title,
+    Duration window = const Duration(seconds: 45),
+  }) {
+    final cleanComment = (commentId ?? '').trim();
+    if (cleanComment.isNotEmpty &&
+        _historyNotifier.value.any((item) => item.commentId == cleanComment)) {
+      return true;
+    }
+    final now = DateTime.now();
+    return _historyNotifier.value.any((item) =>
+        item.desaparecidoId == desaparecidoId &&
+        (title == null || item.title == title) &&
+        now.difference(item.timestamp).abs() < window);
   }
 
   // Obtener datos del desaparecido desde Firestore
@@ -306,7 +339,7 @@ class NotificationHistoryService {
       }
       return null;
     } catch (e) {
-      print('❌ [NOTIFICATION-HISTORY] Error al obtener datos del desaparecido: $e');
+      AppLogger.error('NotificationHistoryService', '❌ [NOTIFICATION-HISTORY] Error al obtener datos del desaparecido: $e');
       return null;
     }
   }
@@ -314,6 +347,6 @@ class NotificationHistoryService {
   void dispose() {
     _historyNotifier.dispose();
     _isInitialized = false;
-    print('✅ [NOTIFICATION-HISTORY] Servicio dispuesto correctamente');
+    AppLogger.debug('NotificationHistoryService', '✅ [NOTIFICATION-HISTORY] Servicio dispuesto correctamente');
   }
 }

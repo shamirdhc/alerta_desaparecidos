@@ -6,8 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'common/styles/app_theme.dart';
-import 'presentation/screens/initial_flow_screen.dart';
-import 'presentation/screens/registration_screen.dart';
 import 'presentation/screens/welcome_screen.dart';
 import 'presentation/screens/splash_screen.dart';
 import 'presentation/screens/modern_login_screen.dart';
@@ -25,7 +23,9 @@ import 'package:alerta_desaparecidos/presentation/citizen/view_models/view_missi
 import 'package:alerta_desaparecidos/presentation/citizen/view_models/view_found_view_model.dart';
 import 'services/theme_service.dart';
 import 'services/language_service.dart';
+import 'core/performance/adaptive_performance_service.dart';
 
+import 'core/utils/app_logger.dart';
 /// Permite el arrastre táctil y con mouse/trackpad en toda la app en Web y Escritorio
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
@@ -40,6 +40,14 @@ class AppScrollBehavior extends MaterialScrollBehavior {
   };
 }
 
+/// ============================================================================
+/// 🏛️ MYAPP: RAÍZ Y CONFIGURACIÓN GLOBAL DE LA APLICACIÓN
+/// ============================================================================
+/// Configura:
+/// 1. Proveedores de estado reactivo (Theme, Idioma Quechua/Español, ViewModels)
+/// 2. Soporte multiplataforma con scroll universal táctil/ratón
+/// 3. Temas Dinámicos Claro / Oscuro con alto contraste WCAG AAA
+/// 4. Rutas principales de navegación del ecosistema PNP / Ciudadanía
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -47,18 +55,27 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        // Motor adaptativo de rendimiento gráfico y memoria por hardware
+        ChangeNotifierProvider.value(
+          value: AdaptivePerformanceService.instance,
+        ),
+        // Gestor de modo Claro / Oscuro reactivo
         ChangeNotifierProvider(
           create: (_) => ThemeProvider(),
         ),
+        // Gestor de localización bilingüe (Español / Runasimi Quechua)
         ChangeNotifierProvider(
           create: (_) => LanguageService(),
         ),
+        // ViewModel: Gestión de Desaparecidos para Efectivos Policiales
         ChangeNotifierProvider(
           create: (_) => di.locator<PoliceManageMissingViewModel>(),
         ),
+        // ViewModel: Consulta y Búsqueda de Personas Desaparecidas (Ciudadano)
         ChangeNotifierProvider(
           create: (_) => di.locator<ViewMissingViewModel>(),
         ),
+        // ViewModel: Personas Ubicadas / Reencuentros Felices
         ChangeNotifierProvider(create: (_) => di.locator<ViewFoundViewModel>()),
       ],
       child: Consumer<ThemeProvider>(
@@ -78,13 +95,12 @@ class MyApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             supportedLocales: const [Locale('es', 'ES'), Locale('en', 'US')],
+            // AuthWrapper evalúa la sesión offline/online y enruta dinámicamente
             home: const AuthWrapper(),
             routes: {
               '/splash': (context) => const SplashScreen(),
               '/welcome': (context) => const WelcomeScreen(),
               '/modern_login': (context) => const ModernLoginScreen(),
-              '/initial_flow': (context) => const InitialFlowScreen(),
-              '/registro': (context) => const RegistrationScreen(),
               '/citizen_home': (context) => const CitizenHomeScreen(),
               '/police_home': (context) => const PoliceHomeScreen(),
               '/sync_monitor': (context) => const SuperAdminSyncMonitorScreen(),
@@ -98,6 +114,13 @@ class MyApp extends StatelessWidget {
   }
 }
 
+/// ============================================================================
+/// 🛡️ AUTH WRAPPER: ENRUTAMIENTO INTELIGENTE Y RESOLUCIÓN DE SESIÓN
+/// ============================================================================
+/// Responsabilidad:
+/// - Detecta si el usuario ya realizó el onboarding ciudadano (Offline-First).
+/// - Verifica si existe sesión policial activa o credenciales superadmin.
+/// - Controla transiciones suaves evitando pantallas en blanco o parpadeos.
 class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
@@ -119,6 +142,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
   void initState() {
     super.initState();
     _checkAuthState();
+    Future.delayed(
+      const Duration(milliseconds: 700),
+      checkAndOpenInitialCaseDeepLink,
+    );
     
     FirebaseAuth.instance.authStateChanges().listen((User? user) {
       Future.delayed(const Duration(milliseconds: 120), () {
@@ -137,8 +164,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Future<String> _resolveUserRole(String uid) async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user != null && (user.email ?? '').trim().toLowerCase() == 'shamirdhc2022@gmail.com') {
-        print('⭐ [AUTH] _resolveUserRole asignando rol police a Superadmin shamirdhc2022@gmail.com');
+      if (await SessionService.isSuperAdminUser(user)) {
+        AppLogger.debug('MyApp', '⭐ [AUTH] _resolveUserRole asignando rol police a Superadmin');
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('userRole', 'police');
         await prefs.setString('user_role', 'police');
@@ -176,7 +203,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   Future<void> _handleAuthStateChange(User? user) async {
     if (_isManualLogoutActive()) {
-      print('🚫 [AUTH] Logout manual detectado - manejando navegación');
+      AppLogger.debug('MyApp', '🚫 [AUTH] Logout manual detectado - manejando navegación');
       if (user == null && mounted && !_hasNavigated) {
         await SessionService.clearUserSession();
         setState(() {
@@ -184,7 +211,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           _isLoading = false;
           _hasNavigated = true;
         });
-        print('✅ [AUTH] Navegación a WelcomeScreen completada por logout manual');
+        AppLogger.debug('MyApp', '✅ [AUTH] Navegación a WelcomeScreen completada por logout manual');
       }
       return;
     }
@@ -227,7 +254,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           }
         }
       } else {
-        print('🔍 [AUTH] Usuario detectado: ${user.uid} (anónimo: ${user.isAnonymous})');
+        AppLogger.debug('MyApp', '🔍 [AUTH] Usuario detectado: ${user.uid} (anónimo: ${user.isAnonymous})');
         final hasAdminEmail = user.email != null && user.email!.trim().isNotEmpty;
         final bool isSpectator = prefs.getBool('is_spectator_mode') ?? false;
 
@@ -260,11 +287,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
             _isLoading = false;
             _hasNavigated = true;
           });
-          print('✅ [AUTH] Redirigiendo automáticamente a ${role == "police" ? "PoliceHomeScreen" : "CitizenHomeScreen"}');
+          AppLogger.debug('MyApp', '✅ [AUTH] Redirigiendo automáticamente a ${role == "police" ? "PoliceHomeScreen" : "CitizenHomeScreen"}');
         }
       }
     } catch (e) {
-      print('❌ [AUTH] Error manejando cambio de estado: $e');
+      AppLogger.error('MyApp', '❌ [AUTH] Error manejando cambio de estado: $e');
       if (mounted && !_hasNavigated) {
         setState(() {
           _homeWidget = const WelcomeScreen();
@@ -302,7 +329,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
             _isLoading = false;
             _hasNavigated = true;
           });
-          print('✅ [AUTH] Usuario migrado/autenticado directo a: ${_homeWidget.runtimeType}');
+          AppLogger.debug('MyApp', '✅ [AUTH] Usuario migrado/autenticado directo a: ${_homeWidget.runtimeType}');
         }
         return;
       }
@@ -317,7 +344,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
             _isLoading = false;
             _hasNavigated = true;
           });
-          print('✅ [AUTH] Sesión persistente restaurada para ${currentUser.uid} (rol: $role)');
+          AppLogger.debug('MyApp', '✅ [AUTH] Sesión persistente restaurada para ${currentUser.uid} (rol: $role)');
         }
         return;
       }
@@ -331,7 +358,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
         });
       }
     } catch (e) {
-      print('❌ [AUTH] Error verificando estado de autenticación: $e');
+      AppLogger.error('MyApp', '❌ [AUTH] Error verificando estado de autenticación: $e');
       await minSplashDuration;
       if (mounted && !_hasNavigated) {
         setState(() {
@@ -353,6 +380,11 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isLoading && _hasNavigated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        markAuthUiReadyForNotifications();
+      });
+    }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       switchInCurve: Curves.easeOut,

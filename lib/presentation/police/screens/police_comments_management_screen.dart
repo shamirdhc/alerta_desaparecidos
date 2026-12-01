@@ -3,8 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
+import '../../../common/styles/styles.dart';
 import '../../../domain/entities/desaparecido.dart';
+import '../../../common/utils/geo_maps_helper.dart';
 
+import '../../../core/utils/app_logger.dart';
 class PoliceCommentsManagementScreen extends StatefulWidget {
   final Desaparecido desaparecido;
 
@@ -56,7 +59,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
   // Suscribirse a los comentarios
   void _subscribeToComments() {
     if (widget.desaparecido.id == null) {
-      print('❌ [ERROR] ID de persona desaparecida es nulo');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] ID de persona desaparecida es nulo');
       setState(() {
         _isLoadingComments = false;
       });
@@ -77,7 +80,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
             });
           },
           onError: (error) {
-            print('❌ [ERROR] Error al cargar comentarios: $error');
+            AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al cargar comentarios: $error');
             setState(() {
               _isLoadingComments = false;
             });
@@ -108,7 +111,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
       }
       return 'Usuario sin nombre';
     } catch (e) {
-      print('❌ [ERROR] Error al obtener nombre del usuario: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al obtener nombre del usuario: $e');
       return 'Error al cargar nombre';
     }
   }
@@ -140,181 +143,182 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
 
       showDialog(
         context: context,
-        builder: (context) => Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 400),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: LinearGradient(
-                colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+        builder: (context) {
+          final sem = context.semantic;
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          return Dialog(
+            backgroundColor: sem.surfaceCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.modalRadius,
+              side: BorderSide(color: sem.borderHairline),
+            ),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 400),
+              decoration: BoxDecoration(
+                borderRadius: AppRadii.modalRadius,
+                color: sem.surfaceCard,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Header SINTRAP
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: const BoxDecoration(
+                      gradient: AppColors.policeHeroGradient,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(AppRadii.modal - 1),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: AppColors.goldLight.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.goldSoftBorder),
+                          ),
+                          child: const Icon(
+                            Icons.person,
+                            size: 36,
+                            color: AppColors.goldLight,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        const Text(
+                          'Detalles del Usuario',
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        if (vetado)
+                          Container(
+                            margin: const EdgeInsets.only(top: AppSpacing.xs),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorColor,
+                              borderRadius: AppRadii.pillRadius,
+                            ),
+                            child: const Text(
+                              'USUARIO VETADO',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  // Contenido
+                  Container(
+                    margin: const EdgeInsets.all(AppSpacing.md),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.cardRadius,
+                      border: Border.all(color: sem.borderHairline),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildInfoRowOriginal(
+                          Icons.person,
+                          'Nombre Completo',
+                          '$nombres $apellidos',
+                        ),
+                        _buildInfoRowOriginal(
+                          Icons.phone,
+                          'Teléfono',
+                          telefono,
+                        ),
+                        _buildInfoRowOriginal(
+                          Icons.email,
+                          'Email',
+                          email,
+                        ),
+                        _buildInfoRowOriginal(
+                          Icons.location_on,
+                          'Ubicación',
+                          '$departamento, $provincia, $distrito',
+                        ),
+                        if (fechaRegistro != null)
+                          _buildInfoRowOriginal(
+                            Icons.calendar_today,
+                            'Fecha de Registro',
+                            DateFormat('dd/MM/yyyy').format(fechaRegistro.toDate()),
+                          ),
+                      ],
+                    ),
+                  ),
+                  // Botones de acción
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.lg),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
+                            child: const Text('Cerrar'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              _showVetUserDialog(userId);
+                            },
+                            style: vetado
+                                ? AppButtonStyles.primaryButtonStyle.copyWith(
+                                    backgroundColor: WidgetStatePropertyAll(sem.foundEmerald),
+                                  )
+                                : AppButtonStyles.dangerButtonStyle,
+                            child: Text(vetado ? 'Desvetar' : 'Vetar Usuario'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Header
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.person,
-                          size: 40,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Detalles del Usuario',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      if (vetado)
-                        Container(
-                          margin: const EdgeInsets.only(top: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.red.withOpacity(0.8),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'USUARIO VETADO',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Contenido
-                Container(
-                  margin: const EdgeInsets.all(20),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoRowOriginal(
-                        Icons.person,
-                        'Nombre Completo',
-                        '$nombres $apellidos',
-                      ),
-                      _buildInfoRowOriginal(
-                        Icons.phone,
-                        'Teléfono',
-                        telefono,
-                      ),
-                      _buildInfoRowOriginal(
-                        Icons.email,
-                        'Email',
-                        email,
-                      ),
-                      _buildInfoRowOriginal(
-                        Icons.location_on,
-                        'Ubicación',
-                        '$departamento, $provincia, $distrito',
-                      ),
-                      if (fechaRegistro != null)
-                        _buildInfoRowOriginal(
-                          Icons.calendar_today,
-                          'Fecha de Registro',
-                          DateFormat('dd/MM/yyyy').format(fechaRegistro.toDate()),
-                        ),
-                    ],
-                  ),
-                ),
-                // Botones de acción
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.grey.shade300,
-                            foregroundColor: Colors.grey.shade700,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: const Text('Cerrar'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            _showVetUserDialog(userId);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: vetado ? Colors.green : Colors.red,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Text(vetado ? 'Desvetar' : 'Vetar Usuario'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+          );
+        },
       );
     } catch (e) {
-      print('❌ [ERROR] Error al mostrar detalles del usuario: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al mostrar detalles del usuario: $e');
       _showErrorMessage('Error al cargar detalles del usuario');
     }
   }
 
   // Widget helper para filas de información
   Widget _buildInfoRowOriginal(IconData icon, String label, String value) {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+              color: sem.actionSoftBg,
+              borderRadius: AppRadii.badgeRadius,
             ),
-            child: Icon(icon, color: Colors.grey[600], size: 16),
+            child: Icon(icon, color: sem.actionPrimary, size: 16),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,16 +327,16 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                   label,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.grey[600],
+                    color: sem.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: Colors.black87,
+                    color: sem.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -380,141 +384,114 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
+        final sem = context.semantic;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final statusColor = isCurrentlyVetted ? sem.foundEmerald : sem.emergencyCrimson;
         return Dialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadii.modalRadius,
+            side: BorderSide(color: sem.borderHairline),
           ),
           elevation: 0,
-          backgroundColor: Colors.transparent,
+          backgroundColor: sem.surfaceCard,
           child: Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isCurrentlyVetted 
-                    ? [Colors.green.shade50, Colors.green.shade100]
-                    : [Colors.red.shade50, Colors.orange.shade50],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+              color: sem.surfaceCard,
+              borderRadius: AppRadii.modalRadius,
+              boxShadow: AppShadows.elevated(isDark: isDark),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Icono
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: (isCurrentlyVetted ? Colors.green : Colors.red).withOpacity(0.1),
+                    color: statusColor.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     isCurrentlyVetted ? Icons.check_circle : Icons.warning_rounded,
-                    size: 48,
-                    color: isCurrentlyVetted ? Colors.green.shade600 : Colors.red.shade600,
+                    size: 44,
+                    color: statusColor,
                   ),
                 ),
-                const SizedBox(height: 20),
-                
+                const SizedBox(height: AppSpacing.md),
+
                 // Título
                 Text(
                   isCurrentlyVetted ? '✅ DESVETAR USUARIO' : '⚠️ VETAR USUARIO',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isCurrentlyVetted ? Colors.green.shade700 : Colors.red.shade700,
+                    fontFamily: AppTheme.displayFontFamily,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 16),
-                
+                const SizedBox(height: AppSpacing.md),
+
                 // Mensaje principal
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.8),
-                    borderRadius: BorderRadius.circular(12),
+                    color: sem.surfaceSubtle,
+                    borderRadius: AppRadii.tileRadius,
                     border: Border.all(
-                      color: (isCurrentlyVetted ? Colors.green : Colors.red).withOpacity(0.3),
-                      width: 1,
+                      color: statusColor.withValues(alpha: 0.35),
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: Column(
                     children: [
                       Text(
-                        isCurrentlyVetted 
+                        isCurrentlyVetted
                             ? 'Está a punto de DESVETAR al usuario:'
                             : 'Está a punto de VETAR al usuario:',
                         style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey.shade700,
+                          fontSize: 14,
+                          color: sem.textSecondary,
                         ),
                         textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         userName,
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isCurrentlyVetted ? Colors.green.shade700 : Colors.red.shade700,
+                          fontFamily: AppTheme.displayFontFamily,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: sem.textPrimary,
                         ),
                         textAlign: TextAlign.center,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                
+                const SizedBox(height: AppSpacing.lg),
+
                 // Botones
                 Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton(
+                      child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(false),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey.shade300,
-                          foregroundColor: Colors.grey.shade700,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: const Text(
-                          'Cancelar',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
+                        child: const Text('Cancelar'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => Navigator.of(context).pop(true),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isCurrentlyVetted ? Colors.green : Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          isCurrentlyVetted ? 'Desvetar' : 'Vetar',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        style: isCurrentlyVetted
+                            ? AppButtonStyles.primaryButtonStyle.copyWith(
+                                backgroundColor: WidgetStatePropertyAll(sem.foundEmerald),
+                              )
+                            : AppButtonStyles.dangerButtonStyle,
+                        child: Text(isCurrentlyVetted ? 'Desvetar' : 'Vetar'),
                       ),
                     ),
                   ],
@@ -563,7 +540,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
             : 'Usuario desvetado exitosamente',
       );
     } catch (e) {
-      print('❌ [ERROR] Error al cambiar estado de vetado: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al cambiar estado de vetado: $e');
       _showErrorMessage('Error al actualizar estado del usuario');
     }
   }
@@ -601,40 +578,48 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
 
       _showSuccessMessage('Comentario eliminado exitosamente');
     } catch (e) {
-      print('❌ [ERROR] Error al eliminar comentario: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al eliminar comentario: $e');
       _showErrorMessage('Error al eliminar comentario');
     }
   }
 
   // Mostrar diálogo de confirmación para eliminar comentario
   Future<void> _showDeleteCommentDialog(String commentId) async {
+    final sem = context.semantic;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: sem.surfaceCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(color: sem.borderHairline),
         ),
         title: Row(
           children: [
-            Icon(Icons.delete_outline, color: Colors.red),
-            const SizedBox(width: 8),
-            const Text('Eliminar Comentario'),
+            Icon(Icons.delete_outline, color: sem.emergencyCrimson),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              'Eliminar Comentario',
+              style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
+                fontWeight: FontWeight.w800,
+                color: sem.textPrimary,
+              ),
+            ),
           ],
         ),
-        content: const Text(
+        content: Text(
           '¿Está seguro de que desea eliminar este comentario? Esta acción no se puede deshacer.',
+          style: TextStyle(color: sem.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
+            child: Text('Cancelar', style: TextStyle(color: sem.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
+            style: AppButtonStyles.dangerButtonStyle,
             child: const Text('Eliminar'),
           ),
         ],
@@ -660,7 +645,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
       );
       await launchUrl(launchUri);
     } catch (e) {
-      print('❌ [ERROR] Error al realizar llamada: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error al realizar llamada: $e');
       _showErrorMessage('Error al intentar llamar');
     }
   }
@@ -706,7 +691,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
               : '❌ Pista descartada';
       _showSuccessMessage(mensaje);
     } catch (e) {
-      print('❌ [ERROR] Error actualizando moderación: $e');
+      AppLogger.error('PoliceCommentsManagementScreen', '❌ [ERROR] Error actualizando moderación: $e');
       _showErrorMessage('Error al moderar la pista');
     }
   }
@@ -724,18 +709,18 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
+          color: color.withValues(alpha: 0.1),
+          borderRadius: AppRadii.badgeRadius,
           border: Border.all(
-            color: color.withOpacity(0.3),
-            width: 1,
+            color: color.withValues(alpha: 0.3),
+            width: AppBorders.hairline,
           ),
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onPressed,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: AppRadii.badgeRadius,
             child: Icon(
               icon,
               color: color,
@@ -749,6 +734,8 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
 
   // Widget para mostrar un comentario
   Widget _buildCommentBubble(DocumentSnapshot comment) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final data = comment.data() as Map<String, dynamic>;
     final text = data['text'] ?? '';
     final timestamp = data['timestamp'] as Timestamp?;
@@ -762,45 +749,39 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
 
     switch (estadoModeracion) {
       case 'aprobado':
-        badgeColor = Colors.green;
+        badgeColor = sem.foundEmerald;
         badgeText = 'APROBADO PÚBLICO';
         badgeIcon = Icons.check_circle;
         break;
       case 'reservado':
-        badgeColor = Colors.blue.shade700;
+        badgeColor = sem.actionPrimary;
         badgeText = 'PISTA RESERVADA POLICIAL';
         badgeIcon = Icons.lock_rounded;
         break;
       case 'rechazado':
-        badgeColor = Colors.red;
+        badgeColor = sem.emergencyCrimson;
         badgeText = 'DESCARTADO / SPAM';
         badgeIcon = Icons.cancel;
         break;
       default:
-        badgeColor = Colors.orange.shade800;
+        badgeColor = sem.warningAmber;
         badgeText = 'PENDIENTE DE REVISIÓN';
         badgeIcon = Icons.hourglass_top_rounded;
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
+        boxShadow: AppShadows.card(isDark: isDark),
         border: Border.all(
-          color: badgeColor.withOpacity(0.4),
+          color: badgeColor.withValues(alpha: 0.45),
           width: 1.2,
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -813,12 +794,12 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                   children: [
                     // Badge de estado de moderación
                     Container(
-                      margin: const EdgeInsets.only(bottom: 8),
+                      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: badgeColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: badgeColor.withOpacity(0.5)),
+                        color: badgeColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                        border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -829,7 +810,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                             badgeText,
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w800,
                               color: badgeColor,
                             ),
                           ),
@@ -839,14 +820,13 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                     // Información del usuario
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF667eea), Color(0xFF764ba2)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                        gradient: AppColors.policeCardGradient,
+                        borderRadius: AppRadii.badgeRadius,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -859,8 +839,9 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                               return Text(
                                 snapshot.data ?? 'Cargando...',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
                                   color: Colors.white,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -876,17 +857,17 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                               const Icon(
                                 Icons.phone_rounded,
                                 size: 14,
-                                color: Colors.white70,
+                                color: AppColors.goldLight,
                               ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  phoneNumber.isEmpty || phoneNumber == 'Sin número' 
-                                      ? 'Sin número registrado' 
+                                  phoneNumber.isEmpty || phoneNumber == 'Sin número'
+                                      ? 'Sin número registrado'
                                       : phoneNumber,
                                   style: const TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.white70,
+                                    fontSize: 13.5,
+                                    color: AppColors.sidebarItemFg,
                                     fontWeight: FontWeight.w500,
                                   ),
                                   overflow: TextOverflow.ellipsis,
@@ -898,36 +879,76 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    
+                    const SizedBox(height: AppSpacing.sm),
+
                     // Contenido del comentario
                     Container(
                       width: double.infinity,
                       constraints: const BoxConstraints(
                         maxHeight: 200,
                       ),
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(8),
+                        color: sem.surfaceSubtle,
+                        borderRadius: AppRadii.badgeRadius,
                         border: Border.all(
-                          color: Colors.grey.withOpacity(0.2),
-                          width: 1,
+                          color: sem.borderHairline,
+                          width: AppBorders.hairline,
                         ),
                       ),
                       child: SingleChildScrollView(
                         child: Text(
                           text,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: Colors.black87,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            color: sem.textPrimary,
                             height: 1.4,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    
+                    // 🗺️ Botón interactivo a Google Maps si contiene georreferencia
+                    if (GeoMapsHelper.hasGeoreference(text)) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => GeoMapsHelper.openGoogleMaps(text),
+                          borderRadius: AppRadii.badgeRadius,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: sem.actionSoftBg,
+                              borderRadius: AppRadii.badgeRadius,
+                              border: Border.all(
+                                color: sem.actionPrimary.withValues(alpha: 0.4),
+                                width: 1.2,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.map_rounded, size: 15, color: sem.actionPrimary),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    GeoMapsHelper.getLabelForGeoref(text),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: sem.actionPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(Icons.open_in_new_rounded, size: 14, color: sem.actionPrimary),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.xs),
+
                     // Fecha y hora
                     if (timestamp != null)
                       Row(
@@ -936,7 +957,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                           Icon(
                             Icons.access_time_rounded,
                             size: 12,
-                            color: Colors.grey[500],
+                            color: sem.textMuted,
                           ),
                           const SizedBox(width: 4),
                           Flexible(
@@ -944,7 +965,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                               DateFormat('dd/MM/yyyy HH:mm').format(timestamp.toDate()),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey[500],
+                                color: sem.textMuted,
                               ),
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
@@ -955,62 +976,73 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                   ],
                 ),
               ),
-              
-              const SizedBox(width: 12),
-              
+
+              const SizedBox(width: AppSpacing.sm),
+
               // Botones de acción policial (Llamada, WhatsApp y Moderación)
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Botón Google Maps si tiene georreferencia
+                  if (GeoMapsHelper.hasGeoreference(text)) ...[
+                    _buildVerticalActionButton(
+                      icon: Icons.map_rounded,
+                      color: sem.actionPrimary,
+                      onPressed: () => GeoMapsHelper.openGoogleMaps(text),
+                      tooltip: 'Abrir georreferencia en Google Maps',
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+
                   // Botón Aprobar para el público
                   _buildVerticalActionButton(
                     icon: Icons.check_circle_outline_rounded,
-                    color: Colors.green.shade700,
+                    color: sem.foundEmerald,
                     onPressed: () => _updateCommentModeration(comment.id, 'aprobado'),
                     tooltip: 'Aprobar para el público',
                   ),
-                  const SizedBox(height: 8),
-                  
+                  const SizedBox(height: AppSpacing.xs),
+
                   // Botón Pista Reservada
                   _buildVerticalActionButton(
                     icon: Icons.lock_outline_rounded,
-                    color: Colors.blue.shade700,
+                    color: AppColors.kpiSteelBlue,
                     onPressed: () => _updateCommentModeration(comment.id, 'reservado'),
                     tooltip: 'Guardar como Pista Reservada',
                   ),
-                  const SizedBox(height: 8),
-                  
+                  const SizedBox(height: AppSpacing.xs),
+
                   // Botón WhatsApp directo
                   _buildVerticalActionButton(
                     icon: Icons.chat_rounded,
-                    color: const Color(0xFF25D366),
+                    color: sem.foundEmerald,
                     onPressed: () => _openWhatsApp(phoneNumber),
                     tooltip: 'Escribir por WhatsApp',
                   ),
-                  const SizedBox(height: 8),
-                  
+                  const SizedBox(height: AppSpacing.xs),
+
                   // Botón llamar
                   _buildVerticalActionButton(
                     icon: Icons.phone_rounded,
-                    color: Colors.teal.shade700,
+                    color: AppColors.kpiSlateNavy,
                     onPressed: () => _makePhoneCall(phoneNumber),
                     tooltip: 'Llamar al informante',
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.xs),
 
                   // Botón info
                   _buildVerticalActionButton(
                     icon: Icons.info_outline_rounded,
-                    color: const Color(0xFF667eea),
+                    color: sem.actionPrimary,
                     onPressed: () => _showUserDetails(userId),
                     tooltip: 'Ver detalles del informante',
                   ),
-                  const SizedBox(height: 8),
-                  
+                  const SizedBox(height: AppSpacing.xs),
+
                   // Botón descartar
                   _buildVerticalActionButton(
                     icon: Icons.delete_outline_rounded,
-                    color: Colors.red.shade600,
+                    color: sem.emergencyCrimson,
                     onPressed: () => _showDeleteCommentDialog(comment.id),
                     tooltip: 'Descartar / Eliminar',
                   ),
@@ -1029,15 +1061,15 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.error, color: Colors.white),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
+            const Icon(Icons.error, color: Colors.white),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: AppColors.errorColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppRadii.inputRadius,
         ),
       ),
     );
@@ -1049,35 +1081,39 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.white),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
+            const Icon(Icons.check_circle, color: Colors.white),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
           ],
         ),
-        backgroundColor: Colors.green,
+        backgroundColor: AppColors.successColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppRadii.inputRadius,
         ),
       ),
     );
   }
 
   Widget _buildFilterBar() {
+    final sem = context.semantic;
     final filters = [
-      {'id': 'todas', 'label': 'Todas', 'icon': Icons.all_inbox_rounded, 'color': const Color(0xFF667eea)},
-      {'id': 'pendiente', 'label': 'Pendientes', 'icon': Icons.hourglass_top_rounded, 'color': Colors.orange.shade800},
-      {'id': 'aprobado', 'label': 'Aprobadas', 'icon': Icons.check_circle_outline, 'color': Colors.green.shade700},
-      {'id': 'reservado', 'label': 'Reservadas PNP', 'icon': Icons.lock_outline, 'color': Colors.blue.shade700},
-      {'id': 'rechazado', 'label': 'Descartadas', 'icon': Icons.cancel_outlined, 'color': Colors.red.shade700},
+      {'id': 'todas', 'label': 'Todas', 'icon': Icons.all_inbox_rounded, 'color': sem.actionPrimary},
+      {'id': 'pendiente', 'label': 'Pendientes', 'icon': Icons.hourglass_top_rounded, 'color': sem.warningAmber},
+      {'id': 'aprobado', 'label': 'Aprobadas', 'icon': Icons.check_circle_outline, 'color': sem.foundEmerald},
+      {'id': 'reservado', 'label': 'Reservadas PNP', 'icon': Icons.lock_outline, 'color': AppColors.kpiSteelBlue},
+      {'id': 'rechazado', 'label': 'Descartadas', 'icon': Icons.cancel_outlined, 'color': sem.emergencyCrimson},
     ];
 
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: sem.topbarBg,
+        border: Border(bottom: BorderSide(color: sem.borderHairline)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: Row(
           children: filters.map((f) {
             final id = f['id'] as String;
@@ -1086,7 +1122,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
             final color = f['color'] as Color;
 
             return Padding(
-              padding: const EdgeInsets.only(right: 8.0),
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
               child: FilterChip(
                 selected: isSelected,
                 avatar: Icon(
@@ -1097,16 +1133,16 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
                 label: Text('${f['label']} ($count)'),
                 labelStyle: TextStyle(
                   fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : Colors.black87,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? Colors.white : sem.textPrimary,
                 ),
                 selectedColor: color,
-                backgroundColor: color.withOpacity(0.08),
+                backgroundColor: color.withValues(alpha: 0.08),
                 checkmarkColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: AppRadii.pillRadius,
                   side: BorderSide(
-                    color: isSelected ? Colors.transparent : color.withOpacity(0.3),
+                    color: isSelected ? Colors.transparent : sem.borderHairline,
                   ),
                 ),
                 onSelected: (selected) {
@@ -1124,6 +1160,7 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -1133,130 +1170,137 @@ class _PoliceCommentsManagementScreenState extends State<PoliceCommentsManagemen
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.grey.shade50,
+        backgroundColor: sem.canvasBg,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.goldLight, size: 20),
             tooltip: 'Volver',
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Gestión de Comentarios',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              '${widget.desaparecido.nombres} ${widget.desaparecido.apellidos}',
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: const Color(0xFF667eea),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.comment, size: 16, color: Colors.white),
-                const SizedBox(width: 4),
-                Text(
-                  '${_comments.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Gestión de Comentarios',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
                 ),
-              ],
-            ),
+              ),
+              Text(
+                '${widget.desaparecido.nombres} ${widget.desaparecido.apellidos}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.goldLight,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: _isLoadingComments
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+          backgroundColor: AppColors.sidebarTop,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: AppColors.goldSoftBorder),
+          ),
+          actions: [
+            Container(
+              margin: const EdgeInsets.only(right: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.goldLight.withValues(alpha: 0.16),
+                borderRadius: AppRadii.pillRadius,
+                border: Border.all(color: AppColors.goldSoftBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(
-                    color: const Color(0xFF667eea),
-                  ),
-                  const SizedBox(height: 16),
+                  const Icon(Icons.comment, size: 15, color: AppColors.goldLight),
+                  const SizedBox(width: 4),
                   Text(
-                    'Cargando comentarios...',
-                    style: TextStyle(
-                      color: Colors.grey[600],
-                      fontSize: 16,
+                    '${_comments.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
                     ),
                   ),
                 ],
               ),
-            )
-          : Column(
-              children: [
-                _buildFilterBar(),
-                Expanded(
-                  child: _filteredComments.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.filter_list_off_rounded,
-                                size: 56,
-                                color: Colors.grey[400],
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _selectedFilter == 'todas'
-                                    ? 'No hay comentarios aún'
-                                    : 'No hay comentarios con este filtro',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _selectedFilter == 'todas'
-                                    ? 'Los comentarios de los ciudadanos aparecerán aquí'
-                                    : 'Prueba seleccionando "Todas" u otra categoría',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey[500],
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _filteredComments.length,
-                          itemBuilder: (context, index) {
-                            return _buildCommentBubble(_filteredComments[index]);
-                          },
-                        ),
-                ),
-              ],
             ),
+          ],
+        ),
+        body: _isLoadingComments
+            ? Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      color: sem.actionPrimary,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Cargando comentarios...',
+                      style: TextStyle(
+                        color: sem.textSecondary,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Column(
+                children: [
+                  _buildFilterBar(),
+                  Expanded(
+                    child: _filteredComments.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.filter_list_off_rounded,
+                                  size: 56,
+                                  color: sem.textMuted,
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  _selectedFilter == 'todas'
+                                      ? 'No hay comentarios aún'
+                                      : 'No hay comentarios con este filtro',
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.displayFontFamily,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: sem.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _selectedFilter == 'todas'
+                                      ? 'Los comentarios de los ciudadanos aparecerán aquí'
+                                      : 'Prueba seleccionando "Todas" u otra categoría',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: sem.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            itemCount: _filteredComments.length,
+                            itemBuilder: (context, index) {
+                              return _buildCommentBubble(_filteredComments[index]);
+                            },
+                          ),
+                  ),
+                ],
+              ),
       ),
     );
   }

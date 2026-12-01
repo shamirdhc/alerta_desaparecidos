@@ -1,4 +1,5 @@
-import 'dart:math' as math;
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -18,25 +19,44 @@ import 'about_screen.dart';
 import 'mi_familia_screen.dart';
 import 'comisarias_screen.dart';
 import 'directorio_seguro_screen.dart';
-import 'central_auxilio_screen.dart';
 import 'citizen_dashboard_screen.dart';
 import 'domina_tu_app_screen.dart';
 import '../widgets/sos_dialog.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../common/styles/app_theme.dart';
 import '../../../services/theme_service.dart';
 import '../../../services/language_service.dart';
 import '../../../common/localization/app_strings.dart';
 import '../../common_widgets/app_quick_settings_dialog.dart';
+import '../../common_widgets/notification_preferences_sheet.dart';
 import '../../common_widgets/altoque_elevated_bottom_nav.dart';
-import '../../common_widgets/tactile_surface_container.dart';
-import '../../common_widgets/scale_on_tap.dart';
+import '../../common_widgets/adaptive_command_scaffold.dart';
 import '../../common_widgets/lazy_indexed_stack.dart';
 import '../widgets/citizen_profile_panel.dart';
+import '../widgets/citizen_user_hub_sheet.dart';
 import '../../../common/constants/peru_locations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../main.dart' show navigatorKey;
 import '../../../services/pwa_install_service.dart';
+import '../../../services/app_update_service.dart';
+import '../../../core/config/app_distribution.dart';
+import '../../../core/architecture/app_health_monitor.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
 
+/// ============================================================================
+/// 📱 CITIZEN HOME SCREEN: PORTAL CIUDADANO MULTIPLATAFORMA
+/// ============================================================================
+/// Pantalla principal para la ciudadanía peruana:
+/// 1. Navegación Táctil 'Al Toque': Barra inferior ergonómica de 5 módulos principales:
+///    - ALERTA AMBER: Menores de edad en alto riesgo y sustracciones urgentes.
+///    - DESAPARECIDOS: Feed nacional y regional con filtros de búsqueda por departamento/provincia.
+///    - MI FAMILIA: Bóveda preventiva de carnets familiares y códigos QR.
+///    - COMISARÍAS: Geolocalización con radar de dependencias policiales cercanas.
+///    - DIRECTORIO: Canales de auxilio oficiales (114 PNP, 105, Línea 100 CEM, SAMU).
+/// 2. Optimización de Memoria (LazyIndexedStack): Los módulos se instancian únicamente al visitarlos.
+/// 3. Soporte Bilingüe: Conmutación en tiempo real entre Español y Quechua.
+/// 4. Acceso Rápido a Ajustes y Temas (Claro/Oscuro con contraste WCAG AAA).
 class CitizenHomeScreen extends StatefulWidget {
   final int initialIndex;
   const CitizenHomeScreen({super.key, this.initialIndex = 0});
@@ -45,32 +65,29 @@ class CitizenHomeScreen extends StatefulWidget {
   State<CitizenHomeScreen> createState() => _CitizenHomeScreenState();
 }
 
-class _CitizenHomeScreenState extends State<CitizenHomeScreen>
-    with TickerProviderStateMixin {
+class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late int _selectedIndex;
   DateTime? _lastBackPressed;
-  late AnimationController _appBarAnimationController;
-  late Animation<double> _appBarAnimation;
+
+  String _userName = 'Cargando...';
+  String _userNombres = '';
+  String _userApellidos = '';
+  String _userDepartment = 'LIMA';
+  String _userProvincia = 'Lima';
+  String _userPhone = '';
+  bool _isLoadingUserData = true;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialIndex;
     _checkInitialTabPreference();
-    _appBarAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-    _appBarAnimation = CurvedAnimation(
-      parent: _appBarAnimationController,
-      curve: Curves.easeInOut,
-    );
-    _appBarAnimationController.forward();
+    _loadUserProfile();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null &&
-          (currentUser.email ?? '').trim().toLowerCase() == 'shamirdhc2022@gmail.com' &&
+          SessionService.isKnownSuperAdminEmail(currentUser.email) &&
           !PolicePreviewModeService.isPreviewActive) {
         if (mounted) {
           Navigator.pushReplacementNamed(context, '/police_home');
@@ -80,7 +97,33 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
       // UX Experto: No abrir el Drawer automáticamente encima del Inicio para no marear ni desorientar al usuario.
 
-      // PwaInstallService se gestiona de forma no intrusiva mediante el botón del AppBar y Drawer
+      // PwaInstallService se gestiona de forma interactiva y no intrusiva
+      PwaInstallService.checkAndShowAutoInstallPrompt(
+        context,
+        delay: const Duration(seconds: 4),
+      );
+
+      // Verificación automática de actualizaciones OTA exclusiva del canal directOta
+      if (AppDistribution.supportsInAppApkOta) {
+        Future.delayed(const Duration(seconds: 3), () {
+          if (mounted) {
+            AppUpdateService.checkAndPromptIfAvailable(context);
+          }
+        });
+      }
+
+      // Pre-prompt contextual de notificaciones (solo una vez si aún no decidió en OS)
+      if (!kIsWeb || !PwaInstallService.isInstallOptionAvailable) {
+        unawaited(
+          Future.delayed(const Duration(seconds: 2), () {
+            if (!mounted) return;
+            NotificationPreferencesSheet.showContextualPromptIfNeeded(
+              context,
+              userDepartment: _userDepartment,
+            );
+          }),
+        );
+      }
     });
   }
 
@@ -104,361 +147,928 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
   }
 
   @override
-  void dispose() {
-    _appBarAnimationController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? const Color(0xFF090D16) : AppColors.backgroundColor;
+    final strings = AppStrings.of(context);
+    final screenTitle = _getSelectedScreenTitle(context, _selectedIndex);
 
-    return Container(
-      color: scaffoldBg,
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) async {
-          if (didPop) return;
-          // 1. Si hay alguna ruta, modal o diálogo abierto encima del Home, cerrarlo de forma segura
-          if (Navigator.of(context).canPop()) {
-            Navigator.of(context).pop();
-            return;
-          }
-          // 2. Si el Drawer lateral está abierto, cerrarlo
-          if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-            _scaffoldKey.currentState?.closeDrawer();
-            return;
-          }
-          // 3. Si está activo el Modo Vista Previa Policial, salir del modo
-          if (PolicePreviewModeService.isPreviewActive) {
-            PolicePreviewModeService.exitPreviewMode(context);
-            return;
-          }
-          // 4. Si está en cualquier pestaña que no sea Inicio (0), regresar a Inicio
-          if (_selectedIndex != 0) {
-            setState(() {
-              _selectedIndex = 0;
-            });
-            return;
-          }
-          // 5. Solo desde la raíz absoluta (Inicio), requerir doble toque para salir
-          final now = DateTime.now();
-          if (_lastBackPressed == null ||
-              now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
-            _lastBackPressed = now;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Row(
-                  children: [
-                    Icon(Icons.info_outline, color: Colors.white, size: 20),
-                    SizedBox(width: 10),
-                    Text('Presione nuevamente para salir de Alerta Desaparecidos'),
-                  ],
-                ),
-                backgroundColor: const Color(0xFF1E293B),
-                duration: const Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+          _scaffoldKey.currentState?.closeDrawer();
+          return;
+        }
+        if (PolicePreviewModeService.isPreviewActive) {
+          PolicePreviewModeService.exitPreviewMode(context);
+          return;
+        }
+        if (_selectedIndex != 0) {
+          setState(() {
+            _selectedIndex = 0;
+          });
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBackPressed == null ||
+            now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
+          _lastBackPressed = now;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.white, size: 20),
+                  SizedBox(width: 10),
+                  Text('Presione nuevamente para salir de Alerta Desaparecidos'),
+                ],
               ),
+              backgroundColor: AppColors.primaryColor,
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+          return;
+        }
+        SystemNavigator.pop();
+      },
+      child: AdaptiveCommandScaffold(
+        scaffoldKey: _scaffoldKey,
+        eyebrow: strings.isQuechua ? 'LLAQTA YANAPAY' : 'RED SOLIDARIA PERÚ',
+        pageTitle: screenTitle,
+        brandTitle: 'ALERTA PERÚ',
+        brandSubtitle: strings.isQuechua ? 'Chinkasqa Runakuna' : 'Búsqueda Temprana',
+        navSections: _buildCitizenNavSections(context, strings),
+        sidebarHeaderWidget: _buildSidebarProfileCard(context, strings),
+        sidebarFooterWidget: _buildSidebarQuickFooter(context, strings),
+        topBarActions: const [],
+        profileChip: _buildDesktopProfileChip(context, strings),
+        topBanner: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (PolicePreviewModeService.isPreviewActive)
+              _buildPolicePreviewBanner(context),
+            if (SpectatorModeService.isSpectator)
+              _buildSpectatorBanner(context),
+          ],
+        ),
+        body: _CitizenHomeScreenBody(
+          selectedIndex: _selectedIndex,
+          onIndexChanged: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+        ),
+        mobileBottomBar: _buildAlToqueBottomNav(context, isDark),
+      ),
+    );
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      if (SpectatorModeService.isSpectator) {
+        if (mounted) {
+          setState(() {
+            _userName = 'Modo Espectador';
+            _userNombres = '';
+            _userApellidos = '';
+            _userDepartment = 'PERÚ';
+            _userProvincia = 'Nacional';
+            _userPhone = 'Visitante';
+            _isLoadingUserData = false;
+          });
+        }
+        return;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      String cachedDept =
+          prefs.getString('user_departamento') ?? prefs.getString('user_department') ?? 'LIMA';
+      String cachedProv = prefs.getString('user_provincia') ?? 'Lima';
+      String cachedPhone = prefs.getString('last_phone_number') ?? '';
+      String cachedName = 'Usuario';
+      String cachedNombres = prefs.getString('user_nombres') ?? '';
+      String cachedApellidos = prefs.getString('user_apellidos') ?? '';
+
+      final userData = await SessionService.getUserSession();
+      if (userData != null) {
+        final sessionName = (userData['name'] ?? '').toString().trim();
+        final sessionNombres = (userData['nombres'] ?? '').toString().trim();
+        final sessionApellidos = (userData['apellidos'] ?? '').toString().trim();
+        if (sessionNombres.isNotEmpty) cachedNombres = sessionNombres;
+        if (sessionApellidos.isNotEmpty) cachedApellidos = sessionApellidos;
+        if (sessionName.isNotEmpty && sessionName != 'Usuario') {
+          cachedName = sessionName;
+        } else if ('$cachedNombres $cachedApellidos'.trim().isNotEmpty) {
+          cachedName = '$cachedNombres $cachedApellidos'.trim();
+        }
+        if (userData['departamento'] != null && (userData['departamento'] as String).isNotEmpty) {
+          cachedDept = userData['departamento']!;
+        }
+        if (userData['provincia'] != null && (userData['provincia'] as String).isNotEmpty) {
+          cachedProv = userData['provincia']!;
+        }
+        if (userData['phoneNumber'] != null && (userData['phoneNumber'] as String).isNotEmpty) {
+          cachedPhone = userData['phoneNumber']!;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _userName = cachedName;
+          _userNombres = cachedNombres;
+          _userApellidos = cachedApellidos;
+          _userDepartment = cachedDept;
+          _userProvincia = cachedProv;
+          _userPhone = cachedPhone;
+          _isLoadingUserData = false;
+        });
+      }
+
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        final userDoc = await FirebaseFirestore.instance
+            .collection('ciudadanos')
+            .doc(user.uid)
+            .get()
+            .timeout(const Duration(seconds: 6));
+
+        if (userDoc.exists && userDoc.data() != null) {
+          final firestoreData = userDoc.data()!;
+          final nombres = (firestoreData['nombres'] ?? cachedNombres).toString().trim();
+          final apellidos = (firestoreData['apellidos'] ?? cachedApellidos).toString().trim();
+          final fullName = (firestoreData['nombre_completo'] as String?)?.trim();
+          final effectiveName = (fullName != null && fullName.isNotEmpty)
+              ? fullName
+              : ('$nombres $apellidos'.trim().isNotEmpty
+                  ? '$nombres $apellidos'.trim()
+                  : (user.displayName ?? cachedName));
+
+          final phoneNumber = firestoreData['telefono'] ?? firestoreData['celular'] ?? cachedPhone;
+          final String? fsDept = firestoreData['departamento'];
+          final String? fsProv = firestoreData['provincia'];
+
+          final finalDept = (fsDept != null && fsDept.trim().isNotEmpty)
+              ? fsDept.trim().toUpperCase()
+              : cachedDept;
+          final finalProv = (fsProv != null && fsProv.trim().isNotEmpty)
+              ? PeruLocations.matchProvincia(finalDept, fsProv.trim())
+              : cachedProv;
+
+          if (mounted) {
+            setState(() {
+              _userName = effectiveName;
+              _userNombres = nombres;
+              _userApellidos = apellidos;
+              _userDepartment = finalDept;
+              _userProvincia = finalProv;
+              _userPhone = phoneNumber ?? '';
+            });
+
+            await prefs.setString('user_departamento', finalDept);
+            await prefs.setString('user_department', finalDept);
+            await prefs.setString('user_provincia', finalProv);
+            if (phoneNumber != null && (phoneNumber as String).isNotEmpty) {
+              await prefs.setString('last_phone_number', phoneNumber);
+            }
+
+            await SessionService.saveUserSession(
+              userId: user.uid,
+              phoneNumber: phoneNumber ?? '',
+              userRole: 'citizen',
+              userName: effectiveName,
+              nombres: nombres,
+              apellidos: apellidos,
+              departamento: finalDept,
+              provincia: finalProv,
             );
-            return;
           }
-          SystemNavigator.pop();
-        },
-        child: Scaffold(
-          key: _scaffoldKey,
-          extendBody: true,
-          backgroundColor: scaffoldBg,
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(66.0),
-            child: AnimatedBuilder(
-              animation: _appBarAnimation,
-              builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(0, -50 * (1 - _appBarAnimation.value)),
-                  child: Opacity(
-                    opacity: _appBarAnimation.value,
-                    child: AppBar(
-                      titleSpacing: 2,
-                      title: Row(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [
-                                  Color(0xFFF59E0B),
-                                  Color(0xFF10B981),
-                                  Color(0xFF06B6D4),
-                                ],
-                              ),
-                            ),
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF0F172A),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Image.asset('assets/icons/icon_police.png'),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              _getSelectedScreenTitle(context, _selectedIndex),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 15.0,
-                                letterSpacing: 0.3,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+        }
+      }
+    } catch (e) {
+      debugPrint('ℹ️ [CITIZEN_HOME] Error al sincronizar perfil: $e');
+    }
+  }
+
+  String _resolveUserInitials() {
+    User? user;
+    try {
+      user = FirebaseAuth.instance.currentUser;
+    } catch (_) {}
+    return ProfileInitialsHelper.resolve(
+      nombres: _userNombres,
+      apellidos: _userApellidos,
+      fullName: _userName,
+      authDisplayName: user?.displayName,
+      isSpectator: SpectatorModeService.isSpectator,
+    );
+  }
+
+  Widget _buildSidebarProfileCard(BuildContext context, AppStrings strings) {
+    final sem = context.semantic;
+    final initials = _resolveUserInitials();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.xs),
+      child: InkWell(
+        borderRadius: AppRadii.cardRadius,
+        onTap: () => _openDesktopProfilePanel(context),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            borderRadius: AppRadii.cardRadius,
+            border: Border.all(
+              color: sem.sidebarBorder,
+              width: AppBorders.hairline,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.sidebarTop,
+                      border: Border.all(
+                        color: AppColors.accentColor,
+                        width: 1.5,
                       ),
-                      flexibleSpace: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          // 1. Contenedor táctil 3D con micro-trama de puntos de AlToque
-                          TactileSurfaceContainer(
-                            customGradientColors: isDark
-                                ? const [
-                                    Color(0xFF0F172A), // Slate 900
-                                    Color(0xFF131B2E), // Tactical Police Navy
-                                    Color(0xFF080D1A), // Dark Midnight
-                                  ]
-                                : const [
-                                    Color(0xFF1B365D), // Institutional PNP Navy
-                                    Color(0xFF152A47), // Deep Navy
-                                    Color(0xFF0D1C30), // Dark Police Navy
-                                  ],
-                            showBevelHighlight: true,
-                            dotSpacing: 10.0,
-                            dotRadius: 1.0,
-                            child: const SizedBox.expand(),
-                          ),
-                          // 2. Bisel especular inferior de iluminación 3D
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            height: 1.5,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.white.withValues(alpha: isDark ? 0.20 : 0.40),
-                                    Colors.white.withValues(alpha: isDark ? 0.35 : 0.70),
-                                    Colors.white.withValues(alpha: isDark ? 0.20 : 0.40),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
+                    ),
+                    child: _isLoadingUserData
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
                             ),
+                          )
+                        : (initials.isNotEmpty
+                            ? Text(
+                                initials,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  color: AppColors.goldLight,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.person_rounded,
+                                color: AppColors.goldLight,
+                                size: 20,
+                              )),
+                  ),
+                  const SizedBox(width: AppSpacing.xs + 2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _userName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
                           ),
-                        ],
-                      ),
-                      elevation: 4.0,
-                      shadowColor: Colors.black.withValues(alpha: 0.35),
-                      leading: Padding(
-                        padding: const EdgeInsets.all(7.5),
-                        child: ScaleOnTap(
-                          onTap: () {
-                            _scaffoldKey.currentState?.openDrawer();
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFF06B6D4), // Cian Neón
-                                  Color(0xFF2563EB), // Azul Rey Policial
-                                  Color(0xFF4F46E5), // Índigo Profundo
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(12.0),
-                              border: Border.all(
-                                color: const Color(0xFF38BDF8),
-                                width: 1.6,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF06B6D4).withValues(alpha: isDark ? 0.70 : 0.50),
-                                  blurRadius: 14,
-                                  spreadRadius: 1.5,
-                                  offset: const Offset(0, 2),
-                                ),
-                                BoxShadow(
-                                  color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.45 : 0.30),
-                                  blurRadius: 22,
-                                  spreadRadius: 2.5,
-                                ),
-                              ],
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.menu_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                                // Indicador luminoso en la esquina superior para denotar menú vivo
-                                Positioned(
-                                  top: 3,
-                                  right: 3,
-                                  child: Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF59E0B), // Punto oro/ámbar neón
-                                      shape: BoxShape.circle,
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFFF59E0B).withValues(alpha: 0.9),
-                                          blurRadius: 6,
-                                          spreadRadius: 1,
-                                        ),
-                                      ],
-                                      border: Border.all(color: Colors.white, width: 1),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      actions: [
-                        // Botón de Pánico SOS en AppBar (Prioridad de Emergencia)
-                        IconButton(
-                          icon: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.20),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: const Color(0xFFEF4444).withValues(alpha: 0.50),
-                                width: 1.2,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.emergency_rounded,
-                              color: Color(0xFFEF4444),
-                              size: 18,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _userPhone.isNotEmpty
+                              ? '$_userProvincia, $_userDepartment • $_userPhone'
+                              : '$_userProvincia, $_userDepartment',
+                          style: TextStyle(
+                            color: sem.sidebarActiveText.withValues(alpha: 0.9),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
                           ),
-                          tooltip: 'Central de Auxilio SOS',
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          constraints: const BoxConstraints(),
-                          onPressed: () => SosDialog.show(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 4),
-                        // Botón unificado de Ajustes Rápidos (Tema Claro/Oscuro e Idioma ES/QU)
-                        IconButton(
-                          icon: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.16),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.35),
-                                width: 1.2,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.tune_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                          tooltip: 'Ajustes de Tema e Idioma',
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          constraints: const BoxConstraints(),
-                          onPressed: () => AppQuickSettingsDialog.show(context),
-                        ),
-                        const SizedBox(width: 8),
                       ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          drawer: CustomCitizenDrawer(
-            selectedIndex: _selectedIndex,
-            onIndexChanged: (index) {
-              setState(() {
-                _selectedIndex = index;
-              });
-            },
-            scaffoldContext: context,
-          ),
-                    body: Column(
-            children: [
-              if (PolicePreviewModeService.isPreviewActive)
-                _buildPolicePreviewBanner(context),
-              if (SpectatorModeService.isSpectator)
-                _buildSpectatorBanner(context),
-              Expanded(
-                child: _CitizenHomeScreenBody(
-                  selectedIndex: _selectedIndex,
-                  onIndexChanged: (index) {
-                    setState(() {
-                      _selectedIndex = index;
-                    });
-                  },
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs + 2,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  borderRadius: AppRadii.badgeRadius,
+                  border: Border.all(color: sem.sidebarBorder, width: AppBorders.hairline),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      strings.isQuechua ? 'Willakuyniyta qhaway' : 'Ver y editar mis datos',
+                      style: TextStyle(
+                        color: sem.sidebarItemMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: sem.sidebarActiveText,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          bottomNavigationBar: _buildAlToqueBottomNav(context, isDark),
         ),
       ),
     );
   }
 
-  Widget _buildSpectatorBanner(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0C1929), Color(0xFF1E293B)],
+  Widget _buildSidebarQuickFooter(BuildContext context, AppStrings strings) {
+    final sem = context.semantic;
+    return Consumer<ThemeProvider>(
+      builder: (context, themeProvider, _) {
+        final isDarkNow = Theme.of(context).brightness == Brightness.dark;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.sm, AppSpacing.xxs, AppSpacing.sm, AppSpacing.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: AppRadii.buttonRadius,
+                  onTap: () => themeProvider.toggleTheme(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs + 2,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: AppRadii.buttonRadius,
+                      border: Border.all(color: sem.sidebarBorder, width: AppBorders.hairline),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isDarkNow ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                          size: 14,
+                          color: sem.sidebarActiveText,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            isDarkNow ? strings.lightMode : strings.darkMode,
+                            style: TextStyle(
+                              color: sem.sidebarItemText,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              InkWell(
+                borderRadius: AppRadii.buttonRadius,
+                onTap: () => AppQuickSettingsDialog.show(context),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs + 2,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.05),
+                    borderRadius: AppRadii.buttonRadius,
+                    border: Border.all(color: sem.sidebarBorder, width: AppBorders.hairline),
+                  ),
+                  child: Icon(
+                    Icons.translate_rounded,
+                    size: 15,
+                    color: sem.sidebarActiveText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopProfileChip(BuildContext context, AppStrings strings) {
+    final sem = context.semantic;
+    final initials = _resolveUserInitials();
+    final isDesktop = AdaptiveCommandScaffold.isDesktopViewport(context);
+    final hasInstallPrompt = PwaInstallService.isInstallOptionAvailable;
+
+    return Semantics(
+      button: true,
+      label: 'Cuenta y accesos rápidos',
+      child: InkWell(
+        borderRadius: AppRadii.pillRadius,
+        onTap: () => _openUserHubMenu(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          child: isDesktop
+              ? Container(
+                  padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                  decoration: BoxDecoration(
+                    color: sem.surfaceSubtle,
+                    borderRadius: AppRadii.pillRadius,
+                    border: Border.all(
+                      color: sem.borderHairline,
+                      width: AppBorders.hairline,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildAvatarCircle(sem, initials, size: 32, showInstallDot: hasInstallPrompt),
+                      const SizedBox(width: 8),
+                      Text(
+                        SpectatorModeService.isSpectator ? 'Cuenta' : _firstNameLabel(),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: sem.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 17,
+                        color: sem.textSecondary,
+                      ),
+                    ],
+                  ),
+                )
+              : Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _buildAvatarCircle(
+                      sem,
+                      initials,
+                      size: 38,
+                      showInstallDot: hasInstallPrompt,
+                    ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        width: 15,
+                        height: 15,
+                        decoration: BoxDecoration(
+                          color: sem.surfaceCard,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: sem.goldAccent,
+                            width: 1.1,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 11,
+                          color: sem.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF38BDF8), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withOpacity(0.2),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+      ),
+    );
+  }
+
+  String _firstNameLabel() {
+    final trimmed = _userName.trim();
+    if (trimmed.isEmpty || trimmed == 'Usuario') return 'Mi Cuenta';
+    return trimmed.split(RegExp(r'\s+')).first;
+  }
+
+  Widget _buildAvatarCircle(
+    AppSemanticTheme sem,
+    String initials, {
+    required double size,
+    bool showInstallDot = false,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: AppColors.policeCardGradient,
+            border: Border.all(color: sem.goldAccent, width: 1.5),
+          ),
+          child: _isLoadingUserData && initials.isEmpty
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
+                  ),
+                )
+              : (initials.isNotEmpty
+                  ? Text(
+                      initials,
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: AppColors.goldLight,
+                        fontSize: size >= 36 ? 12 : 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    )
+                  : Icon(
+                      Icons.person_rounded,
+                      color: AppColors.goldLight,
+                      size: size >= 36 ? 18 : 16,
+                    )),
+        ),
+        if (showInstallDot)
+          Positioned(
+            right: -1,
+            top: -1,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: sem.emergencyCrimson,
+                shape: BoxShape.circle,
+                border: Border.all(color: sem.topbarBg, width: 1.4),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _openUserHubMenu(BuildContext context) {
+    final initials = _resolveUserInitials();
+    final location = _userPhone.isNotEmpty
+        ? '$_userProvincia, $_userDepartment • $_userPhone'
+        : '$_userProvincia, $_userDepartment';
+    CitizenUserHubSheet.show(
+      context,
+      userName: _userName,
+      userLocation: location,
+      userInitials: initials,
+      isLoadingUserData: _isLoadingUserData,
+      isSpectator: SpectatorModeService.isSpectator,
+      showInstallPwa: PwaInstallService.isInstallOptionAvailable,
+      isIOS: PwaInstallService.isIOS,
+      showDownloadApk: PwaInstallService.isInstallOptionAvailable && !PwaInstallService.isIOS,
+      showCheckUpdates: AppDistribution.supportsInAppApkOta,
+      onOpenProfile: () => _openDesktopProfilePanel(context),
+      onOpenSos: () => SosDialog.show(context),
+      onOpenQuickSettings: () => AppQuickSettingsDialog.show(context),
+      onInstallPwa: () => PwaInstallService.showAutoInstallBanner(context),
+      onDownloadApk: PwaInstallService.downloadApk,
+      onCheckUpdates: () => AppUpdateService.checkAndPromptIfAvailable(
+        context,
+        isManualCheck: true,
+      ),
+      onOpenDiagnostics: () => AppHealthMonitor.showDiagnosticsSheet(context),
+      onLogoutOrLogin: () {
+        if (SpectatorModeService.isSpectator) {
+          SpectatorModeService.promptLogin(context);
+        } else {
+          _confirmDesktopLogout(context);
+        }
+      },
+    );
+  }
+
+  Future<void> _openDesktopProfilePanel(BuildContext context) async {
+    if (SpectatorModeService.isSpectator) {
+      SpectatorModeService.promptLogin(context);
+      return;
+    }
+    String initialName = 'Usuario';
+    String initialPhone = '';
+    String? initialDepartamento;
+    String? initialProvincia;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      initialDepartamento =
+          prefs.getString('user_departamento') ?? prefs.getString('user_department');
+      initialProvincia = prefs.getString('user_provincia');
+      initialPhone = prefs.getString('last_phone_number') ?? '';
+      final userData = await SessionService.getUserSession();
+      if (userData != null) {
+        final name = (userData['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) initialName = name;
+        final phone = (userData['phoneNumber'] ?? '').toString().trim();
+        if (phone.isNotEmpty) initialPhone = phone;
+        final dept = (userData['departamento'] ?? '').toString().trim();
+        if (dept.isNotEmpty) initialDepartamento = dept;
+        final prov = (userData['provincia'] ?? '').toString().trim();
+        if (prov.isNotEmpty) initialProvincia = prov;
+      }
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (initialName == 'Usuario' &&
+          (currentUser?.displayName ?? '').trim().isNotEmpty) {
+        initialName = currentUser!.displayName!.trim();
+      }
+    } catch (_) {}
+
+    if (!context.mounted) return;
+    await CitizenProfilePanel.show(
+      context,
+      initialName: initialName,
+      initialPhone: initialPhone,
+      initialDepartamento: initialDepartamento,
+      initialProvincia: initialProvincia,
+      onUserUpdated: (_, __, ___) {
+        _loadUserProfile();
+      },
+    );
+  }
+
+  List<CommandNavSection> _buildCitizenNavSections(
+    BuildContext context,
+    AppStrings strings,
+  ) {
+    void selectTab(int index) {
+      if (_selectedIndex != index) {
+        setState(() => _selectedIndex = index);
+      }
+    }
+
+    return [
+      CommandNavSection(
+        title: strings.isQuechua ? 'UTQAY MASKAY' : 'Urgencia y Búsqueda',
+        items: [
+          CommandNavItem(
+            id: 'amber',
+            label: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER',
+            icon: Icons.campaign_rounded,
+            isSelected: _selectedIndex == 0,
+            badgeText: 'D.L. 1428',
+            badgeColor: AppColors.errorColor,
+            onTap: () => selectTab(0),
+          ),
+          CommandNavItem(
+            id: 'missing',
+            label: strings.menuMissingPersons,
+            icon: Icons.person_search_rounded,
+            isSelected: _selectedIndex == 1,
+            onTap: () => selectTab(1),
+          ),
+          CommandNavItem(
+            id: 'stations',
+            label: strings.isQuechua ? 'Kumisariya GPS' : 'Buscar Comisaría',
+            icon: Icons.local_police_rounded,
+            isSelected: _selectedIndex == 6,
+            onTap: () => selectTab(6),
+          ),
+          CommandNavItem(
+            id: 'directory',
+            label: 'Directorio Seguro',
+            icon: Icons.contact_phone_rounded,
+            isSelected: _selectedIndex == 9,
+            onTap: () => selectTab(9),
           ),
         ],
+      ),
+      CommandNavSection(
+        title: strings.isQuechua ? 'AYLLU WAQAYCHAY' : 'Prevención y Resultados',
+        items: [
+          CommandNavItem(
+            id: 'family',
+            label: 'Mi Familia Segura',
+            icon: Icons.family_restroom_rounded,
+            isSelected: _selectedIndex == 4,
+            onTap: () => selectTab(4),
+          ),
+          CommandNavItem(
+            id: 'found',
+            label: strings.menuFoundPersons,
+            icon: Icons.verified_user_rounded,
+            isSelected: _selectedIndex == 2,
+            onTap: () => selectTab(2),
+          ),
+          CommandNavItem(
+            id: 'dashboard',
+            label: 'Panel General',
+            icon: Icons.space_dashboard_rounded,
+            isSelected: _selectedIndex == 10,
+            onTap: () => selectTab(10),
+          ),
+        ],
+      ),
+      CommandNavSection(
+        title: 'Guías y Comunidad',
+        items: [
+          CommandNavItem(
+            id: 'guides',
+            label: strings.menuGuides,
+            icon: Icons.school_rounded,
+            isSelected: _selectedIndex == 3,
+            onTap: () => selectTab(3),
+          ),
+          CommandNavItem(
+            id: 'domina',
+            label: 'Domina tu App',
+            icon: Icons.rocket_launch_rounded,
+            isSelected: _selectedIndex == 5,
+            onTap: () => selectTab(5),
+          ),
+          CommandNavItem(
+            id: 'feedback',
+            label: strings.menuSuggestions,
+            icon: Icons.rate_review_rounded,
+            isSelected: _selectedIndex == 7,
+            onTap: () => selectTab(7),
+          ),
+          CommandNavItem(
+            id: 'about',
+            label: strings.menuAbout,
+            icon: Icons.info_outline_rounded,
+            isSelected: _selectedIndex == 8,
+            onTap: () => selectTab(8),
+          ),
+        ],
+      ),
+      CommandNavSection(
+        title: 'Sistema y Cuenta',
+        items: [
+          if (PwaInstallService.isInstallOptionAvailable)
+            CommandNavItem(
+              id: 'install_pwa',
+              label: PwaInstallService.isIOS
+                  ? 'Instalar en iPhone / iPad'
+                  : (strings.isQuechua ? 'Aplicativota churay' : 'Instalar App Web'),
+              icon: PwaInstallService.isIOS
+                  ? Icons.ios_share_rounded
+                  : Icons.install_mobile_rounded,
+              badgeText: PwaInstallService.isIOS ? 'iOS' : 'PWA',
+              badgeColor: AppColors.accentColor,
+              onTap: () => PwaInstallService.showAutoInstallBanner(context),
+            ),
+          if (PwaInstallService.isInstallOptionAvailable && !PwaInstallService.isIOS)
+            CommandNavItem(
+              id: 'download_apk',
+              label: strings.isQuechua ? 'APK nisqata uraykachiy' : 'Descargar APK Directo',
+              icon: Icons.android_rounded,
+              badgeText: 'APK',
+              badgeColor: AppColors.accentColor,
+              onTap: PwaInstallService.downloadApk,
+            ),
+          if (AppDistribution.supportsInAppApkOta)
+            CommandNavItem(
+              id: 'ota',
+              label: strings.checkUpdatesAction,
+              icon: Icons.system_update_rounded,
+              onTap: () => AppUpdateService.checkAndPromptIfAvailable(
+                context,
+                isManualCheck: true,
+              ),
+            ),
+          CommandNavItem(
+            id: 'health',
+            label: strings.systemHealthAction,
+            icon: Icons.analytics_outlined,
+            onTap: () => AppHealthMonitor.showDiagnosticsSheet(context),
+          ),
+          CommandNavItem(
+            id: 'logout',
+            label: strings.menuLogout,
+            icon: Icons.logout_rounded,
+            isDestructive: true,
+            onTap: () => _confirmDesktopLogout(context),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Future<void> _confirmDesktopLogout(BuildContext context) async {
+    final strings = AppStrings.of(context);
+    final sem = context.semantic;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: sem.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(color: sem.borderHairline),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.logout_rounded, color: sem.emergencyCrimson, size: 22),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                strings.menuLogout,
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: sem.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          '${strings.logoutConfirmTitle}\n\n${strings.logoutConfirmMessage}',
+          style: TextStyle(color: sem.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(strings.cancel, style: TextStyle(color: sem.textSecondary)),
+          ),
+          ElevatedButton(
+            style: AppButtonStyles.dangerButtonStyle,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(strings.menuLogout),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    if (SpectatorModeService.isSpectator) {
+      await SpectatorModeService.exitSpectatorMode(context);
+      return;
+    }
+    CitizenLogoutService.markManualLogout();
+    await SessionService.clearUserSession();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('is_demo_session', false);
+      await prefs.setBool('is_superadmin', false);
+      await prefs.remove('is_superadmin');
+      await prefs.remove('userRole');
+      await prefs.remove('user_role');
+      await prefs.remove('last_phone_number');
+    } catch (_) {}
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    if (navigatorKey.currentState != null) {
+      navigatorKey.currentState!.pushNamedAndRemoveUntil('/welcome', (r) => false);
+    } else if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+        (route) => false,
+      );
+    }
+    Future.delayed(const Duration(milliseconds: 600), CitizenLogoutService.resetLogoutFlag);
+  }
+
+  Widget _buildSpectatorBanner(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: AppSpacing.xs + 2),
+      decoration: BoxDecoration(
+        gradient: AppColors.policeCardGradient,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: true),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(7),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: const Color(0xFF0284C7).withOpacity(0.2),
+              color: AppColors.accentColor.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.visibility_rounded,
-              color: Color(0xFF38BDF8),
+              color: AppColors.goldLight,
               size: 18,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.xs + 2),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,42 +1077,37 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                 Text(
                   'MODO EXPLORADOR (TEMPORAL)',
                   style: TextStyle(
-                    color: Color(0xFF38BDF8),
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: AppColors.goldLight,
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
                   ),
                 ),
                 Text(
                   'Consulta activa • Registra tus datos para alertas locales',
                   style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
+                    color: AppColors.sidebarMutedFg,
+                    fontSize: 10.5,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.xs),
           ElevatedButton.icon(
             onPressed: () => SpectatorModeService.promptLogin(context),
-            icon: const Icon(Icons.app_registration_rounded, size: 14, color: Colors.white),
+            icon: const Icon(Icons.app_registration_rounded, size: 14),
             label: const Text(
               'Registrarme',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+            style: AppButtonStyles.goldButtonStyle.copyWith(
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               ),
+              minimumSize: const WidgetStatePropertyAll(Size.zero),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
         ],
@@ -512,37 +1117,29 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
 
   Widget _buildPolicePreviewBanner(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xxs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: AppSpacing.xs + 2),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF06B6D4), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF06B6D4).withOpacity(0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        gradient: AppColors.policeCardGradient,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: true),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(7),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: const Color(0xFF06B6D4).withOpacity(0.2),
+              color: AppColors.accentColor.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.remove_red_eye_rounded,
-              color: Color(0xFF06B6D4),
+              color: AppColors.goldLight,
               size: 18,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.xs + 2),
           const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,41 +1148,37 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
                 Text(
                   'MODO VISTA CIUDADANO (ADMIN)',
                   style: TextStyle(
-                    color: Color(0xFF06B6D4),
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: AppColors.goldLight,
                     fontSize: 11,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
                   ),
                 ),
                 Text(
                   'Acciones de edición y envío bloqueadas',
                   style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
+                    color: AppColors.sidebarMutedFg,
+                    fontSize: 10.5,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.xs),
           ElevatedButton.icon(
             onPressed: () => PolicePreviewModeService.exitPreviewMode(context),
-            icon: const Icon(Icons.arrow_back_rounded, size: 14, color: Colors.white),
+            icon: const Icon(Icons.arrow_back_rounded, size: 14),
             label: const Text(
               'Volver',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+            style: AppButtonStyles.goldButtonStyle.copyWith(
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
               ),
+              minimumSize: const WidgetStatePropertyAll(Size.zero),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
         ],
@@ -637,32 +1230,32 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen>
       AlToqueNavItem(
         label: isQuechua ? 'AMBER' : 'AMBER',
         activeIcon: Icons.campaign_rounded,
-        inactiveIcon: Icons.campaign_rounded,
-        activeColor: const Color(0xFFF59E0B), // Oro Ámbar Neón Alerta Oficial
+        inactiveIcon: Icons.campaign_outlined,
+        activeColor: AppColors.errorColor,
       ),
       AlToqueNavItem(
-        label: isQuechua ? 'Maskay' : 'Desaparecidos',
+        label: isQuechua ? 'Maskay' : 'Buscar',
         activeIcon: Icons.person_search_rounded,
-        inactiveIcon: Icons.person_search_rounded,
-        activeColor: const Color(0xFFEF4444), // Rojo Neón Alerta
+        inactiveIcon: Icons.person_search_outlined,
+        activeColor: AppColors.accentColor,
       ),
       AlToqueNavItem(
         label: isQuechua ? 'Ayllu' : 'Mi Familia',
         activeIcon: Icons.family_restroom_rounded,
-        inactiveIcon: Icons.family_restroom_rounded,
-        activeColor: const Color(0xFFEAB308), // Amarillo Cálido Neón Familiar
+        inactiveIcon: Icons.family_restroom_outlined,
+        activeColor: AppColors.accentColor,
       ),
       AlToqueNavItem(
         label: isQuechua ? 'Kumisariya' : 'Comisaría',
         activeIcon: Icons.local_police_rounded,
-        inactiveIcon: Icons.local_police_rounded,
-        activeColor: const Color(0xFF0D9488), // Teal Neón Policial
+        inactiveIcon: Icons.local_police_outlined,
+        activeColor: AppColors.accentColor,
       ),
       AlToqueNavItem(
         label: isQuechua ? 'Directorio' : 'Directorio',
         activeIcon: Icons.contact_phone_rounded,
-        inactiveIcon: Icons.contact_phone_rounded,
-        activeColor: const Color(0xFF6366F1), // Índigo Neón Institucional
+        inactiveIcon: Icons.contact_phone_outlined,
+        activeColor: AppColors.accentColor,
       ),
     ];
 
@@ -786,1129 +1379,3 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
     );
   }
 }
-
-class CustomCitizenDrawer extends StatefulWidget {
-  final int selectedIndex;
-  final Function(int) onIndexChanged;
-  final BuildContext scaffoldContext;
-
-  const CustomCitizenDrawer({
-    super.key,
-    required this.selectedIndex,
-    required this.onIndexChanged,
-    required this.scaffoldContext,
-  });
-
-  @override
-  State<CustomCitizenDrawer> createState() => _CustomCitizenDrawerState();
-}
-
-class _CustomCitizenDrawerState extends State<CustomCitizenDrawer>
-    with TickerProviderStateMixin {
-  late AnimationController _slideAnimationController;
-  late AnimationController _fadeAnimationController;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _fadeAnimation;
-  late List<AnimationController> _itemAnimationControllers;
-  late List<Animation<double>> _itemAnimations;
-  late ScrollController _scrollController;
-
-  // Paleta de colores unificada institucional PNP
-  final Color _primaryColor = AppColors.primaryColor;
-
-  // Variables para información del usuario (4 campos: Nombre, Celular, Dept, Prov)
-  String _userName = 'Cargando...';
-  String _userDepartment = 'LIMA';
-  String _userProvincia = 'Lima';
-  String _userPhone = '';
-  bool _isLoadingUserData = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    _initializeAnimations();
-    _loadUserData();
-
-    // Verificar si necesitamos hacer scroll al abrir el drawer
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkAndScrollToSelectedItem();
-    });
-  }
-
-  void _checkAndScrollToSelectedItem() {
-    // Si el ítem seleccionado está hacia el final (índices 5, 7, 8 o 9)
-    if (widget.selectedIndex == 5 ||
-        widget.selectedIndex == 7 ||
-        widget.selectedIndex == 8 ||
-        widget.selectedIndex == 9) {
-      // Hacer scroll hacia abajo para mostrar estos ítems
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (_scrollController.hasClients && mounted) {
-          _scrollController.animateTo(
-            _scrollController.position.maxScrollExtent * 0.7,
-            duration: const Duration(milliseconds: 800),
-            curve: Curves.easeInOutCubic,
-          );
-        }
-      });
-    }
-  }
-
-  void _initializeAnimations() {
-    _slideAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-    _fadeAnimationController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(-1.0, 0.0),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _slideAnimationController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _fadeAnimationController,
-      curve: Curves.easeIn,
-    );
-
-    // Inicializar animaciones para cada ítem (14 ítems + margen de seguridad = 16)
-    _itemAnimationControllers = List.generate(
-      16,
-      (index) => AnimationController(
-        duration: Duration(milliseconds: 320 + (index * 45)),
-        vsync: this,
-      ),
-    );
-
-    _itemAnimations =
-        _itemAnimationControllers
-            .map(
-              (controller) =>
-                  CurvedAnimation(parent: controller, curve: Curves.elasticOut),
-            )
-            .toList();
-
-    // Iniciar animaciones
-    _slideAnimationController.forward();
-    _fadeAnimationController.forward();
-
-    // Animar ítems con delay escalonado
-    for (int i = 0; i < _itemAnimationControllers.length; i++) {
-      Future.delayed(Duration(milliseconds: 140 + (i * 45)), () {
-        if (mounted) {
-          _itemAnimationControllers[i].forward();
-        }
-      });
-    }
-  }
-
-  Future<void> _loadUserData() async {
-    try {
-      if (SpectatorModeService.isSpectator) {
-        if (mounted) {
-          setState(() {
-            _userName = 'Modo Espectador';
-            _userDepartment = 'PERÚ';
-            _userProvincia = 'Nacional';
-            _userPhone = 'Visitante';
-            _isLoadingUserData = false;
-          });
-        }
-        return;
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-      String cachedDept = prefs.getString('user_departamento') ?? prefs.getString('user_department') ?? 'LIMA';
-      String cachedProv = prefs.getString('user_provincia') ?? 'Lima';
-      String cachedPhone = prefs.getString('last_phone_number') ?? '';
-      String cachedName = 'Usuario';
-
-      // 1. Cargar caché local de forma inmediata para UI responsiva
-      final userData = await SessionService.getUserSession();
-      if (userData != null && userData['name'] != null && userData['name'] != 'Usuario') {
-        cachedName = userData['name']!;
-        if (userData['departamento'] != null && (userData['departamento'] as String).isNotEmpty) {
-          cachedDept = userData['departamento']!;
-        }
-        if (userData['provincia'] != null && (userData['provincia'] as String).isNotEmpty) {
-          cachedProv = userData['provincia']!;
-        }
-        if (userData['phoneNumber'] != null && (userData['phoneNumber'] as String).isNotEmpty) {
-          cachedPhone = userData['phoneNumber']!;
-        }
-      }
-
-      if (mounted) {
-        setState(() {
-          _userName = cachedName;
-          _userDepartment = cachedDept;
-          _userProvincia = cachedProv;
-          _userPhone = cachedPhone;
-          _isLoadingUserData = false;
-        });
-      }
-
-      // 2. SIEMPRE sincronizar en segundo plano con la fuente de verdad: FIRESTORE
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        final userDoc = await FirebaseFirestore.instance
-            .collection('ciudadanos')
-            .doc(user.uid)
-            .get()
-            .timeout(const Duration(seconds: 6));
-
-        if (userDoc.exists && userDoc.data() != null) {
-          final firestoreData = userDoc.data()!;
-          final nombres = firestoreData['nombres'] ?? '';
-          final apellidos = firestoreData['apellidos'] ?? '';
-          final fullName = (firestoreData['nombre_completo'] as String?)?.trim();
-          final effectiveName = (fullName != null && fullName.isNotEmpty)
-              ? fullName
-              : ('$nombres $apellidos'.trim().isNotEmpty ? '$nombres $apellidos'.trim() : (user.displayName ?? cachedName));
-
-          final phoneNumber = firestoreData['telefono'] ?? firestoreData['celular'] ?? cachedPhone;
-          final String? fsDept = firestoreData['departamento'];
-          final String? fsProv = firestoreData['provincia'];
-
-          final finalDept = (fsDept != null && fsDept.trim().isNotEmpty)
-              ? fsDept.trim().toUpperCase()
-              : cachedDept;
-          final finalProv = (fsProv != null && fsProv.trim().isNotEmpty)
-              ? PeruLocations.matchProvincia(finalDept, fsProv.trim())
-              : cachedProv;
-
-          if (mounted) {
-            setState(() {
-              _userName = effectiveName;
-              _userDepartment = finalDept;
-              _userProvincia = finalProv;
-              _userPhone = phoneNumber ?? '';
-            });
-
-            // Actualizar SharedPreferences y SessionService con los datos frescos de Firestore
-            await prefs.setString('user_departamento', finalDept);
-            await prefs.setString('user_department', finalDept);
-            await prefs.setString('user_provincia', finalProv);
-            if (phoneNumber != null && (phoneNumber as String).isNotEmpty) {
-              await prefs.setString('last_phone_number', phoneNumber);
-            }
-
-            await SessionService.saveUserSession(
-              userId: user.uid,
-              phoneNumber: phoneNumber ?? '',
-              userRole: 'citizen',
-              userName: effectiveName,
-              departamento: finalDept,
-              provincia: finalProv,
-            );
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('ℹ️ [CITIZEN_HOME] Error al sincronizar perfil: $e');
-    }
-  }
-
-  @override
-  void dispose() {
-    _slideAnimationController.dispose();
-    _fadeAnimationController.dispose();
-    _scrollController.dispose();
-    for (var controller in _itemAnimationControllers) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
-
-  void _showLogoutDialog([BuildContext? dialogContext]) {
-    final contextToUse = dialogContext ?? context;
-    final strings = AppStrings.of(contextToUse);
-
-    showDialog(
-      context: contextToUse,
-      barrierDismissible: false,
-      builder: (BuildContext dialogCtx) {
-        final isDark = Theme.of(dialogCtx).brightness == Brightness.dark;
-        return AlertDialog(
-          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.logout_rounded, color: Colors.red.shade600, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  strings.menuLogout,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              '${strings.logoutConfirmTitle}\n\n${strings.logoutConfirmMessage}',
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.4,
-                color: isDark ? const Color(0xFFE2E8F0) : Colors.black87,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogCtx).pop(),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                strings.cancel,
-                style: TextStyle(
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(dialogCtx).pop(); // Cerrar diálogo
-                if (Navigator.of(contextToUse).canPop()) {
-                  Navigator.of(contextToUse).pop(); // Cerrar drawer
-                }
-                await _performLogout(contextToUse);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade600,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                elevation: 4,
-              ),
-              child: Text(
-                strings.menuLogout,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _performLogout([BuildContext? logoutContext]) async {
-    final contextToUse = logoutContext ?? context;
-
-    try {
-      if (SpectatorModeService.isSpectator) {
-        await SpectatorModeService.exitSpectatorMode(contextToUse);
-        return;
-      }
-
-      CitizenLogoutService.markManualLogout();
-
-      // Limpiar sesión usando SessionService y SharedPreferences
-      await SessionService.clearUserSession();
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('is_demo_session', false);
-        await prefs.setBool('is_superadmin', false);
-        await prefs.remove('is_superadmin');
-        await prefs.remove('userRole');
-        await prefs.remove('user_role');
-        await prefs.remove('last_phone_number');
-      } catch (_) {}
-
-      // Cerrar sesión de Firebase
-      try {
-        await FirebaseAuth.instance.signOut();
-      } catch (authError) {
-        debugPrint('⚠️ [CITIZEN-LOGOUT] Error cerrando FirebaseAuth: $authError');
-      }
-
-      // Navegación inmediata a WelcomeScreen limpiando el stack completo
-      if (navigatorKey.currentState != null) {
-        navigatorKey.currentState!.pushNamedAndRemoveUntil(
-          '/welcome',
-          (route) => false,
-        );
-      } else if (contextToUse.mounted) {
-        Navigator.of(contextToUse, rootNavigator: true).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-          (route) => false,
-        );
-      }
-
-      Future.delayed(const Duration(milliseconds: 600), () {
-        CitizenLogoutService.resetLogoutFlag();
-      });
-    } catch (e) {
-      CitizenLogoutService.resetLogoutFlag();
-      if (navigatorKey.currentState != null) {
-        navigatorKey.currentState!.pushNamedAndRemoveUntil(
-          '/welcome',
-          (route) => false,
-        );
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final drawerWidth = math.min(screenWidth * 0.84, 325.0);
-    final strings = AppStrings.of(context);
-
-    final darkGradient = const [
-      Color(0xFF0F172A), // Slate 900
-      Color(0xFF131B2E), // Tactical Police Navy
-      Color(0xFF080D1A), // Dark Midnight
-    ];
-
-    final lightGradient = const [
-      Color(0xFF1B365D), // Institutional Police Navy
-      Color(0xFF152A47), // Deep Navy
-      Color(0xFF0D1C30), // Dark Police Navy
-    ];
-
-    return SlideTransition(
-      position: _slideAnimation,
-      child: FadeTransition(
-        opacity: _fadeAnimation,
-        child: SizedBox(
-          width: drawerWidth,
-          height: double.infinity,
-          child: TactileSurfaceContainer(
-            customGradientColors: isDark ? darkGradient : lightGradient,
-            showBevelHighlight: true,
-            dotSpacing: 10.0,
-            dotRadius: 1.0,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
-                blurRadius: 30,
-                spreadRadius: 8,
-                offset: const Offset(6, 0),
-              ),
-            ],
-            child: SafeArea(
-              child: Column(
-                children: [
-                  // 1. Header Interactivo con Panel de Perfil de Usuario (Estilo AlToque)
-                  _buildInteractiveUserProfileCard(context),
-
-                  // Línea divisoria con bisel especular
-                  Container(
-                    height: 1,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          Colors.white.withValues(alpha: 0.18),
-                          Colors.white.withValues(alpha: 0.28),
-                          Colors.white.withValues(alpha: 0.18),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // 2. Lista de navegación con módulos y diseño táctil moderno
-                  Expanded(
-                    child: ListView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      children: [
-                        // SECCIÓN 1: URGENCIA Y BÚSQUEDA ACTIVA (Máxima prioridad de uso)
-                        _buildDrawerSectionHeader(
-                          strings.isQuechua
-                              ? 'UTQAY MASKAY HINASPA PANEL'
-                              : 'URGENCIA Y BÚSQUEDA ACTIVA',
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.campaign_rounded,
-                          text: strings.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER (D.L. 1428)',
-                          index: 0,
-                          animationIndex: 0,
-                          badgeText: 'Emergencia',
-                          badgeColor: const Color(0xFFF59E0B),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(0);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.person_search_rounded,
-                          text: strings.menuMissingPersons,
-                          index: 1,
-                          animationIndex: 1,
-                          badgeText: strings.badgeUrgente,
-                          badgeColor: const Color(0xFFEF4444),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(1);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.local_police_rounded,
-                          text: strings.isQuechua ? 'Kumisariya Maskhay' : 'Buscar Mi Comisaría',
-                          index: 6,
-                          animationIndex: 2,
-                          badgeText: 'GPS Mapa',
-                          badgeColor: const Color(0xFF0D9488),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(6);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.contact_phone_rounded,
-                          text: strings.isQuechua ? 'Kallpachasqa Directorio' : 'Directorio Seguro',
-                          index: 9,
-                          animationIndex: 3,
-                          badgeText: 'COMISARÍAS • CEM',
-                          badgeColor: const Color(0xFF6366F1),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(9);
-                          },
-                        ),
-
-                        const SizedBox(height: 6),
-                        // SECCIÓN 2: PREVENCIÓN FAMILIAR Y RESULTADOS (Herramientas personales y esperanza)
-                        _buildDrawerSectionHeader(
-                          strings.isQuechua
-                              ? 'AYLLU WAQAYCHAY'
-                              : 'PREVENCIÓN FAMILIAR Y RESULTADOS',
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.family_restroom_rounded,
-                          text: strings.isQuechua ? 'Ayllu Waqaychay' : 'Mi Familia Segura',
-                          index: 4,
-                          animationIndex: 4,
-                          badgeText: 'Carnet SOS • Kit',
-                          badgeColor: const Color(0xFFEC4899),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(4);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.verified_user_rounded,
-                          text: strings.menuFoundPersons,
-                          index: 2,
-                          animationIndex: 5,
-                          badgeText: strings.badgeASalvo,
-                          badgeColor: const Color(0xFF10B981),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(2);
-                          },
-                        ),
-
-                        const SizedBox(height: 6),
-                        // SECCIÓN 3: CAPACITACIÓN Y ORIENTACIÓN PNP (Para usuarios que profundizan)
-                        _buildDrawerSectionHeader(
-                          strings.isQuechua
-                              ? 'YACHAY HINASPA PROTOCOLOS'
-                              : 'GUÍAS Y PREVENCIÓN CIUDADANA',
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.school_rounded,
-                          text: strings.menuGuides,
-                          index: 3,
-                          animationIndex: 6,
-                          badgeText: 'Videos y Guías 🎓',
-                          badgeColor: const Color(0xFF0D9488),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(3);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.rocket_launch_rounded,
-                          text: strings.isQuechua ? 'App Kamachiypaq' : 'Domina tu App (Inducción)',
-                          index: 5,
-                          animationIndex: 7,
-                          badgeText: 'Simulador 🚀',
-                          badgeColor: const Color(0xFF0284C7),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(5);
-                          },
-                        ),
-
-                        const SizedBox(height: 6),
-                        // SECCIÓN 4: PARTICIPACIÓN Y TRANSPARENCIA (Feedback y consulta institucional)
-                        _buildDrawerSectionHeader(
-                          strings.isQuechua
-                              ? 'WILLAYKUNA HINASPA LLAQTA'
-                              : 'PARTICIPACIÓN Y TRANSPARENCIA',
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.rate_review_rounded,
-                          text: strings.menuSuggestions,
-                          index: 7,
-                          animationIndex: 8,
-                          badgeText: 'Tu Opinión ⭐',
-                          badgeColor: const Color(0xFF8B5CF6),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(7);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.info_outline_rounded,
-                          text: strings.menuAbout,
-                          index: 8,
-                          animationIndex: 9,
-                          badgeText: 'Institucional',
-                          badgeColor: const Color(0xFF64748B),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(8);
-                          },
-                        ),
-                        _buildModernDrawerItem(
-                          icon: Icons.space_dashboard_rounded,
-                          text: strings.isQuechua ? 'Tukuy Módulokuna' : 'Panel General de Módulos',
-                          index: 10,
-                          animationIndex: 10,
-                          badgeText: 'Dashboard',
-                          badgeColor: const Color(0xFF2563EB),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onIndexChanged(10);
-                          },
-                        ),
-
-                        const SizedBox(height: 6),
-                        // SECCIÓN 5: PREFERENCIAS DEL SISTEMA
-                        _buildDrawerSectionHeader(strings.sectionPreferences),
-                        Consumer<ThemeProvider>(
-                          builder: (context, themeProvider, _) {
-                            final isDarkNow = Theme.of(context).brightness == Brightness.dark;
-
-                            return _buildModernDrawerItem(
-                              icon: isDarkNow ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                              text: isDarkNow ? strings.lightMode : strings.darkMode,
-                              index: -2,
-                              animationIndex: 10,
-                              badgeText: isDarkNow ? (strings.isQuechua ? 'LAQHA' : 'OSCURO') : (strings.isQuechua ? 'K’ANCHAY' : 'CLARO'),
-                              badgeColor: isDarkNow ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8),
-                              onTap: () {
-                                themeProvider.toggleTheme(context);
-                              },
-                            );
-                          },
-                        ),
-                        if (PwaInstallService.isInstallOptionAvailable) ...[
-                          const SizedBox(height: 6),
-                          _buildModernDrawerItem(
-                            icon: Icons.install_mobile_rounded,
-                            text: strings.isQuechua ? 'Aplicativota churay' : 'Instalar Aplicativo Web',
-                            index: -3,
-                            animationIndex: 11,
-                            badgeText: 'PWA',
-                            badgeColor: const Color(0xFF10B981),
-                            onTap: () {
-                              Navigator.pop(context);
-                              PwaInstallService.promptOrGuideInstall(context);
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  // 3. Botón de logout moderno en el footer
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                    child: ScaleTransition(
-                      scale: _itemAnimations[12],
-                      child: _buildModernDrawerItem(
-                        icon: Icons.logout_rounded,
-                        text: strings.menuLogout,
-                        index: -1,
-                        animationIndex: 12,
-                        onTap: () {
-                          Navigator.pop(context);
-                          _showLogoutDialog(widget.scaffoldContext);
-                        },
-                        isLogout: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Construye la tarjeta interactiva de usuario en la parte superior del drawer.
-  /// Al tocarla, despliega el panel modal CitizenProfilePanel de AlToque.
-  Widget _buildInteractiveUserProfileCard(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final strings = AppStrings.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      child: ScaleOnTap(
-        onTap: () {
-          if (SpectatorModeService.isSpectator) {
-            SpectatorModeService.promptLogin(context);
-            return;
-          }
-          CitizenProfilePanel.show(
-            context,
-            initialName: _userName,
-            initialPhone: _userPhone,
-            initialDepartamento: _userDepartment,
-            initialProvincia: _userProvincia,
-            onUserUpdated: (fullName, dept, prov) {
-              _loadUserData();
-            },
-          );
-        },
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.22),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  // Avatar con Jewel Ring estilo AlToque (Anillo joya degradado Amber/Emerald/Cyan)
-                  Container(
-                    width: 52,
-                    height: 52,
-                    padding: const EdgeInsets.all(2.5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFF59E0B), // Amber
-                          Color(0xFF10B981), // Emerald
-                          Color(0xFF06B6D4), // Cyan
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFF0F172A),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _isLoadingUserData
-                          ? const Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                ),
-                              ),
-                            )
-                          : Image.asset(
-                              'assets/icons/icon_police.png',
-                              fit: BoxFit.contain,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-
-                  // Nombres y detalles del usuario
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _userName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.phone_iphone_rounded,
-                              size: 13,
-                              color: Colors.white.withValues(alpha: 0.85),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                _userPhone.isNotEmpty
-                                    ? 'Cel: $_userPhone'
-                                    : (strings.isQuechua ? 'Celular mana churasqa' : 'Celular no registrado'),
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        // Badge Región / Ciudad
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.22),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.6),
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.location_on_rounded,
-                                    size: 10,
-                                    color: Color(0xFF34D399),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '$_userProvincia, $_userDepartment',
-                                    style: const TextStyle(
-                                      color: Color(0xFF34D399),
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Botón interactivo "Ver y editar perfil" con flecha
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.manage_accounts_rounded,
-                          size: 14,
-                          color: Colors.amber.shade300,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          strings.isQuechua ? 'Willakuyniyta qhaway' : 'Ver y modificar mis datos',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.95),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 11,
-                      color: Colors.white.withValues(alpha: 0.65),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDrawerSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 12, 2),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.55),
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.1,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModernDrawerItem({
-    IconData? icon,
-    required String text,
-    required int index,
-    required int animationIndex,
-    required VoidCallback onTap,
-    bool isLogout = false,
-    String? badgeText,
-    Color? badgeColor,
-  }) {
-    final bool isSelected = index == widget.selectedIndex && !isLogout;
-
-    final List<Color> vibrantColors = [
-      const Color(0xFF2563EB), // 0: Dashboard - Azul real
-      const Color(0xFFEF4444), // 1: Personas Desaparecidas - Rojo alerta
-      const Color(0xFF10B981), // 2: Personas Encontradas - Verde esmeralda
-      const Color(0xFF0D9488), // 3: Guías Educativas - Teal / Verde azulado
-      const Color(0xFFEAB308), // 4: Mi Familia Segura - Amarillo cálido
-      const Color(0xFF0284C7), // 5: Domina tu App - Azul cian
-      const Color(0xFF0D9488), // 6: Buscar Mi Comisaría - Teal policial / radar
-      const Color(0xFF8B5CF6), // 7: Sugerencias - Violeta
-      const Color(0xFF64748B), // 8: Acerca de - Pizarra
-      const Color(0xFF6366F1), // 9: Directorio Seguro - Índigo institucional
-    ];
-
-    final List<IconData> moduleIcons = [
-      Icons.space_dashboard_rounded, // 0: Dashboard
-      Icons.person_search_rounded,   // 1: Personas Desaparecidas
-      Icons.verified_user_rounded,   // 2: Personas Encontradas
-      Icons.school_rounded,          // 3: Guías Educativas
-      Icons.family_restroom_rounded, // 4: Mi Familia Segura
-      Icons.rocket_launch_rounded,   // 5: Domina tu App
-      Icons.local_police_rounded,    // 6: Buscar Mi Comisaría
-      Icons.rate_review_rounded,     // 7: Sugerencias
-      Icons.info_outline_rounded,    // 8: Acerca de
-      Icons.contact_phone_rounded,   // 9: Directorio Seguro
-    ];
-
-    final Color itemColor = isLogout
-        ? const Color(0xFFF43F5E)
-        : (index >= 0 && index < vibrantColors.length
-            ? vibrantColors[index]
-            : _primaryColor);
-
-    final IconData itemIcon = icon ??
-        (isLogout
-            ? Icons.logout_rounded
-            : (index >= 0 && index < moduleIcons.length
-                ? moduleIcons[index]
-                : Icons.circle_outlined));
-
-    return ScaleTransition(
-      scale: _itemAnimations[animationIndex],
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 10.0),
-        child: ScaleOnTap(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOut,
-            padding: EdgeInsets.symmetric(
-              vertical: isSelected ? 9.0 : 8.0,
-              horizontal: 12.0,
-            ),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? Colors.white.withValues(alpha: 0.16)
-                  : (isLogout
-                      ? Colors.red.withValues(alpha: 0.12)
-                      : Colors.white.withValues(alpha: 0.04)),
-              borderRadius: BorderRadius.circular(14.0),
-              border: Border.all(
-                color: isSelected
-                    ? Colors.white.withValues(alpha: 0.35)
-                    : (isLogout
-                        ? Colors.red.withValues(alpha: 0.32)
-                        : Colors.white.withValues(alpha: 0.08)),
-                width: isSelected ? 1.2 : 0.8,
-              ),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: itemColor.withValues(alpha: 0.25),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              children: [
-                // Indicador activo lateral izquierdo
-                if (isSelected)
-                  Container(
-                    width: 3.5,
-                    height: 20,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: itemColor,
-                      borderRadius: BorderRadius.circular(4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: itemColor,
-                          blurRadius: 6,
-                          spreadRadius: 0.5,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Icono
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: itemColor.withValues(alpha: isSelected ? 0.32 : 0.16),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      itemIcon,
-                      color: isLogout ? Colors.red.shade300 : itemColor,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Texto del módulo
-                Expanded(
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      color: isLogout
-                          ? Colors.red.shade200
-                          : Colors.white.withValues(alpha: isSelected ? 1.0 : 0.9),
-                      fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: 0.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-
-                // Badge pill opcional
-                if (badgeText != null)
-                  Container(
-                    margin: const EdgeInsets.only(left: 4, right: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (badgeColor ?? Colors.red).withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: (badgeColor ?? Colors.red).withValues(alpha: 0.65),
-                        width: 1,
-                      ),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: TextStyle(
-                        color: badgeColor ?? Colors.white,
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ),
-
-                // Chevron indicador
-                if (isSelected)
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.white.withValues(alpha: 0.7),
-                    size: 16,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-

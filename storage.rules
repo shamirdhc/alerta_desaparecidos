@@ -11,6 +11,12 @@ service firebase.storage {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function isPolice() {
+      return isAuthenticated() &&
+        (request.auth.token.police == true ||
+         firestore.exists(/databases/(default)/documents/policias/$(request.auth.uid)));
+    }
+
     // Valida que el archivo sea exclusivamente imagen real y respete el tamaño límite
     function isValidImage(maxMb) {
       return request.resource != null &&
@@ -18,36 +24,50 @@ service firebase.storage {
              request.resource.contentType.matches('image/(jpeg|png|webp|jpg)');
     }
 
-    // 📷 1. Fotos y Fichas de personas desaparecidas (Lectura pública para difusión comunitaria)
+    // 📷 1. Fotos y Fichas de personas desaparecidas (Lectura pública para difusión, escritura solo PNP)
     match /desaparecidos/{allPaths=**} {
       allow read: if true;
-      allow write: if isAuthenticated() && isValidImage(5);
+      allow write: if isPolice() && isValidImage(5);
     }
 
     // 👤 2. Fotos de perfil de ciudadanos
     match /ciudadanos/{userId}/{allPaths=**} {
-      allow read: if true;
+      allow read: if isOwner(userId) || isPolice();
       allow write: if isOwner(userId) && isValidImage(5);
     }
 
-    // 💬 3. Evidencias fotográficas en comentarios y pistas de avistamiento (Máx 3 MB)
+    // 💬 3. Evidencias fotográficas en comentarios y pistas de avistamiento (Solo PNP y dueño autenticado)
     match /pistas/{allPaths=**} {
-      allow read: if isAuthenticated();
+      allow read: if isPolice();
       allow write: if isAuthenticated() && isValidImage(3);
     }
 
-    // 📄 4. Documentos oficiales y actas policiales (PDF estricto máx 10 MB)
+    // 📄 4. Documentos oficiales y actas policiales (PDF estricto máx 10 MB, solo PNP)
     match /actas/{allPaths=**} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() &&
+      allow read: if isPolice();
+      allow write: if isPolice() &&
                    request.resource.contentType == 'application/pdf' &&
                    request.resource.size < 10 * 1024 * 1024;
     }
 
-    // 🎥 5. Recursos y videos educativos públicos
+    // 🎥 5. Recursos y videos educativos públicos (escritura exclusiva PNP)
     match /recursos/{allPaths=**} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow write: if isPolice() &&
+                   request.resource != null &&
+                   request.resource.size < 50 * 1024 * 1024;
+    }
+
+    // 📲 6. Distribución pública de APK oficial para descarga ciudadana
+    match /apks/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // 📄 7. Documentos oficiales, informes y presupuestos institucionales
+    match /documentos/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
     }
 
     // Bloqueo por defecto para cualquier otra ruta no declarada

@@ -22,27 +22,48 @@ service cloud.firestore {
     //   - createdAt: string (optional, <= 60 chars)
     //   - timestamp: timestamp (optional)
     //   - estado_moderacion: string (optional, <= 30 chars)
-    //   - moderado_por: string (optional, <= 50 chars)
+    //   - moderado_por: string (optional, <= 100 chars)
     //   - unidad_a_cargo: string (optional, <= 150 chars)
     //   - tipo: string (optional, <= 50 chars)
     //   - lugar_visto: string (optional, <= 300 chars)
     //   - momento_visto: string (optional, <= 100 chars)
     //   - detalles: string (optional, <= 2500 chars)
+    //   - latitude: number (optional, -90..90)
+    //   - longitude: number (optional, -180..180)
+    //   - googleMapsUrl / google_maps_url: string (optional, <= 300 chars, https)
     //
     // Collection: ciudadanos
-    // Document ID: userId (e.g. Firebase Auth UID or citizen_<timestamp>)
+    // Document ID: userId (Firebase Auth UID)
     // Fields:
     //   - uid, nombres, apellidos, nombre_completo, celular, telefono,
     //     departamento, provincia, distrito, origen_registro, vetado,
-    //     rol (restricted to 'ciudadano'), admin (never true),
-    //     fecha_registro, fecha_actualizacion, fcm_token, fcm_tokens,
-    //     dni, direccion, ultimo_acceso
+    //     rol (restricted to 'ciudadano' | 'citizen'), admin (never true), isPolice (never true),
+    //     fecha_registro, fecha_actualizacion, fecha_actualizacion_ubicacion,
+    //     fecha_ultimo_acceso, fcm_token, fcm_tokens, fcmToken, fcmTokenWeb,
+    //     platform, lastTokenUpdate, dni, direccion, ultimo_acceso,
+    //     email, foto_perfil, auth_provider, has_accepted_disclaimer,
+    //     disclaimer_accepted_at, notif_enabled, notif_scope, notif_amber,
+    //     notif_found, notif_quiet_hours
+    //
+    // Subcollection: ciudadanos/{userId}/usuarios_bloqueados
+    // Document ID: blockedId (UID del usuario bloqueado)
+    // Fields:
+    //   - blockedUid: string (required, 1..128 chars)
+    //   - blockedName: string (optional, <= 150 chars)
+    //   - blockedAt: timestamp (optional)
+    //
+    // Collection: reportes_ugc
+    // Document ID: auto-generated
+    // Fields:
+    //   - caseId, commentId, reportedUserId, reportedUserName, commentText,
+    //     reason, reporterUid, status ('pendiente' on create), createdAt, timestamp
     //
     // Collection: pistas_urgentes
     // Document ID: auto-generated
     // Fields:
     //   - desaparecidoId, nombreDesaparecido, notaAlerta, lugarVisto,
-    //     momentoVisto, detalles, contacto, fechaRegistro, estado, unidadACargo
+    //     momentoVisto, detalles, contacto, fechaRegistro, estado, unidadACargo,
+    //     latitude, longitude, googleMapsUrl, google_maps_url
     //
     // Collection: feedback
     // Document ID: auto-generated
@@ -50,10 +71,16 @@ service cloud.firestore {
     //   - message, text, userId, citizenName, phoneNumber, type, category,
     //     status, platform, deviceInfo, appVersion, responseMessage, timestamp, createdAt
     //
+    // Collection: errores_sistema
+    // Document ID: auto-generated
+    // Fields:
+    //   - error, reason, isFatal, currentRoute, userRole, stackTrace,
+    //     appVersion, device, isWeb, timestamp, localTimestamp, status
+    //
     // Collection: policias
     // Document ID: policeId (Firebase Auth UID)
     // Fields:
-    //   - uid, nombres, apellidos, cip, rango, division, comisaria, admin (bool)
+    //   - uid, nombres, apellidos, cip, rango, division, comisaria, admin (bool), rol
     //
     // Collection: historial_encontrados
     // Document ID: case ID
@@ -64,7 +91,7 @@ service cloud.firestore {
     // Collection: notificaciones
     // Document ID: notifId
     //
-    // Collection: system_status, config, pnp_sync_history
+    // Collection: app_config, config, system_status, pnp_sync_history
     // Document ID: specific status or config ID
     //
     // ===============================================================
@@ -83,12 +110,23 @@ service cloud.firestore {
 
     function isPolice() {
       return isAuthenticated() && 
-        exists(/databases/$(database)/documents/policias/$(request.auth.uid));
+        (('police' in request.auth.token && request.auth.token.police == true) || 
+         ('rol' in request.auth.token && request.auth.token.rol == 'superadmin') || 
+         exists(/databases/$(database)/documents/policias/$(request.auth.uid)));
     }
 
     function isPoliceAdmin() {
-      return isPolice() && 
-        get(/databases/$(database)/documents/policias/$(request.auth.uid)).data.admin == true;
+      return isAuthenticated() && 
+        (('admin' in request.auth.token && request.auth.token.admin == true) || 
+         ('rol' in request.auth.token && request.auth.token.rol == 'superadmin') || 
+         (exists(/databases/$(database)/documents/policias/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/policias/$(request.auth.uid)).data.admin == true));
+    }
+
+    function isSuperAdminEmailToken() {
+      return isAuthenticated() && 
+        ('email' in request.auth.token && request.auth.token.email == 'shamirdhc2022@gmail.com') && 
+        ('email_verified' in request.auth.token && request.auth.token.email_verified == true);
     }
 
     // Validación de cadena segura (longitud y prevención de Stored XSS)
@@ -97,6 +135,13 @@ service cloud.firestore {
              val.size() >= minLen &&
              val.size() <= maxLen &&
              !val.matches('.*(<script|javascript:|onerror=|onload=|<iframe).*');
+    }
+
+    function isValidGoogleMapsUrl(val) {
+      return val is string &&
+             val.size() <= 300 &&
+             val.matches('^https://.*') &&
+             !val.matches('.*(<script|javascript:).*');
     }
 
     // ===============================================================
@@ -109,7 +154,8 @@ service cloud.firestore {
              data.keys().hasOnly([
                'text', 'userId', 'phoneNumber', 'userName', 'nombres',
                'createdAt', 'timestamp', 'estado_moderacion', 'moderado_por',
-               'unidad_a_cargo', 'tipo', 'lugar_visto', 'momento_visto', 'detalles'
+               'unidad_a_cargo', 'tipo', 'lugar_visto', 'momento_visto', 'detalles',
+               'latitude', 'longitude', 'googleMapsUrl', 'google_maps_url'
              ]) &&
              isSafeString(data.text, 1, 2500) &&
              data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
@@ -119,12 +165,16 @@ service cloud.firestore {
              (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
              (!('timestamp' in data) || data.timestamp is timestamp) &&
              (!('estado_moderacion' in data) || (data.estado_moderacion is string && data.estado_moderacion.size() <= 30)) &&
-             (!('moderado_por' in data) || (data.moderado_por is string && data.moderado_por.size() <= 50)) &&
+             (!('moderado_por' in data) || (data.moderado_por is string && data.moderado_por.size() <= 100)) &&
              (!('unidad_a_cargo' in data) || (data.unidad_a_cargo is string && data.unidad_a_cargo.size() <= 150)) &&
              (!('tipo' in data) || (data.tipo is string && data.tipo.size() <= 50)) &&
              (!('lugar_visto' in data) || (data.lugar_visto is string && data.lugar_visto.size() <= 300)) &&
              (!('momento_visto' in data) || (data.momento_visto is string && data.momento_visto.size() <= 100)) &&
-             (!('detalles' in data) || (data.detalles is string && data.detalles.size() <= 2500));
+             (!('detalles' in data) || (data.detalles is string && data.detalles.size() <= 2500)) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             (!('googleMapsUrl' in data) || isValidGoogleMapsUrl(data.googleMapsUrl)) &&
+             (!('google_maps_url' in data) || isValidGoogleMapsUrl(data.google_maps_url));
     }
 
     // Validador para perfiles de ciudadanos (prevención de escalación de privilegios y límites DoS)
@@ -133,12 +183,16 @@ service cloud.firestore {
                'uid', 'nombres', 'apellidos', 'nombre_completo', 'celular',
                'telefono', 'departamento', 'provincia', 'distrito',
                'origen_registro', 'vetado', 'rol', 'admin', 'isPolice',
-               'fecha_registro', 'fecha_actualizacion', 'fcm_token', 'fcm_tokens',
-               'dni', 'direccion', 'ultimo_acceso'
+               'fecha_registro', 'fecha_actualizacion', 'fecha_actualizacion_ubicacion',
+               'fecha_ultimo_acceso', 'fcm_token', 'fcm_tokens', 'fcmToken', 'fcmTokenWeb',
+               'platform', 'lastTokenUpdate', 'dni', 'direccion', 'ultimo_acceso',
+               'email', 'foto_perfil', 'auth_provider', 'has_accepted_disclaimer',
+               'disclaimer_accepted_at', 'notif_enabled', 'notif_scope',
+               'notif_amber', 'notif_found', 'notif_quiet_hours'
              ]) &&
-             // NUNCA permitir autoasignación de privilegios administrativos
+             // NUNCA permitir autoasignación de privilegios administrativos o policiales
              (!('admin' in data) || data.admin == false) &&
-             (!('rol' in data) || data.rol == 'ciudadano') &&
+             (!('rol' in data) || data.rol in ['ciudadano', 'citizen']) &&
              (!('isPolice' in data) || data.isPolice == false) &&
              (!('uid' in data) || (data.uid is string && data.uid.size() <= 128)) &&
              (!('nombres' in data) || (data.nombres is string && data.nombres.size() <= 150)) &&
@@ -153,11 +207,27 @@ service cloud.firestore {
              (!('vetado' in data) || data.vetado is bool) &&
              (!('dni' in data) || (data.dni is string && data.dni.size() <= 20)) &&
              (!('direccion' in data) || (data.direccion is string && data.direccion.size() <= 250)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             (!('foto_perfil' in data) || (data.foto_perfil is string && data.foto_perfil.size() <= 1000)) &&
+             (!('auth_provider' in data) || (data.auth_provider is string && data.auth_provider.size() <= 50)) &&
              (!('fcm_token' in data) || (data.fcm_token is string && data.fcm_token.size() <= 500)) &&
              (!('fcm_tokens' in data) || (data.fcm_tokens is list && data.fcm_tokens.size() <= 10)) &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 500)) &&
+             (!('fcmTokenWeb' in data) || (data.fcmTokenWeb is string && data.fcmTokenWeb.size() <= 500)) &&
+             (!('platform' in data) || (data.platform is string && data.platform.size() <= 50)) &&
+             (!('has_accepted_disclaimer' in data) || data.has_accepted_disclaimer is bool) &&
+             (!('disclaimer_accepted_at' in data) || data.disclaimer_accepted_at is timestamp || (data.disclaimer_accepted_at is string && data.disclaimer_accepted_at.size() <= 60)) &&
              (!('fecha_registro' in data) || data.fecha_registro is timestamp || (data.fecha_registro is string && data.fecha_registro.size() <= 60)) &&
              (!('fecha_actualizacion' in data) || data.fecha_actualizacion is timestamp || (data.fecha_actualizacion is string && data.fecha_actualizacion.size() <= 60)) &&
-             (!('ultimo_acceso' in data) || data.ultimo_acceso is timestamp || (data.ultimo_acceso is string && data.ultimo_acceso.size() <= 60));
+             (!('fecha_actualizacion_ubicacion' in data) || data.fecha_actualizacion_ubicacion is timestamp || (data.fecha_actualizacion_ubicacion is string && data.fecha_actualizacion_ubicacion.size() <= 60)) &&
+             (!('fecha_ultimo_acceso' in data) || data.fecha_ultimo_acceso is timestamp || (data.fecha_ultimo_acceso is string && data.fecha_ultimo_acceso.size() <= 60)) &&
+             (!('lastTokenUpdate' in data) || data.lastTokenUpdate is timestamp || (data.lastTokenUpdate is string && data.lastTokenUpdate.size() <= 60)) &&
+             (!('ultimo_acceso' in data) || data.ultimo_acceso is timestamp || (data.ultimo_acceso is string && data.ultimo_acceso.size() <= 60)) &&
+             (!('notif_enabled' in data) || data.notif_enabled is bool) &&
+             (!('notif_scope' in data) || (data.notif_scope is string && data.notif_scope in ['my_department', 'all_peru', 'amber_only', 'muted'])) &&
+             (!('notif_amber' in data) || data.notif_amber is bool) &&
+             (!('notif_found' in data) || data.notif_found is bool) &&
+             (!('notif_quiet_hours' in data) || data.notif_quiet_hours is bool);
     }
 
     // Validador para aportes y feedback cívico
@@ -167,7 +237,6 @@ service cloud.firestore {
                'type', 'category', 'status', 'platform', 'deviceInfo',
                'appVersion', 'responseMessage', 'timestamp', 'createdAt'
              ]) &&
-             // Requiere contenido de mensaje válido
              (('message' in data && data.message is string && data.message.size() > 0 && data.message.size() <= 2500) ||
               ('text' in data && data.text is string && data.text.size() > 0 && data.text.size() <= 2500)) &&
              (!('userId' in data) || (data.userId is string && data.userId.size() <= 128)) &&
@@ -188,7 +257,8 @@ service cloud.firestore {
     function isValidPistaUrgente(data) {
       return data.keys().hasOnly([
                'desaparecidoId', 'nombreDesaparecido', 'notaAlerta', 'lugarVisto',
-               'momentoVisto', 'detalles', 'contacto', 'fechaRegistro', 'estado', 'unidadACargo'
+               'momentoVisto', 'detalles', 'contacto', 'fechaRegistro', 'estado', 'unidadACargo',
+               'latitude', 'longitude', 'googleMapsUrl', 'google_maps_url'
              ]) &&
              (!('desaparecidoId' in data) || (data.desaparecidoId is string && data.desaparecidoId.size() <= 128)) &&
              (!('nombreDesaparecido' in data) || (data.nombreDesaparecido is string && data.nombreDesaparecido.size() <= 200)) &&
@@ -197,9 +267,67 @@ service cloud.firestore {
              (!('momentoVisto' in data) || (data.momentoVisto is string && data.momentoVisto.size() <= 100)) &&
              (!('detalles' in data) || (data.detalles is string && data.detalles.size() <= 2500)) &&
              (!('contacto' in data) || (data.contacto is string && data.contacto.size() <= 50)) &&
-             (!('estado' in data) || (data.estado is string && data.estado.size() <= 30)) &&
+             (!('estado' in data) || (data.estado is string && data.estado in ['pendiente', 'en_revision', 'verificada', 'descartada'])) &&
              (!('unidadACargo' in data) || (data.unidadACargo is string && data.unidadACargo.size() <= 150)) &&
-             (!('fechaRegistro' in data) || data.fechaRegistro is timestamp);
+             (!('fechaRegistro' in data) || data.fechaRegistro is timestamp) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             (!('googleMapsUrl' in data) || isValidGoogleMapsUrl(data.googleMapsUrl)) &&
+             (!('google_maps_url' in data) || isValidGoogleMapsUrl(data.google_maps_url));
+    }
+
+    // Validador para logs de errores del sistema
+    function isValidErrorLog(data) {
+      return data.keys().hasOnly([
+               'error', 'reason', 'isFatal', 'currentRoute', 'userRole',
+               'stackTrace', 'appVersion', 'device', 'isWeb', 'timestamp',
+               'localTimestamp', 'status'
+             ]) &&
+             data.error is string && data.error.size() <= 600 &&
+             (!('stackTrace' in data) || (data.stackTrace is string && data.stackTrace.size() <= 3000)) &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 500)) &&
+             (!('status' in data) || data.status == 'pendiente') &&
+             (!('isFatal' in data) || data.isFatal is bool) &&
+             (!('isWeb' in data) || data.isWeb is bool) &&
+             (!('currentRoute' in data) || (data.currentRoute is string && data.currentRoute.size() <= 200)) &&
+             (!('userRole' in data) || (data.userRole is string && data.userRole.size() <= 50)) &&
+             (!('appVersion' in data) || (data.appVersion is string && data.appVersion.size() <= 50)) &&
+             (!('device' in data) || (data.device is map && data.device.keys().size() <= 10)) &&
+             (!('timestamp' in data) || data.timestamp is timestamp) &&
+             (!('localTimestamp' in data) || (data.localTimestamp is string && data.localTimestamp.size() <= 60));
+    }
+
+    // Validador estricto para usuarios bloqueados por el ciudadano (seguridad UGC)
+    function isValidBlockedUser(data) {
+      return data.keys().hasAll(['blockedUid']) &&
+             data.keys().hasOnly(['blockedUid', 'blockedName', 'blockedAt']) &&
+             data.blockedUid is string &&
+             data.blockedUid.size() > 0 &&
+             data.blockedUid.size() <= 128 &&
+             (!('blockedName' in data) || (data.blockedName is string && data.blockedName.size() <= 150)) &&
+             (!('blockedAt' in data) || data.blockedAt is timestamp);
+    }
+
+    // Validador estricto para reportes de contenido abusivo (UGC / CSAE)
+    function isValidUgcReport(data) {
+      return data.keys().hasAll(['caseId', 'commentId', 'reason', 'reporterUid', 'status']) &&
+             data.keys().hasOnly([
+               'caseId', 'commentId', 'reportedUserId', 'reportedUserName',
+               'commentText', 'reason', 'reporterUid', 'status', 'createdAt', 'timestamp'
+             ]) &&
+             data.status == 'pendiente' &&
+             data.caseId is string && data.caseId.size() <= 128 &&
+             data.commentId is string && data.commentId.size() <= 128 &&
+             data.reporterUid is string &&
+             data.reporterUid.size() > 0 &&
+             data.reporterUid.size() <= 128 &&
+             data.reporterUid == request.auth.uid &&
+             (!('reportedUserId' in data) || (data.reportedUserId is string && data.reportedUserId.size() <= 128)) &&
+             (!('reportedUserName' in data) || (data.reportedUserName is string && data.reportedUserName.size() <= 150)) &&
+             (!('commentText' in data) || (data.commentText is string && data.commentText.size() <= 600)) &&
+             isSafeString(data.reason, 1, 150) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60)) &&
+             (!('timestamp' in data) || data.timestamp is timestamp);
     }
 
     // ===============================================================
@@ -221,8 +349,12 @@ service cloud.firestore {
         // Lectura pública para colaboración ciudadana en búsquedas
         allow read: if true;
 
-        // Creación: Cualquier ciudadano (con o sin Firebase Auth) puede aportar pistas con validación estricta
-        allow create: if isValidComment(request.resource.data);
+        // Creación: Requiere autenticación (Google o anónima) y validación estricta
+        allow create: if isAuthenticated() && 
+                         isValidComment(request.resource.data) &&
+                         ((!('estado_moderacion' in request.resource.data) || 
+                           request.resource.data.estado_moderacion in ['pendiente', 'aprobado', 'rechazado']) || 
+                          isPolice());
 
         // Modificación de estado (Aprobar, Reservar, Rechazar) y borrado exclusivo de la PNP
         allow update: if isPolice() && isValidComment(request.resource.data);
@@ -233,15 +365,21 @@ service cloud.firestore {
     // Soporte para collectionGroup('comments') usado en consolas policiales y notificaciones
     match /{path=**}/comments/{commentId} {
       allow read: if true;
-      allow create: if isValidComment(request.resource.data);
+      allow create: if isAuthenticated() && 
+                       isValidComment(request.resource.data) &&
+                       ((!('estado_moderacion' in request.resource.data) || 
+                         request.resource.data.estado_moderacion in ['pendiente', 'aprobado', 'rechazado']) || 
+                        isPolice());
       allow update: if isPolice() && isValidComment(request.resource.data);
       allow delete: if isPolice();
     }
 
     // 📍 PISTAS URGENTES DE AVISTAMIENTO CIUDADANO
     match /pistas_urgentes/{pistaId} {
-      // Creación abierta a ciudadanos con formulario seguro
-      allow create: if isValidPistaUrgente(request.resource.data);
+      // Creación abierta a usuarios autenticados con formulario seguro y estado 'pendiente'
+      allow create: if isAuthenticated() && 
+                       isValidPistaUrgente(request.resource.data) && 
+                       ((!('estado' in request.resource.data) || request.resource.data.estado == 'pendiente') || isPolice());
       // Lectura y gestión exclusiva de agentes PNP para protección de datos del reportante
       allow read, update, delete: if isPolice();
     }
@@ -251,22 +389,31 @@ service cloud.firestore {
     // ===============================================================
 
     match /ciudadanos/{userId} {
-      // Lectura protegida: únicamente el propio ciudadano o efectivos PNP verificados
+      // Lectura protegida: únicamente el propio ciudadano autenticado o efectivos PNP verificados
       allow read: if isOwner(userId) || isPolice();
 
-      // Creación: Permite el registro rápido de bienvenida (onboarding ciudadano)
+      // Creación: Exige estar autenticado como el dueño del documento (isOwner)
       // Garantiza que NUNCA puedan autoasignarse privilegios de policía ni de administrador
-      allow create: if isValidCiudadano(request.resource.data);
+      allow create: if isOwner(userId) && 
+                       isValidCiudadano(request.resource.data) && 
+                       (!('vetado' in request.resource.data) || request.resource.data.vetado == false) && 
+                       (!('uid' in request.resource.data) || request.resource.data.uid == userId);
 
-      // Actualización: El ciudadano (o dueño del perfil) o un agente policial
+      // Actualización: El propio ciudadano o un agente policial
       // Si actualiza el ciudadano, no puede auto-otorgarse roles ni retirar su veto si ya fue vetado
       allow update: if (isPolice() && isValidCiudadano(request.resource.data)) ||
-                       ((request.auth == null || isOwner(userId)) &&
+                       (isOwner(userId) &&
                         isValidCiudadano(request.resource.data) &&
                         (!('vetado' in resource.data) || resource.data.vetado == false || request.resource.data.vetado == true));
 
       // Borrado: Reservado al propio ciudadano autenticado o al SuperAdmin policial
       allow delete: if isOwner(userId) || isPoliceAdmin();
+
+      // 🚫 SUBCOLECCIÓN DE USUARIOS BLOQUEADOS POR EL CIUDADANO (SEGURIDAD UGC)
+      match /usuarios_bloqueados/{blockedId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidBlockedUser(request.resource.data);
+      }
     }
 
     // Acceso compatible a colección legacy usuarios
@@ -283,15 +430,17 @@ service cloud.firestore {
       // Oficiales y personal autenticado pueden consultar el directorio
       allow read: if isAuthenticated();
 
-      // Creación restringida a Administrador PNP o registro inicial
-      allow create: if isPoliceAdmin() || 
-                       (isOwner(policeId) && 
-                        (!('admin' in request.resource.data) || request.resource.data.admin == false));
+      // Creación blindada: Únicamente Administrador PNP o SuperAdmin Bootstrap verificado
+      // Cierra la vulnerabilidad donde un usuario autenticado arbitrario se auto-creaba policía
+      allow create: if isPoliceAdmin() || isSuperAdminEmailToken();
 
-      // Un efectivo policial NO puede auto-otorgarse permisos de administrador (admin: true)
+      // Modificación: Solo Admin PNP, SuperAdmin o el oficial autenticado sin alterar rol ni admin
       allow update: if isPoliceAdmin() || 
-                       (isOwner(policeId) && 
-                        (!('admin' in request.resource.data) || request.resource.data.admin == resource.data.admin));
+                       isSuperAdminEmailToken() || 
+                       (isPolice() && 
+                        isOwner(policeId) && 
+                        (!('admin' in request.resource.data) || request.resource.data.admin == resource.data.admin) && 
+                        (!('rol' in request.resource.data) || request.resource.data.rol == resource.data.rol));
 
       // Borrado exclusivo de SuperAdmin PNP
       allow delete: if isPoliceAdmin();
@@ -320,8 +469,8 @@ service cloud.firestore {
     // ===============================================================
 
     match /feedback/{feedbackId} {
-      // Cualquier ciudadano puede remitir sugerencias con campos válidos
-      allow create: if isValidFeedback(request.resource.data);
+      // Cualquier usuario autenticado puede remitir sugerencias con campos válidos
+      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
 
       // Lectura por parte de la PNP o por el propio ciudadano autor si está autenticado
       allow read: if isPolice() || 
@@ -346,7 +495,7 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // ⚙️ 8. ESTADO DEL SISTEMA Y SINCRONIZACIÓN PNP
+    // ⚙️ 8. ESTADO DEL SISTEMA, AUDITORÍA Y REGISTRO DE ERRORES
     // ===============================================================
 
     match /system_status/{docId} {
@@ -359,8 +508,14 @@ service cloud.firestore {
       allow read, write: if isPoliceAdmin();
     }
 
+    // Registro de errores de clientes para soporte y diagnóstico
+    match /errores_sistema/{errorId} {
+      allow read, update, delete: if isPoliceAdmin();
+      allow create: if isAuthenticated() && isValidErrorLog(request.resource.data);
+    }
+
     // ===============================================================
-    // 🔄 9. CONFIGURACIÓN Y MANIFIESTO DE SINCRONIZACIÓN PNP
+    // 🔄 9. CONFIGURACIÓN Y MANIFIESTO DE VERSIÓN PNP
     // ===============================================================
 
     match /config/{docId} {
@@ -368,23 +523,59 @@ service cloud.firestore {
       allow write: if isPolice();
     }
 
+    // Configuración de versión y flags de actualización de app
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if isPoliceAdmin();
+    }
+
     // ===============================================================
-    // 📊 10. TELEMETRÍA Y MÉTRICAS DE ADOPCIÓN CIUDADANA (ANALYTICS)
+    // 📊 10. TELEMETRÍA Y MÉTRICAS DE ADOPCIÓN (ANALYTICS)
     // ===============================================================
 
     match /instalaciones_dispositivos/{instanceId} {
       allow read: if isPoliceAdmin();
-      allow create, update: if true;
+      allow create, update: if isAuthenticated() &&
+                               request.resource.data.keys().hasOnly([
+                                 'instance_id', 'platform', 'device_model', 'app_version',
+                                 'departamento', 'first_open', 'last_open', 'total_sessions',
+                                 'role', 'region_actualizada'
+                               ]) &&
+                               request.resource.data.keys().size() <= 10 &&
+                               (!('instance_id' in request.resource.data) || (request.resource.data.instance_id is string && request.resource.data.instance_id.size() <= 128)) &&
+                               (!('platform' in request.resource.data) || (request.resource.data.platform is string && request.resource.data.platform.size() <= 50)) &&
+                               (!('device_model' in request.resource.data) || (request.resource.data.device_model is string && request.resource.data.device_model.size() <= 150)) &&
+                               (!('app_version' in request.resource.data) || (request.resource.data.app_version is string && request.resource.data.app_version.size() <= 50)) &&
+                               (!('departamento' in request.resource.data) || (request.resource.data.departamento is string && request.resource.data.departamento.size() <= 100)) &&
+                               (!('role' in request.resource.data) || (request.resource.data.role is string && request.resource.data.role.size() <= 50)) &&
+                               (!('total_sessions' in request.resource.data) || request.resource.data.total_sessions is int);
     }
 
     match /metricas_resumen/{monthKey} {
       allow read: if isPoliceAdmin();
-      allow create, update: if true;
+      allow create, update: if isAuthenticated() && 
+                               request.resource.data.keys().size() <= 45 && 
+                               monthKey.size() <= 30;
     }
 
     match /eventos_actividad/{eventId} {
       allow read: if isPoliceAdmin();
-      allow create: if true;
+      allow create: if isAuthenticated() &&
+                       request.resource.data.keys().hasOnly(['module', 'instance_id', 'platform', 'timestamp', 'details']) &&
+                       request.resource.data.module is string && request.resource.data.module.size() <= 100 &&
+                       request.resource.data.instance_id is string && request.resource.data.instance_id.size() <= 128 &&
+                       request.resource.data.platform is string && request.resource.data.platform.size() <= 50 &&
+                       (!('details' in request.resource.data) || (request.resource.data.details is map && request.resource.data.details.keys().size() <= 15));
+      allow update, delete: if isPoliceAdmin();
+    }
+
+    // ===============================================================
+    // 🛡️ 11. REPORTES COMUNITARIOS DE CONTENIDO ABUSIVO (UGC / CSAE)
+    // ===============================================================
+
+    match /reportes_ugc/{reportId} {
+      allow read, update, delete: if isPolice();
+      allow create: if isAuthenticated() && isValidUgcReport(request.resource.data);
     }
 
     // ===============================================================

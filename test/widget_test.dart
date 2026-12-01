@@ -4,7 +4,9 @@ import 'package:alerta_desaparecidos/domain/entities/desaparecido.dart';
 import 'package:alerta_desaparecidos/domain/entities/policia.dart';
 import 'package:alerta_desaparecidos/common/styles/app_theme.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
+import 'package:alerta_desaparecidos/core/utils/executive_and_duplicate_helpers.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/comment_bubble.dart';
+import 'package:alerta_desaparecidos/presentation/common_widgets/sintrap_textured_card.dart';
 
 void main() {
   group('Desaparecido Entity Tests', () {
@@ -69,6 +71,33 @@ void main() {
       );
       expect(updated.unidadACargo, equals('DEPITPTIM ABANCAY'));
       expect(updated.depitptimNombre, equals('DEPITPTIM ABANCAY'));
+    });
+
+    test('validates AMBER expiration (3 days), active status, and real gender helpers', () {
+      final now = DateTime.now();
+      final hombreAmber = Desaparecido(
+        id: 'amber-h',
+        nombres: 'WALTER FRANCISCO',
+        apellidos: 'MIRANDA TELLO',
+        sexo: 'MASCULINO',
+        tipoAlerta: 'AMBER',
+        estado: 'activo',
+        fechaDesaparicion: now.subtract(const Duration(days: 1)),
+        amberActivadaEn: now.subtract(const Duration(hours: 12)),
+        amberExpiraEn: now.add(const Duration(days: 2, hours: 12)),
+      );
+      expect(hombreAmber.isMasculino, isTrue);
+      expect(hombreAmber.isFemenino, isFalse);
+      expect(hombreAmber.isMenor, isFalse);
+      expect(hombreAmber.isAmberVigente, isTrue);
+
+      final expiradoAmber = hombreAmber.copyWith(
+        amberExpiraEn: now.subtract(const Duration(minutes: 5)),
+      );
+      expect(expiradoAmber.isAmberVigente, isFalse);
+
+      final encontradoAmber = hombreAmber.copyWith(estado: 'encontrado');
+      expect(encontradoAmber.isAmberVigente, isFalse);
     });
   });
 
@@ -143,8 +172,9 @@ void main() {
     test('AppTheme and AppColors define institutional PNP design system', () {
       expect(AppTheme.lightTheme, isNotNull);
       expect(AppTheme.darkTheme, isNotNull);
-      expect(AppColors.primaryColor, equals(const Color(0xFF0F2027)));
-      expect(AppColors.accentColor, equals(const Color(0xFFFFB300)));
+      expect(AppColors.primaryColor, equals(const Color(0xFF0E2336)));
+      expect(AppColors.accentColor, equals(const Color(0xFFD3AE68)));
+      expect(AppSemanticTheme.light.canvasBg, equals(const Color(0xFFF3F6F9)));
       expect(AppColors.policeHeroGradient, isNotNull);
     });
 
@@ -169,7 +199,7 @@ void main() {
 
       expect(find.text('Rosa'), findsOneWidget);
       expect(find.text('Avistado en el terminal terrestre'), findsOneWidget);
-      expect(find.text('Validado por IA PNP'), findsOneWidget);
+      expect(find.text('Verificado por Moderación IA'), findsOneWidget);
     });
 
     testWidgets('renders basic branded widget with AppTheme', (
@@ -191,6 +221,90 @@ void main() {
 
       expect(find.byKey(const Key('app_title')), findsOneWidget);
       expect(find.text('Alerta Desaparecidos Perú'), findsOneWidget);
+    });
+
+    test('ProfileInitialsHelper resolves single and double names accurately without placeholder fallback', () {
+      expect(
+        ProfileInitialsHelper.resolve(
+          nombres: 'Shamir',
+          apellidos: 'Huerta',
+        ),
+        equals('S'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          nombres: 'Shamir Deyvis',
+          apellidos: 'Huerta Ccarhuas',
+        ),
+        equals('SD'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          fullName: 'María del Carmen Quispe',
+        ),
+        equals('MC'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          fullName: 'Carlos',
+        ),
+        equals('C'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          fullName: 'Usuario',
+          authDisplayName: 'Juan Carlos',
+        ),
+        equals('JC'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          fullName: 'Cargando...',
+          isSpectator: true,
+        ),
+        equals('EX'),
+      );
+      expect(
+        ProfileInitialsHelper.resolve(
+          fullName: 'Ciudadano',
+        ),
+        equals(''),
+      );
+    });
+
+    testWidgets('SintrapTexturedCard renders cleanly in Light and Dark themes', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.light,
+          home: const Scaffold(
+            body: SintrapTexturedCard(
+              padding: EdgeInsets.all(16),
+              child: Text('Tarjeta SINTRAP Bitono'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Tarjeta SINTRAP Bitono'), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.dark,
+          home: const Scaffold(
+            body: SintrapTexturedCard(
+              tone: SintrapCardTone.navySolid,
+              padding: EdgeInsets.all(16),
+              child: Text('Tarjeta Vigilia Bitono'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Tarjeta Vigilia Bitono'), findsOneWidget);
     });
   });
 }

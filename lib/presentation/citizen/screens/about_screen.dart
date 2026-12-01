@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../common/assets/app_assets.dart';
+import '../../../common/styles/styles.dart';
 
 class AboutScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -34,98 +35,94 @@ class _AboutScreenState extends State<AboutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF090E17),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF070B12),
-              Color(0xFF0F172A),
-              Color(0xFF0A101D),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Cabecera Superior Táctica
-              _buildTopBar(context),
+      backgroundColor: sem.canvasBg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Cabecera Superior Táctica
+            _buildTopBar(context),
 
-              // Contenido Desplazable con Historia Humana
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 780),
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Column(
-                    children: [
-                      // 1. Hero Institucional con Propósito
-                      _buildHeroSection(),
+            // Contenido Desplazable con Historia Humana
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 780),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Column(
+                      children: [
+                        // 1. Hero Institucional con Propósito
+                        _buildHeroSection(isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 2. Imagen 1 y Manifiesto de Esperanza ("Detrás de cada Alerta hay un Latido")
-                      _buildReencuentroImageCard(),
+                        // 2. Imagen 1 y Manifiesto de Esperanza ("Detrás de cada Alerta hay un Latido")
+                        _buildReencuentroImageCard(sem, isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 3. Nuestra Razón de Ser: La Hora Dorada y Empatía Humana
-                      _buildHumanMissionCard(),
+                        // 3. Nuestra Razón de Ser: La Hora Dorada y Empatía Humana
+                        _buildHumanMissionCard(sem, isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 4. Pilares de Protección y Solidaridad
-                      _buildImpactPillars(),
+                        // 4. Pilares de Protección y Solidaridad
+                        _buildImpactPillars(sem, isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 5. Imagen 2: Policía y Comunidad Unidos
-                      _buildCommunityImageCard(),
+                        // 5. Imagen 2: Policía y Comunidad Unidos
+                        _buildCommunityImageCard(sem, isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 6. Quiénes Integran Este Proyecto (Equipo Fundador Unificado)
-                      _buildFoundersTeamCard(),
+                        // 6. Quiénes Integran Este Proyecto (Equipo Fundador Unificado)
+                        _buildFoundersTeamCard(isDark),
 
-                      const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
 
-                      // 7. Aviso de Independencia y Compromiso Cívico
-                      _buildIndependenceNoticeCard(),
+                        // 7. Aviso de Independencia y Compromiso Cívico
+                        _buildIndependenceNoticeCard(sem, isDark),
 
-                      const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
 
-                      // 8. Botonera Final de Acción Solidaria
-                      _buildSolidarityActionFooter(),
+                        // 8. Botonera Final de Acción Solidaria
+                        _buildSolidarityActionFooter(),
 
-                      const SizedBox(height: 30),
-                    ],
+                        const SizedBox(height: 30),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  ),
-);
-}
+    );
+  }
 
   Widget _buildTopBar(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B132B).withValues(alpha: 0.8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: const BoxDecoration(
+        gradient: AppColors.policeHeroGradient,
         border: Border(
           bottom: BorderSide(
-            color: Colors.white.withValues(alpha: 0.08),
-            width: 1,
+            color: AppColors.goldSoftBorder,
+            width: AppBorders.hairline,
           ),
         ),
       ),
@@ -139,21 +136,26 @@ class _AboutScreenState extends State<AboutScreen> {
                 Navigator.of(context).pop();
               }
             },
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: AppColors.surfaceWhite,
+              size: 20,
+            ),
             tooltip: 'Volver',
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.1),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'NUESTRO PROPÓSITO',
                 style: TextStyle(
-                  color: Color(0xFF38BDF8),
+                  color: AppColors.goldLight,
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 10,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 1.0,
@@ -162,7 +164,8 @@ class _AboutScreenState extends State<AboutScreen> {
               Text(
                 'Acerca de la Plataforma',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.surfaceWhite,
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.2,
@@ -173,11 +176,11 @@ class _AboutScreenState extends State<AboutScreen> {
           const Spacer(),
           IconButton(
             onPressed: _compartirApp,
-            icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 20),
+            icon: const Icon(Icons.share_rounded, color: AppColors.goldLight, size: 20),
             tooltip: 'Compartir iniciativa',
             style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.18),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.1),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
             ),
           ),
         ],
@@ -185,37 +188,18 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  Widget _buildHeroSection() {
+  Widget _buildHeroSection(bool isDark) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F1E36),
-            Color(0xFF1E293B),
-            Color(0xFF111E33),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(22),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-          width: 1.4,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Column(
         children: [
@@ -224,25 +208,20 @@ class _AboutScreenState extends State<AboutScreen> {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 76,
-                height: 76,
-                padding: const EdgeInsets.all(12),
+                width: 82,
+                height: 82,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.5),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  gradient: AppColors.sidebarActivePillGradient,
+                  border: Border.all(color: AppColors.goldLight, width: 1.8),
+                  boxShadow: AppShadows.elevated(isDark: true),
                 ),
-                child: Image.asset(
-                  AppAssets.iconAppBase,
-                  fit: BoxFit.contain,
+                child: ClipOval(
+                  child: Image.asset(
+                    AppAssets.iconAppBase,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                  ),
                 ),
               ),
               Positioned(
@@ -251,7 +230,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: const BoxDecoration(
-                    color: Color(0xFF0F172A),
+                    color: AppColors.sidebarTop,
                     shape: BoxShape.circle,
                   ),
                   child: Image.asset(
@@ -268,24 +247,24 @@ class _AboutScreenState extends State<AboutScreen> {
 
           // Badge Táctico de Vocación
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
             decoration: BoxDecoration(
-              color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
+              color: AppColors.accentColor.withValues(alpha: 0.18),
+              borderRadius: AppRadii.pillRadius,
               border: Border.all(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
-                width: 1,
+                color: AppColors.goldSoftBorder,
+                width: AppBorders.hairline,
               ),
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.favorite_rounded, color: Color(0xFFF59E0B), size: 12),
+                Icon(Icons.favorite_rounded, color: AppColors.goldLight, size: 12),
                 SizedBox(width: 5),
                 Text(
                   'VOCACIÓN DE SERVICIO & SOLIDARIDAD CIUDADANA',
                   style: TextStyle(
-                    color: Color(0xFFFCD34D),
+                    color: AppColors.goldLight,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.5,
@@ -301,21 +280,22 @@ class _AboutScreenState extends State<AboutScreen> {
             'Alerta Desaparecidos Perú',
             textAlign: TextAlign.center,
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 23,
               fontWeight: FontWeight.w900,
-              color: Colors.white,
+              color: AppColors.surfaceWhite,
               letterSpacing: -0.3,
             ),
           ),
 
           const SizedBox(height: 6),
 
-          Text(
+          const Text(
             'Tecnología con alma creada para que ninguna familia peruana enfrente la soledad de una búsqueda sin respuesta.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.85),
+              color: AppColors.sidebarMutedFg,
               height: 1.4,
               fontWeight: FontWeight.w400,
             ),
@@ -326,33 +306,21 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   /// Imagen de Alto Impacto: Reencuentro Familiar y Lágrimas de Alivio
-  Widget _buildReencuentroImageCard() {
+  Widget _buildReencuentroImageCard(AppSemanticTheme sem, bool isDark) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
-          width: 1.4,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: AppShadows.elevated(isDark: isDark),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: AppRadii.heroRadius,
         child: Stack(
           children: [
-            // Imagen Fotográfica Fotorrealista
             AspectRatio(
               aspectRatio: 16 / 9.5,
               child: Image.asset(
@@ -360,16 +328,15 @@ class _AboutScreenState extends State<AboutScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
-                    color: const Color(0xFF1E293B),
-                    child: const Center(
-                      child: Icon(Icons.family_restroom_rounded, color: Colors.white38, size: 48),
+                    color: sem.surfaceSubtle,
+                    child: Center(
+                      child: Icon(Icons.family_restroom_rounded, color: sem.textMuted, size: 48),
                     ),
                   );
                 },
               ),
             ),
 
-            // Sombreado Degradado Cinematográfico
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
@@ -378,8 +345,8 @@ class _AboutScreenState extends State<AboutScreen> {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      Colors.black.withValues(alpha: 0.2),
-                      Colors.black.withValues(alpha: 0.85),
+                      AppColors.obsidianNavy.withValues(alpha: 0.2),
+                      AppColors.obsidianNavy.withValues(alpha: 0.88),
                     ],
                     stops: const [0.4, 0.65, 1.0],
                   ),
@@ -387,30 +354,29 @@ class _AboutScreenState extends State<AboutScreen> {
               ),
             ),
 
-            // Texto Emocional en la Base de la Imagen
             Positioned(
               left: 14,
               right: 14,
-              bottom: 12,
+              bottom: AppSpacing.sm,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(6),
+                      color: AppColors.successColor.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.favorite_rounded, color: Colors.white, size: 11),
-                        SizedBox(width: 4),
+                        Icon(Icons.favorite_rounded, color: AppColors.surfaceWhite, size: 11),
+                        SizedBox(width: AppSpacing.xxs),
                         Text(
                           'EL VALOR DE UN REENCUENTRO',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.surfaceWhite,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.4,
@@ -423,13 +389,13 @@ class _AboutScreenState extends State<AboutScreen> {
                   const Text(
                     '“Detrás de cada alerta no hay un expediente ni una cifra: hay una madre sin dormir y un hogar esperando un abrazo.”',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surfaceWhite,
                       fontSize: 12.5,
                       fontStyle: FontStyle.italic,
                       fontWeight: FontWeight.w600,
                       height: 1.3,
                       shadows: [
-                        Shadow(color: Colors.black, blurRadius: 4),
+                        Shadow(color: AppColors.obsidianNavy, blurRadius: 4),
                       ],
                     ),
                   ),
@@ -442,24 +408,18 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  Widget _buildHumanMissionCard() {
+  Widget _buildHumanMissionCard(AppSemanticTheme sem, bool isDark) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(18),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1.2,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,23 +427,24 @@ class _AboutScreenState extends State<AboutScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.18),
+                  color: sem.emergencyCrimson.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
+                  border: Border.all(color: sem.emergencyCrimson.withValues(alpha: 0.35)),
                 ),
-                child: const Icon(Icons.alarm_on_rounded, color: Color(0xFFEF4444), size: 20),
+                child: Icon(Icons.alarm_on_rounded, color: sem.emergencyCrimson, size: 20),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'LA HORA DORADA SALVA VIDAS',
                       style: TextStyle(
-                        color: Color(0xFFEF4444),
+                        color: sem.emergencyCrimson,
+                        fontFamily: AppTheme.displayFontFamily,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.6,
@@ -492,7 +453,8 @@ class _AboutScreenState extends State<AboutScreen> {
                     Text(
                       'No se debe esperar 24 horas',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: sem.textPrimary,
+                        fontFamily: AppTheme.displayFontFamily,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                       ),
@@ -502,11 +464,11 @@ class _AboutScreenState extends State<AboutScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Existe el mito doloroso de que para denunciar una desaparición se debe aguardar 24 o 48 horas. La ley peruana y el sentido común dictan lo contrario: los primeros minutos son decisivos.\n\nEsta plataforma nace para que cualquier familia pueda generar de inmediato un afiche oficial de difusión masiva, activar los códigos de emergencia y poner en alerta a la comunidad y a la policía antes de que se pierda la pista.',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.82),
+              color: sem.textSecondary,
               fontSize: 12.5,
               height: 1.45,
             ),
@@ -516,28 +478,34 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  Widget _buildImpactPillars() {
+  Widget _buildImpactPillars(AppSemanticTheme sem, bool isDark) {
     return Column(
       children: [
         _buildPillarTile(
+          sem: sem,
+          isDark: isDark,
           icon: Icons.notifications_active_rounded,
-          color: const Color(0xFFF59E0B),
+          color: sem.goldAccent,
           title: 'Difusión Inmediata Alerta Amber',
           description:
               'Prioridad de máxima urgencia para menores de edad y mujeres en situación de riesgo según el D.L. N° 1428.',
         ),
         const SizedBox(height: 10),
         _buildPillarTile(
+          sem: sem,
+          isDark: isDark,
           icon: Icons.badge_rounded,
-          color: const Color(0xFF0284C7),
+          color: sem.actionPrimary,
           title: 'Kit Digital "Mi Familia Segura"',
           description:
               'Carnets SOS de bolsillo con foto de alta resolución y código QR para actuar de inmediato si un hijo o adulto mayor se extravía.',
         ),
         const SizedBox(height: 10),
         _buildPillarTile(
+          sem: sem,
+          isDark: isDark,
           icon: Icons.shield_rounded,
-          color: const Color(0xFF10B981),
+          color: sem.foundEmerald,
           title: 'Cercanía Policial en Todo el País',
           description:
               'Geolocalización en tiempo real de más de 1,300 comisarías PNP y centros CEM del MIMP para auxilio presencial inmediato.',
@@ -547,6 +515,8 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   Widget _buildPillarTile({
+    required AppSemanticTheme sem,
+    required bool isDark,
     required IconData icon,
     required Color color,
     required String title,
@@ -555,12 +525,13 @@ class _AboutScreenState extends State<AboutScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(16),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
         border: Border.all(
-          color: color.withValues(alpha: 0.35),
-          width: 1.1,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -568,21 +539,22 @@ class _AboutScreenState extends State<AboutScreen> {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withValues(alpha: 0.4), width: 1),
+              color: color.withValues(alpha: isDark ? 0.18 : 0.12),
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: color.withValues(alpha: 0.35), width: AppBorders.hairline),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: sem.textPrimary,
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
@@ -591,7 +563,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 Text(
                   description,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
+                    color: sem.textSecondary,
                     fontSize: 11.5,
                     height: 1.35,
                   ),
@@ -605,30 +577,19 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   /// Imagen 2: Policía y Comunidad Unidos
-  Widget _buildCommunityImageCard() {
+  Widget _buildCommunityImageCard(AppSemanticTheme sem, bool isDark) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
-          width: 1.4,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.15),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: AppShadows.elevated(isDark: isDark),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: AppRadii.heroRadius,
         child: Stack(
           children: [
             AspectRatio(
@@ -638,9 +599,9 @@ class _AboutScreenState extends State<AboutScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
-                    color: const Color(0xFF1E293B),
-                    child: const Center(
-                      child: Icon(Icons.people_alt_rounded, color: Colors.white38, size: 48),
+                    color: sem.surfaceSubtle,
+                    child: Center(
+                      child: Icon(Icons.people_alt_rounded, color: sem.textMuted, size: 48),
                     ),
                   );
                 },
@@ -654,8 +615,8 @@ class _AboutScreenState extends State<AboutScreen> {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      Colors.black.withValues(alpha: 0.2),
-                      Colors.black.withValues(alpha: 0.85),
+                      AppColors.obsidianNavy.withValues(alpha: 0.2),
+                      AppColors.obsidianNavy.withValues(alpha: 0.88),
                     ],
                     stops: const [0.4, 0.65, 1.0],
                   ),
@@ -665,26 +626,27 @@ class _AboutScreenState extends State<AboutScreen> {
             Positioned(
               left: 14,
               right: 14,
-              bottom: 12,
+              bottom: AppSpacing.sm,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(6),
+                      color: AppColors.primaryColor,
+                      borderRadius: BorderRadius.circular(AppRadii.xs),
+                      border: Border.all(color: AppColors.goldSoftBorder),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.handshake_rounded, color: Colors.white, size: 11),
-                        SizedBox(width: 4),
+                        Icon(Icons.handshake_rounded, color: AppColors.goldLight, size: 11),
+                        SizedBox(width: AppSpacing.xxs),
                         Text(
                           'FUERZA COLECTIVA',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.surfaceWhite,
                             fontSize: 9.5,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.4,
@@ -697,13 +659,13 @@ class _AboutScreenState extends State<AboutScreen> {
                   const Text(
                     '“Cuando la policía y la ciudadanía caminan de la mano con empatía y tecnología, la esperanza de volver a casa nunca se apaga.”',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surfaceWhite,
                       fontSize: 12.5,
                       fontStyle: FontStyle.italic,
                       fontWeight: FontWeight.w600,
                       height: 1.3,
                       shadows: [
-                        Shadow(color: Colors.black, blurRadius: 4),
+                        Shadow(color: AppColors.obsidianNavy, blurRadius: 4),
                       ],
                     ),
                   ),
@@ -717,37 +679,22 @@ class _AboutScreenState extends State<AboutScreen> {
   }
 
   /// ÚNICA Sección Institucional y Elegante para los Integrantes
-  Widget _buildFoundersTeamCard() {
+  Widget _buildFoundersTeamCard(bool isDark) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F1E33),
-            Color(0xFF132238),
-            Color(0xFF0C182B),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
-          width: 1.3,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: AppRadii.heroRadius,
         child: Stack(
           children: [
-            // Marca de agua sutil
             Positioned(
               right: -20,
               top: -20,
@@ -766,25 +713,22 @@ class _AboutScreenState extends State<AboutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Título de la Sección
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.xs),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                          color: AppColors.accentColor.withValues(alpha: 0.16),
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFF38BDF8).withValues(alpha: 0.4),
-                          ),
+                          border: Border.all(color: AppColors.goldSoftBorder),
                         ),
                         child: const Icon(
                           Icons.diversity_3_rounded,
-                          color: Color(0xFF38BDF8),
+                          color: AppColors.goldLight,
                           size: 20,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,7 +736,8 @@ class _AboutScreenState extends State<AboutScreen> {
                             Text(
                               'QUIÉNES INTEGRAN ESTA INICIATIVA',
                               style: TextStyle(
-                                color: Color(0xFF38BDF8),
+                                color: AppColors.goldLight,
+                                fontFamily: AppTheme.displayFontFamily,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.7,
@@ -801,7 +746,8 @@ class _AboutScreenState extends State<AboutScreen> {
                             Text(
                               'Equipo Fundador & Vocación',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.surfaceWhite,
+                                fontFamily: AppTheme.displayFontFamily,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -814,64 +760,66 @@ class _AboutScreenState extends State<AboutScreen> {
 
                   const SizedBox(height: 14),
 
-                  Text(
+                  const Text(
                     'Esta plataforma es impulsada por miembros de la Policía Nacional del Perú que unieron tecnología, empatía y convicción cívica para poner una herramienta moderna en manos de las familias peruanas:',
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
+                      color: AppColors.sidebarMutedFg,
                       fontSize: 12,
                       height: 1.4,
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
 
-                  // Perfil 1: S2 PNP Shamir Deyvis HUERTA CCARHUAS
                   _buildMemberRow(
                     gradoYNombre: 'S2 PNP Shamir Deyvis HUERTA CCARHUAS',
                     rol: 'Creador & Desarrollo Tecnológico',
                     detalle:
                         'Suboficial de la Policía Nacional del Perú. Diseñador de la arquitectura tecnológica, georreferenciación y digitalización preventiva al servicio de la ciudadanía.',
                     icon: Icons.code_rounded,
-                    accentColor: const Color(0xFF0284C7),
+                    accentColor: AppColors.goldLight,
                   ),
 
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 10),
-                    child: Divider(color: Colors.white12, height: 1),
+                    child: Divider(color: AppColors.sidebarDivider, height: 1),
                   ),
 
-                  // Perfil 2: S2 PNP Noé HURTADO CCARHUAS
                   _buildMemberRow(
                     gradoYNombre: 'S2 PNP Noé HURTADO CCARHUAS',
                     rol: 'Coordinación & Enlace Comunitario',
                     detalle:
                         'Suboficial de la Policía Nacional del Perú. Responsable de la articulación con redes de apoyo social, sensibilización comunitaria y difusión solidaria.',
                     icon: Icons.campaign_rounded,
-                    accentColor: const Color(0xFF10B981),
+                    accentColor: AppColors.successColor,
                   ),
 
                   const SizedBox(height: 14),
 
-                  // Sello de Origen
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                      color: AppColors.surfaceWhite.withValues(alpha: 0.06),
+                      borderRadius: AppRadii.inputRadius,
+                      border: Border.all(color: AppColors.sidebarBorder),
                     ),
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.location_on_rounded, color: Color(0xFF38BDF8), size: 14),
+                        Icon(Icons.location_on_rounded, color: AppColors.goldLight, size: 14),
                         SizedBox(width: 6),
-                        Text(
-                          'Concebido en Andahuaylas, Apurímac — Al servicio de todo el Perú',
-                          style: TextStyle(
-                            color: Color(0xFF94A3B8),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            'Concebido en Andahuaylas, Apurímac — Al servicio de todo el Perú',
+                            style: TextStyle(
+                              color: AppColors.sidebarMutedFg,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -899,13 +847,13 @@ class _AboutScreenState extends State<AboutScreen> {
         Container(
           padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(12),
+            color: accentColor.withValues(alpha: 0.16),
+            borderRadius: AppRadii.tileRadius,
             border: Border.all(color: accentColor.withValues(alpha: 0.4)),
           ),
           child: Icon(icon, color: accentColor, size: 20),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -913,7 +861,8 @@ class _AboutScreenState extends State<AboutScreen> {
               Text(
                 gradoYNombre,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.surfaceWhite,
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.2,
@@ -924,7 +873,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(AppRadii.xs),
                 ),
                 child: Text(
                   rol,
@@ -935,11 +884,11 @@ class _AboutScreenState extends State<AboutScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 detalle,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.72),
+                style: const TextStyle(
+                  color: AppColors.sidebarMutedFg,
                   fontSize: 11.5,
                   height: 1.35,
                 ),
@@ -951,28 +900,29 @@ class _AboutScreenState extends State<AboutScreen> {
     );
   }
 
-  Widget _buildIndependenceNoticeCard() {
+  Widget _buildIndependenceNoticeCard(AppSemanticTheme sem, bool isDark) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B).withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(16),
+        color: sem.execNoteBg,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-          width: 1,
+          color: sem.execNoteBorder,
+          width: AppBorders.hairline,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.verified_user_rounded, color: Color(0xFF94A3B8), size: 16),
-              SizedBox(width: 8),
+              Icon(Icons.verified_user_rounded, color: sem.goldAccent, size: 16),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 'Aviso Cívico e Independencia Institucional',
                 style: TextStyle(
-                  color: Color(0xFFCBD5E1),
+                  color: sem.textPrimary,
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                 ),
@@ -981,12 +931,52 @@ class _AboutScreenState extends State<AboutScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Esta aplicación es una iniciativa tecnológica independiente y cívica, desarrollada sin fines de lucro para servir de canal solidario entre las familias afectadas, la comunidad y los canales oficiales del Estado peruano.\n\nPara interponer una denuncia formal, acude a la comisaría PNP más cercana o llama gratis al 114 PNP.',
+            'AVISO IMPORTANTE: Esta aplicación es una iniciativa tecnológica ciudadana independiente y sin fines de lucro. NO representa ni es una aplicación oficial de la Policía Nacional del Perú (PNP) ni de ninguna entidad gubernamental.\n\nLos casos mostrados toman como referencia información pública del Registro Nacional de Personas Desaparecidas (desaparecidosenperu.policia.gob.pe) y aportes solidarios de la comunidad.\n\nPara interponer una denuncia formal, acude presencialmente a la comisaría más cercana o llama gratis a la Línea 114 / Central 105.',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.65),
-              fontSize: 11,
+              color: sem.textSecondary,
+              fontSize: 11.5,
               height: 1.4,
             ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://pnpalerta.web.app/privacidad.html'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: Icon(Icons.privacy_tip_outlined, size: 15, color: sem.actionPrimary),
+                label: Text(
+                  'Política de Privacidad',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sem.actionPrimary),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://pnpalerta.web.app/terminos.html'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: Icon(Icons.description_outlined, size: 15, color: sem.actionPrimary),
+                label: Text(
+                  'Términos de Uso',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sem.actionPrimary),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse('https://pnpalerta.web.app/eliminar-cuenta.html'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: Icon(Icons.person_remove_outlined, size: 15, color: sem.emergencyCrimson),
+                label: Text(
+                  'Eliminar Cuenta (Web)',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sem.emergencyCrimson),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -996,52 +986,47 @@ class _AboutScreenState extends State<AboutScreen> {
   Widget _buildSolidarityActionFooter() {
     return Column(
       children: [
-        // Botón Compartir
         SizedBox(
           width: double.infinity,
-          height: 46,
+          height: AppSpacing.buttonMinHeight,
           child: ElevatedButton.icon(
             onPressed: _compartirApp,
             icon: const Icon(Icons.share_rounded, size: 18),
             label: const Text(
               'COMPARTIR ESTA INICIATIVA SOLIDARIA',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.4,
               ),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 4,
-            ),
+            style: AppButtonStyles.goldButtonStyle,
           ),
         ),
 
         const SizedBox(height: 10),
 
-        // Botón Llamar 114
         SizedBox(
           width: double.infinity,
-          height: 44,
+          height: AppSpacing.buttonMinHeight,
           child: OutlinedButton.icon(
             onPressed: _llamarLinea114,
-            icon: const Icon(Icons.phone_in_talk_rounded, size: 18, color: Color(0xFFEF4444)),
+            icon: const Icon(Icons.phone_in_talk_rounded, size: 18, color: AppColors.errorColor),
             label: const Text(
               'LLAMAR A LÍNEA 114 PNP (GRATUITA 24H)',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
-                color: Color(0xFFEF4444),
+                color: AppColors.errorColor,
                 letterSpacing: 0.3,
               ),
             ),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: const Color(0xFFEF4444).withValues(alpha: 0.6), width: 1.4),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
+              side: BorderSide(color: AppColors.errorColor.withValues(alpha: 0.55), width: 1.4),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+              backgroundColor: AppColors.errorColor.withValues(alpha: 0.08),
             ),
           ),
         ),

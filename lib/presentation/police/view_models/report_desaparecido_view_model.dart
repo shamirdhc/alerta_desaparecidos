@@ -7,6 +7,7 @@ import '../../../../domain/use_cases/reportar_desaparicion_use_case.dart';
 import '../../../../domain/entities/desaparecido.dart';
 import 'package:path/path.dart' as path;
 
+import '../../../core/utils/app_logger.dart';
 class ReportDesaparecidoViewModel extends ChangeNotifier {
   final ReportarDesaparicionUseCase _reportarDesaparicion;
   final FirebaseStorage _storage = FirebaseStorage.instance;
@@ -139,10 +140,10 @@ class ReportDesaparecidoViewModel extends ChangeNotifier {
       );
       TaskSnapshot taskSnapshot = await uploadTask;
       String downloadUrl = await taskSnapshot.ref.getDownloadURL();
-      print('Imagen subida a: $downloadUrl');
+      AppLogger.debug('ReportDesaparecidoViewModel', 'Imagen subida a: $downloadUrl');
       return downloadUrl;
     } catch (e) {
-      print("Error al subir bytes a $folderPath: $e");
+      AppLogger.error('ReportDesaparecidoViewModel', "Error al subir bytes a $folderPath: $e");
       _message = "Error al subir imagen: $e";
       return null;
     }
@@ -216,10 +217,10 @@ class ReportDesaparecidoViewModel extends ChangeNotifier {
         UploadTask uploadTask = storageRef.putFile(imageFile);
         TaskSnapshot taskSnapshot = await uploadTask;
         String downloadUrl = await taskSnapshot.ref.getDownloadURL();
-        print('Imagen subida a: $downloadUrl');
+        AppLogger.debug('ReportDesaparecidoViewModel', 'Imagen subida a: $downloadUrl');
         return downloadUrl;
       } catch (err) {
-        print("Error al subir imagen a $folderPath: $err");
+        AppLogger.error('ReportDesaparecidoViewModel', "Error al subir imagen a $folderPath: $err");
         _message = "Error al subir imagen: $err";
         return null;
       }

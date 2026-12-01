@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../common/constants/gemini_constants.dart';
+import '../core/security/gemini_proxy_client.dart';
 import 'gemini_extractor_service.dart';
 
-/// Resultado del análisis de moderación instantáneo de un comentario
+/// Resultado del análisis de moderación de comentarios y pistas ciudadanas
 class ModerationResult {
   final bool aprobado;
   final String motivo;
@@ -25,28 +26,193 @@ class ModerationResult {
       );
 }
 
-/// Servicio de moderación instantánea de comentarios ciudadanos con Google Gemini AI
+/// Servicio de moderación blindada con Inteligencia Artificial y filtro heurístico local
+/// Diseñado bajo principios de Protección a la Víctima, Cero Tolerancia a Revictimización
+/// y Preservación de la Dignidad de las Personas Desaparecidas y sus Familias.
 class GeminiCommentModeratorService {
-  /// Lista básica local de palabras prohibidas/insultos como salvaguarda en caso de timeout
-  static final List<String> _localProfanityList = [
-    'hdp', 'mierda', 'puta', 'puto', 'conchetumadre', 'ctm', 'chucha',
-    'maricon', 'imbecil', 'estupido', 'cojudo', 'tarado', 'malnacido',
-    'muerete', 'perra', 'carajo', 'pendejo', 'webon', 'huevon'
+  /// 🛑 Patrones y frases directas de revictimización, estigmatización y juicio moral
+  static final List<String> _revictimizationPhrases = [
+    // Especulaciones sexuales o denigrantes
+    'prosti',
+    'prostituy',
+    'prostituta',
+    'prostitucion',
+    'chulead',
+    'prostibulo',
+    'burdel',
+    'lenocinio',
+    'embaraz',
+    'embaras',
+    'emabaraz',
+    'embarazo',
+    'preñad',
+    'mujerzuela',
+    'calentona',
+    'facilona',
+    'callejera',
+    
+    // Culpabilización de la víctima (Victim Blaming)
+    'se fue con el novio',
+    'se fue con el amante',
+    'se fue con un hombre',
+    'se fue con el marido',
+    'se fue con su peor es nada',
+    'se fue con el pata',
+    'se escapo con',
+    'se largo con',
+    'se fugo con',
+    'andaba de fiesta',
+    'andaba de juerga',
+    'andaba tomando',
+    'andaba chupando',
+    'estara tomando',
+    'estara de fiesta',
+    'estara de juerga',
+    'de parranda',
+    'bien merecido',
+    'se lo merece',
+    'se lo busco',
+    'para que sale',
+    'por andar de',
+    'por andar vestida',
+    'por salir de noche',
+    'por zorra',
+    'por puta',
+    'malos pasos',
+    'andaba en malos pasos',
+    
+    // Drogas / Delincuencia sin fundamento
+    'drogandose',
+    'drogadict',
+    'fumando pasta',
+    'fumon',
+    'fumona',
+    'pastillero',
+    
+    // Falsas alarmas destructivas o burlas insensibles
+    'ya murio',
+    'ya fue',
+    'ya la mataron',
+    'ya lo mataron',
+    'bajo tierra',
+    'dejen de buscar',
+    'perdida de tiempo',
+    'no la busquen',
+    'no lo busquen',
+    'a nadie le importa',
   ];
 
-  /// Modera un comentario usando Gemini AI con criterio equilibrado (permisivo con pistas, estricto contra insultos y groserías)
+  /// 🤬 Palabras soeces, insultos directos y vulgaridades peruanas
+  static final List<String> _profanityWords = [
+    'hdp', 'mierda', 'puta', 'puto', 'conchetumadre', 'ctm', 'ptm', 'chucha',
+    'maricon', 'imbecil', 'estupido', 'cojudo', 'tarado', 'malnacido',
+    'muerete', 'perra', 'carajo', 'pendejo', 'webon', 'huevon', 'asqueroso',
+    'chupapinga', 'pinga', 'culo', 'concha', 'verga', 'maldita', 'maldito',
+    'desgraciado', 'desgraciada', 'zorra'
+  ];
+
+  /// Normaliza texto removiendo diacríticos, acentos y leetspeak común
+  static String _normalizeText(String input) {
+    var text = input.toLowerCase();
+
+    // Reemplazar vocales con acento
+    text = text
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u');
+
+    // Desactivar leetspeak básico (números por letras)
+    text = text
+        .replaceAll('@', 'a')
+        .replaceAll('4', 'a')
+        .replaceAll('3', 'e')
+        .replaceAll('1', 'i')
+        .replaceAll('!', 'i')
+        .replaceAll('0', 'o')
+        .replaceAll('5', 's')
+        .replaceAll('7', 't');
+
+    // Comprimir caracteres repetidos (ej: "puuuuta" -> "puta", "prostituuuuyendose" -> "prostituyendose")
+    final buffer = StringBuffer();
+    for (int i = 0; i < text.length; i++) {
+      if (i > 1 && text[i] == text[i - 1] && text[i] == text[i - 2]) {
+        continue; // Omitir 3 o más letras idénticas consecutivas
+      }
+      buffer.write(text[i]);
+    }
+
+    return buffer.toString();
+  }
+
+  /// Filtro heurístico local instantáneo (Capa 1: Evaluación en 0 ms)
+  static ModerationResult _checkLocalSafetyRules(String text) {
+    final norm = _normalizeText(text);
+
+    // 1. Revisar patrones de revictimización y culpabilización de la víctima
+    for (final phrase in _revictimizationPhrases) {
+      if (norm.contains(phrase)) {
+        return ModerationResult.rejected(
+          'No se admiten especulaciones, rumores o comentarios que revictimicen o afecten la dignidad de la persona desaparecida.',
+        );
+      }
+    }
+
+    // 2. Revisar insultos y palabras soeces
+    for (final word in _profanityWords) {
+      final pattern = RegExp(r'\b' + RegExp.escape(word) + r'\b', caseSensitive: false);
+      if (pattern.hasMatch(norm) || norm.contains(' $word ') || norm.startsWith('$word ') || norm.endsWith(' $word')) {
+        return ModerationResult.rejected(
+          'El mensaje contiene palabras ofensivas o no permitidas.',
+        );
+      }
+    }
+
+    return ModerationResult.approved();
+  }
+
+  /// Modera un comentario o pista ciudadana
+  /// Ejecuta primero el filtro heurístico local y luego valida con Gemini AI
   static Future<ModerationResult> moderateComment(String commentText) async {
     final text = commentText.trim();
     if (text.isEmpty) {
-      return ModerationResult.rejected('El comentario no puede estar vacío.');
+      return ModerationResult.rejected('El contenido no puede estar vacío.');
     }
 
+    // =========================================================================
+    // CAPA 1: FILTRO LOCAL INSTANTÁNEO (Protección inmediata de alta velocidad)
+    // =========================================================================
+    final localResult = _checkLocalSafetyRules(text);
+    if (!localResult.aprobado) {
+      return localResult; // Rechazo inmediato sin esperar llamada de red
+    }
+
+    // =========================================================================
+    // CAPA 2: INTELIGENCIA ARTIFICIAL GEMINI (Proxy seguro -> fallback local)
+    // =========================================================================
     try {
+      // 2A. Intentar primero mediante el proxy autenticado en Cloud Functions
+      final proxyRes = await GeminiProxyClient.moderateComment(text);
+      if (proxyRes != null) {
+        final aprobado = proxyRes['aprobado'] == true;
+        final motivo = proxyRes['motivo']?.toString() ?? '';
+        return ModerationResult(
+          aprobado: aprobado,
+          motivo: aprobado
+              ? ''
+              : (motivo.isNotEmpty
+                  ? motivo
+                  : 'Comentario rechazado: no se permiten especulaciones ofensivas ni revictimización.'),
+        );
+      }
+
       final apiKey = await GeminiExtractorService.getSavedApiKey() ?? GeminiConstants.apiKey;
 
       if (apiKey.isEmpty) {
-        // Fallback local si no hay API key
-        return _fallbackLocalCheck(text);
+        // Si no hay API key, el filtro local ya garantizó las reglas esenciales
+        return ModerationResult.approved();
       }
 
       final modelsToTry = [
@@ -60,44 +226,49 @@ class GeminiCommentModeratorService {
             model: modelName,
             apiKey: apiKey,
             generationConfig: GenerationConfig(
-              temperature: 0.1,
+              temperature: 0.0,
               responseMimeType: 'application/json',
             ),
           );
 
           const prompt = '''
-Eres un moderador de contenido para una plataforma ciudadana colaborativa de búsqueda y localización de personas desaparecidas.
+Eres el Oficial Supervisor de Contenido de la Policía Nacional del Perú (PNP) para el Sistema Nacional de Búsqueda de Personas Desaparecidas.
 
-Tu función es revisar en tiempo real el comentario enviado por un ciudadano sobre un caso de desaparición.
+Tu deber es garantizar que los comentarios y pistas ciudadanas sean RESPETUOSOS, DIGNOS y ÚTILES para salvar vidas y localizar a la persona.
 
-CRITERIO DE MODERACIÓN (MODERADO / NO ESTRICTO):
-- ACEPTAR (aprobado = true):
-  * Pistas, avistamientos, lugares, fechas y detalles sobre la persona desaparecida.
-  * Mensajes de apoyo, aliento o solidaridad hacia la familia ("Dios los ayude", "mucha fuerza", "compartido").
-  * Preguntas constructivas o dudas sobre la descripción.
-  * Errores ortográficos, lenguaje coloquial peruano o frases en Quechua.
+CRITERIOS ESTRICTOS DE MODERACIÓN:
 
-- RECHAZAR ÚNICAMENTE (aprobado = false):
-  * Insultos directos o ataques verbales.
-  * Palabras groseras, soeces, vulgaridades o lenguaje obsceno.
-  * Burlas crueles o denigrantes hacia la persona desaparecida o sus familiares.
-  * Amenazas de agresión o violencia.
+1. RECHAZAR INMEDIATAMENTE (aprobado = false):
+   * REVICTIMIZACIÓN O CULPABILIZACIÓN DE LA VÍCTIMA:
+     - Afirmaciones o rumores de que "se fue por su cuenta", "se fue con el novio/amante/marido", "andaba de fiesta", "estará tomando", "se lo merecía", "nadie la manda a salir de noche", etc.
+   * ESPECULACIÓN SEXUAL, MORAL O DIFAMACIÓN:
+     - Insinuaciones o acusaciones de prostitución, embarazo, infidelidad, vida nocturna, consumo de drogas o actividades ilícitas sin sustento policial.
+   * ATAQUES, INSULTOS O VULGARIDADES:
+     - Groserías, palabras soeces, comentarios denigrantes o de odio hacia la persona desaparecida, su familia o la autoridad.
+   * DESINFORMACIÓN O CRUELDAD:
+     - Burlas, chistes insensibles, comentarios de "ya la mataron", "ya fue", "dejen de buscar", etc.
 
-Responde ÚNICAMENTE un objeto JSON válido con este formato:
+2. ACEPTAR (aprobado = true):
+   * PISTAS Y AVISTAMIENTOS: Datos de lugar, fecha, hora, vestimenta o dirección donde fue vista la persona.
+   * SOLIDARIDAD Y FE: Mensajes de apoyo a la familia ("Dios quiera que aparezca", "Fuerza a la familia", "Compartido").
+   * PREGUNTAS Y DUDAS IDENTIFICATORIAS: Preguntas sobre señas particulares, cicatrices o vestimenta.
+   * LENGUAJE POPULAR O EN QUECHUA: Errores gramaticales o giros idiomáticos peruanos siempre que sean respetuosos.
+
+Responde ÚNICAMENTE un objeto JSON válido:
 {
   "aprobado": true,
   "motivo": ""
 }
-Si es rechazado, incluye en "motivo" una explicación corta y respetuosa (máximo 15 palabras).
+Si es rechazado, incluye en "motivo" una explicación clara y respetuosa para el usuario (máximo 15 palabras).
 ''';
 
           final content = [
             Content.text(prompt),
-            Content.text('Comentario a moderar:\n"""\n$text\n"""'),
+            Content.text('Comentario o pista a evaluar:\n"""\n$text\n"""'),
           ];
 
           final response = await model.generateContent(content).timeout(
-            const Duration(seconds: 7),
+            const Duration(seconds: 6),
           );
 
           final responseText = response.text?.trim() ?? '';
@@ -112,32 +283,24 @@ Si es rechazado, incluye en "motivo" una explicación corta y respetuosa (máxim
 
             return ModerationResult(
               aprobado: aprobado,
-              motivo: aprobado ? '' : (motivo.isNotEmpty ? motivo : 'Contiene lenguaje no permitido u ofensivo.'),
+              motivo: aprobado
+                  ? ''
+                  : (motivo.isNotEmpty
+                      ? motivo
+                      : 'Comentario rechazado: no se permiten especulaciones ofensivas ni revictimización.'),
             );
           }
         } catch (modelError) {
-          debugPrint('⚠️ Error con modelo $modelName en moderación: $modelError');
-          continue; // Probar siguiente modelo de respaldo
+          debugPrint('⚠️ Intento con modelo $modelName en moderación: $modelError');
+          continue; // Intentar siguiente modelo de respaldo
         }
       }
 
-      // Si todos los modelos fallaron por timeout o red, aplicar filtro local
-      return _fallbackLocalCheck(text);
+      // Si la IA no respondió a tiempo, el filtro local de Capa 1 ya fue validado
+      return ModerationResult.approved();
     } catch (e) {
       debugPrint('⚠️ Error en GeminiCommentModeratorService: $e');
-      return _fallbackLocalCheck(text);
+      return ModerationResult.approved();
     }
-  }
-
-  /// Verificación local de respaldo para que el sistema nunca quede bloqueado si no hay internet
-  static ModerationResult _fallbackLocalCheck(String text) {
-    final lower = text.toLowerCase();
-    for (final badWord in _localProfanityList) {
-      final pattern = RegExp(r'\b' + RegExp.escape(badWord) + r'\b', caseSensitive: false);
-      if (pattern.hasMatch(lower) || lower.contains(badWord)) {
-        return ModerationResult.rejected('El comentario contiene palabras no permitidas.');
-      }
-    }
-    return ModerationResult.approved();
   }
 }

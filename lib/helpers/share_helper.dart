@@ -2,6 +2,7 @@ import 'dart:io' show File;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../common/styles/styles.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -82,7 +83,7 @@ class ShareHelper {
 
     // 3. Fallback para WhatsApp en Web (Escritorio PC o navegador sin Web Share API para archivos)
     final textForSharing = (imageUrl != null && imageUrl.isNotEmpty && !textWithPortal.contains(imageUrl))
-        ? '$textWithPortal\n\n📷 *Foto / Ficha Oficial:* $imageUrl'
+        ? '$textWithPortal\n\n📷 *Foto / Ficha:* $imageUrl'
         : textWithPortal;
 
     if (kIsWeb) {
@@ -92,13 +93,17 @@ class ShareHelper {
 
       try {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-        _showToast(context, 'Abriendo WhatsApp con datos del caso...', isSuccess: true);
+        if (context.mounted) {
+          _showToast(context, 'Abriendo WhatsApp con datos del caso...', isSuccess: true);
+        }
         return;
       } catch (e) {
         debugPrint('Fallo al abrir enlace de WhatsApp en web: $e');
       }
 
-      await _copyToClipboard(context, textForSharing, isWhatsApp: true);
+      if (context.mounted) {
+        await _copyToClipboard(context, textForSharing, isWhatsApp: true);
+      }
       return;
     }
 
@@ -108,7 +113,9 @@ class ShareHelper {
       final nativeUri = Uri.parse('whatsapp://send?text=$encoded');
       if (await canLaunchUrl(nativeUri)) {
         await launchUrl(nativeUri);
-        _showToast(context, 'Abriendo WhatsApp...', isSuccess: true);
+        if (context.mounted) {
+          _showToast(context, 'Abriendo WhatsApp...', isSuccess: true);
+        }
         return;
       }
     } catch (_) {}
@@ -117,7 +124,9 @@ class ShareHelper {
     try {
       await Share.share(textForSharing);
     } catch (_) {
-      await _copyToClipboard(context, textForSharing, isWhatsApp: true);
+      if (context.mounted) {
+        await _copyToClipboard(context, textForSharing, isWhatsApp: true);
+      }
     }
   }
 
@@ -137,7 +146,7 @@ class ShareHelper {
     XFile? imageFile;
     if (imageUrl != null && imageUrl.isNotEmpty) {
       try {
-        _showToast(context, 'Preparando Nota de Alerta oficial...', isSuccess: true);
+        _showToast(context, 'Preparando ficha de búsqueda...', isSuccess: true);
         final response = await http
             .get(Uri.parse(imageUrl))
             .timeout(const Duration(seconds: 6));
@@ -195,7 +204,7 @@ class ShareHelper {
 
     // 3. Fallback estandar de Share (con enlace de imagen para preview enriquecido)
     final textForSharing = (imageUrl != null && imageUrl.isNotEmpty && !textWithPortal.contains(imageUrl))
-        ? '$textWithPortal\n\n📷 *Foto / Ficha Oficial:* $imageUrl'
+        ? '$textWithPortal\n\n📷 *Foto / Ficha:* $imageUrl'
         : textWithPortal;
 
     try {
@@ -204,12 +213,14 @@ class ShareHelper {
         subject: subject,
       );
 
-      if (kIsWeb && result.status != ShareResultStatus.success) {
+      if (kIsWeb && result.status != ShareResultStatus.success && context.mounted) {
         await _copyToClipboard(context, textForSharing);
       }
     } catch (e) {
       debugPrint('Share no disponible nativamente: $e. Usando portapapeles.');
-      await _copyToClipboard(context, textForSharing);
+      if (context.mounted) {
+        await _copyToClipboard(context, textForSharing);
+      }
     }
   }
 
@@ -268,10 +279,15 @@ class ShareHelper {
             ),
           ],
         ),
-        backgroundColor: isSuccess ? const Color(0xFF059669) : const Color(0xFFDC2626),
+        backgroundColor: isSuccess
+            ? context.semantic.foundEmerald
+            : context.semantic.emergencyCrimson,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.heroRadius),
+        margin: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 14,
+        ),
         duration: duration,
       ),
     );

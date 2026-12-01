@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import '../../common/styles/app_colors.dart';
 
 /// Contenedor táctil 3D inspirado en `.tactile-surface-3d` de AlToque.
 /// Dibuja una micro-trama de puntos matriciales sutiles sobre un degradado vertical
@@ -36,19 +37,20 @@ class TactileSurfaceContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final defaultGradient = customGradientColors ??
         (isDark
             ? const [
-                Color(0xFF1E293B), // Slate 800
-                Color(0xFF0F172A), // Slate 900
-                Color(0xFF0B0F19), // Midnight
+                AppColors.surfaceDarkElevated,
+                AppColors.surfaceDark,
+                AppColors.primaryDark,
               ]
             : const [
-                Color(0xFFFFFFFF),
-                Color(0xFFF8FAFC),
-                Color(0xFFF1F5F9),
+                AppColors.surfaceWhite,
+                AppColors.surfaceSubtle,
+                AppColors.canvasSubtleRefined,
               ]);
 
     return RepaintBoundary(
@@ -66,6 +68,7 @@ class TactileSurfaceContainer extends StatelessWidget {
             painter: _TactileSurfacePainter(
               gradientColors: defaultGradient,
               isDark: isDark,
+              mutedDotBase: sem.textMuted,
               dotSpacing: dotSpacing,
               dotRadius: dotRadius,
               showBevelHighlight: showBevelHighlight,
@@ -88,6 +91,7 @@ class TactileSurfaceContainer extends StatelessWidget {
 class _TactileSurfacePainter extends CustomPainter {
   final List<Color> gradientColors;
   final bool isDark;
+  final Color mutedDotBase;
   final double dotSpacing;
   final double dotRadius;
   final bool showBevelHighlight;
@@ -95,6 +99,7 @@ class _TactileSurfacePainter extends CustomPainter {
   _TactileSurfacePainter({
     required this.gradientColors,
     required this.isDark,
+    required this.mutedDotBase,
     required this.dotSpacing,
     required this.dotRadius,
     required this.showBevelHighlight,
@@ -115,10 +120,10 @@ class _TactileSurfacePainter extends CustomPainter {
 
     canvas.drawRect(rect, bgPaint);
 
-    // 2. Micro-patrón táctil de puntos (Rejilla matricial 3D de AlToque optimizada en batch)
+    // 2. Micro-patrón táctil de puntos (Rejilla matricial 3D optimizada en batch)
     final dotColor = isDark
-        ? Colors.white.withValues(alpha: 0.055)
-        : const Color(0xFF64748B).withValues(alpha: 0.12);
+        ? Colors.white.withValues(alpha: 0.05)
+        : mutedDotBase.withValues(alpha: 0.14);
 
     final dotPaint = Paint()
       ..color = dotColor
@@ -173,6 +178,7 @@ class _TactileSurfacePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TactileSurfacePainter oldDelegate) {
     return oldDelegate.isDark != isDark ||
+        oldDelegate.mutedDotBase != mutedDotBase ||
         oldDelegate.gradientColors != gradientColors ||
         oldDelegate.dotSpacing != dotSpacing ||
         oldDelegate.dotRadius != dotRadius ||

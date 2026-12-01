@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeProvider extends ChangeNotifier {
   static const String _themePrefKey = 'app_theme_mode_preference';
 
-  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode _themeMode = ThemeMode.light;
 
   ThemeMode get themeMode => _themeMode;
 
@@ -22,10 +22,10 @@ class ThemeProvider extends ChangeNotifier {
       final savedMode = prefs.getString(_themePrefKey);
       if (savedMode == 'dark') {
         _themeMode = ThemeMode.dark;
-      } else if (savedMode == 'light') {
-        _themeMode = ThemeMode.light;
-      } else {
+      } else if (savedMode == 'system') {
         _themeMode = ThemeMode.system;
+      } else {
+        _themeMode = ThemeMode.light;
       }
       notifyListeners();
     } catch (e) {

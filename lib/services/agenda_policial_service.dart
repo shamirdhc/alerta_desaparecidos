@@ -8,6 +8,7 @@ import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import '../data/models/comisaria_model.dart';
 import '../common/constants/peru_locations.dart';
+import '../common/styles/styles.dart';
 
 class Comisaria {
   final int id;
@@ -314,13 +315,13 @@ class AgendaPolicialService {
   );
   static final ValueNotifier<double> _progressNotifier = ValueNotifier(0.0);
 
-  // 🎨 Colores modernos del tema policial
-  static const Color primaryBlue = Color(0xFF1E3A8A);
-  static const Color accentGold = Color(0xFFD4AF37);
-  static const Color successGreen = Color(0xFF10B981);
-  static const Color warningOrange = Color(0xFFF59E0B);
-  static const Color errorRed = Color(0xFFEF4444);
-  static const Color backgroundGray = Color(0xFFF8FAFC);
+  // 🎨 Colores modernos del tema policial (centralizados en AppColors)
+  static const Color primaryBlue = AppColors.sidebarTop;
+  static const Color accentGold = AppColors.goldAmber;
+  static const Color successGreen = AppColors.successColor;
+  static const Color warningOrange = AppColors.warningColor;
+  static const Color errorRed = AppColors.errorColor;
+  static const Color backgroundGray = AppColors.backgroundColor;
 
   // Cache válido por 1 hora
   static const Duration _cacheDuration = Duration(hours: 1);

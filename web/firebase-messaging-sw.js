@@ -4,6 +4,82 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
+const STATIC_CACHE = 'pnp-alerta-static-v1';
+const APP_SHELL_URLS = [
+  '/',
+  '/manifest.json',
+  '/favicon.png',
+  '/icons/Icon-192.png',
+];
+
+function isCacheableStaticRequest(request) {
+  if (request.method !== 'GET') return false;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname === '/version.json') return false;
+  return true;
+}
+
+// Ciclo de vida, precarga mínima de shell y compatibilidad completa PWA / WebAPK
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(STATIC_CACHE)
+      .then((cache) => cache.addAll(APP_SHELL_URLS))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => key !== STATIC_CACHE && key.startsWith('pnp-alerta-'))
+          .map((key) => caches.delete(key))
+      ))
+      .then(() => clients.claim())
+  );
+});
+
+// Estrategia híbrida: Network-First en navegación, Stale-While-Revalidate en estáticos locales
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (!isCacheableStaticRequest(request)) {
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});
+
 // Configuración oficial de Firebase Web
 const firebaseConfig = {
   apiKey: "AIzaSyD0hbcfgvjzAKyNw0k81_-3y1wGbX3rogM",
@@ -21,7 +97,7 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Notificación push recibida en segundo plano:', payload);
 
-  const title = payload.notification?.title || payload.data?.title || '🚨 ALERTA PNP - DESAPARECIDOS';
+  const title = payload.notification?.title || payload.data?.title || '🚨 ALERTA DESAPARECIDOS PERÚ';
   const body = payload.notification?.body || payload.data?.body || 'Nueva alerta o información registrada en el sistema.';
   const photoUrl = payload.notification?.imageUrl || payload.data?.photoUrl || payload.data?.imageUrl || '/icons/Icon-192.png';
   const missingPersonId = payload.data?.missingPersonId || payload.data?.desaparecidoId || '';
@@ -57,20 +133,25 @@ self.addEventListener('notificationclick', (event) => {
     return;
   }
 
-  const targetUrl = new URL('/', self.location.origin).href;
+  const targetData = event.notification?.data || {};
+  const missingPersonId = targetData.missingPersonId || '';
+  const targetUrl = missingPersonId
+    ? new URL(`/?caso=${encodeURIComponent(missingPersonId)}`, self.location.origin).href
+    : new URL('/', self.location.origin).href;
 
   const promiseChain = clients.matchAll({
     type: 'window',
     includeUncontrolled: true
   }).then((windowClients) => {
-    // Si ya hay una pestaña abierta de la app, enfocarla
     for (let i = 0; i < windowClients.length; i++) {
       const client = windowClients[i];
       if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        if (missingPersonId && typeof client.postMessage === 'function') {
+          client.postMessage({ type: 'OPEN_CASE', caseId: missingPersonId });
+        }
         return client.focus();
       }
     }
-    // Si la app estaba cerrada, abrir una nueva ventana
     if (clients.openWindow) {
       return clients.openWindow(targetUrl);
     }

@@ -3,6 +3,7 @@ import '../../../common/state_enum.dart';
 import '../../../domain/entities/policia.dart';
 import '../../../domain/use_cases/policia_management_use_cases.dart';
 
+import '../../../core/utils/app_logger.dart';
 class PoliciaManagementViewModel extends ChangeNotifier {
   final GetAllPoliciasUseCase _getAllPoliciasUseCase;
   final GetCurrentPoliciaUseCase _getCurrentPoliciaUseCase;
@@ -66,22 +67,22 @@ class PoliciaManagementViewModel extends ChangeNotifier {
 
   // Verificar si el usuario actual es administrador
   Future<void> checkAdminStatus() async {
-    print('🔍 [DEBUG] Iniciando verificación de admin...');
+    AppLogger.debug('PoliciaManagementViewModel', '🔍 [DEBUG] Iniciando verificación de admin...');
     _adminCheckState = RequestState.Loading;
     notifyListeners();
 
     try {
-      print('🔍 [DEBUG] Obteniendo policía actual...');
+      AppLogger.debug('PoliciaManagementViewModel', '🔍 [DEBUG] Obteniendo policía actual...');
       _currentPolicia = await _getCurrentPoliciaUseCase();
-      print('🔍 [DEBUG] Policía actual obtenido: ${_currentPolicia?.toString()}');
+      AppLogger.debug('PoliciaManagementViewModel', '🔍 [DEBUG] Policía actual obtenido: ${_currentPolicia?.toString()}');
       
-      print('🔍 [DEBUG] Verificando permisos de admin...');
+      AppLogger.debug('PoliciaManagementViewModel', '🔍 [DEBUG] Verificando permisos de admin...');
       _isAdmin = await _isCurrentUserAdminUseCase();
-      print('🔍 [DEBUG] Es admin: $_isAdmin');
+      AppLogger.debug('PoliciaManagementViewModel', '🔍 [DEBUG] Es admin: $_isAdmin');
       
       _adminCheckState = RequestState.Loaded;
     } catch (e) {
-      print('❌ [DEBUG] Error en checkAdminStatus: $e');
+      AppLogger.error('PoliciaManagementViewModel', '❌ [DEBUG] Error en checkAdminStatus: $e');
       _adminCheckState = RequestState.Error;
       _errorMessage = e.toString();
     }

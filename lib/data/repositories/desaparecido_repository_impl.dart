@@ -8,12 +8,14 @@ import '../data_sources/desaparecido_remote_data_source.dart';
 import '../data_sources/desaparecido_local_data_source.dart';
 import '../../common/failure.dart';
 import '../../domain/enums.dart';
+import '../../core/architecture/smart_cache.dart';
 
 class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
   final DesaparecidoRemoteDataSource remoteDataSource;
   final DesaparecidoLocalDataSource localDataSource;
 
   bool _isDeltaSyncing = false;
+  bool _isInitialSyncing = false;
 
   DesaparecidoRepositoryImpl(this.remoteDataSource, this.localDataSource);
 
@@ -25,6 +27,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     result.fold(
       (failure) => null,
       (_) async {
+        SmartMemoryCache.shared.invalidateWhere((k) => k.startsWith('cases_'));
         if (!kIsWeb) {
           await localDataSource.saveDesaparecidosBatch([desaparecido]);
         }
@@ -58,20 +61,19 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     try {
       final localCount = await localDataSource.getLocalCount();
 
-      // Carga inicial si la base de datos SQLite está vacía
+      // Carga inicial ultra-rápida si la base de datos SQLite está vacía
       if (localCount == 0) {
-        debugPrint('🚀 [LOCAL-DB] Base de datos local vacía. Realizando sincronización inicial con Firebase...');
-        final syncResult = await remoteDataSource.getCasesForSync();
-        await syncResult.fold(
-          (failure) async {
-            debugPrint('⚠️ [LOCAL-DB] Error en sincronización inicial remota: ${failure.message}');
-          },
-          (cases) async {
-            debugPrint('📥 [LOCAL-DB] Guardando ${cases.length} casos iniciales en SQLite...');
-            await localDataSource.saveDesaparecidosBatch(cases);
-            await localDataSource.setLastSyncTime(DateTime.now());
-            debugPrint('✅ [LOCAL-DB] Sincronización inicial en SQLite completada.');
-          },
+        debugPrint('🚀 [LOCAL-DB] Base de datos local vacía. Disparando sync inicial en segundo plano y sirviendo datos remotos inmediatos...');
+        _triggerBackgroundInitialSync();
+
+        // Responder de inmediato con los primeros casos remotos para que el usuario NO espere
+        return _getDesaparecidosFromRemote(
+          filter: filter,
+          limit: limit,
+          lastDesaparecido: lastDesaparecido,
+          searchQuery: searchQuery,
+          departamento: departamento,
+          provincia: provincia,
         );
       } else {
         // Disparar sincronización delta en segundo plano si han pasado más de 30 minutos
@@ -118,6 +120,33 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     }
   }
 
+  void _triggerBackgroundInitialSync() {
+    if (_isInitialSyncing) return;
+    _isInitialSyncing = true;
+
+    Future.microtask(() async {
+      try {
+        debugPrint('🚀 [LOCAL-DB] Iniciando sincronización masiva inicial en segundo plano...');
+        final syncResult = await remoteDataSource.getCasesForSync();
+        await syncResult.fold(
+          (failure) async {
+            debugPrint('⚠️ [LOCAL-DB] Error en sincronización inicial remota: ${failure.message}');
+          },
+          (cases) async {
+            debugPrint('📥 [LOCAL-DB] Guardando ${cases.length} casos iniciales en SQLite...');
+            await localDataSource.saveDesaparecidosBatch(cases);
+            await localDataSource.setLastSyncTime(DateTime.now());
+            debugPrint('✅ [LOCAL-DB] Sincronización inicial en SQLite completada en segundo plano.');
+          },
+        );
+      } catch (e) {
+        debugPrint('⚠️ [LOCAL-DB] Error en tarea de sync inicial: $e');
+      } finally {
+        _isInitialSyncing = false;
+      }
+    });
+  }
+
   void _triggerBackgroundDeltaSync() {
     if (_isDeltaSyncing) return;
     _isDeltaSyncing = true;
@@ -129,8 +158,9 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
 
         // Sincronizar solo si pasaron al menos 30 minutos desde la última comprobación
         if (lastSync == null || now.difference(lastSync).inMinutes >= 30) {
-          debugPrint('🔄 [DELTA-SYNC] Verificando modificaciones en Firestore desde $lastSync...');
-          final syncResult = await remoteDataSource.getCasesForSync(modifiedSince: lastSync);
+          final DateTime syncFrom = lastSync ?? now.subtract(const Duration(hours: 1));
+          debugPrint('🔄 [DELTA-SYNC] Verificando modificaciones en Firestore desde $syncFrom...');
+          final syncResult = await remoteDataSource.getCasesForSync(modifiedSince: syncFrom);
           await syncResult.fold(
             (failure) async {
               debugPrint('⚠️ [DELTA-SYNC] Error en verificación delta: ${failure.message}');
@@ -163,6 +193,17 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     String? departamento,
     String? provincia,
   }) async {
+    final String cacheKey =
+        'cases_${filter.name}_${departamento ?? "all"}_${provincia ?? "all"}_${searchQuery ?? "none"}_${limit ?? 30}';
+
+    // Si es la primera página, verificar memoria ultra-rápida (0ms de latencia)
+    if (lastDesaparecido == null) {
+      final cached = SmartMemoryCache.shared.get(cacheKey);
+      if (cached is PaginatedResponse<Desaparecido>) {
+        return Right(cached);
+      }
+    }
+
     final dataResult = await remoteDataSource.getDesaparecidos(
       filter: filter,
       limit: limit,
@@ -186,11 +227,18 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
 
         return totalResult.fold(
           (failure) => Left(failure),
-          (totalCount) => Right(PaginatedResponse(
-            data: data,
-            totalCount: totalCount,
-            hasMore: hasMore,
-          )),
+          (totalCount) {
+            final response = PaginatedResponse(
+              data: data,
+              totalCount: totalCount,
+              hasMore: hasMore,
+            );
+            // Almacenar en memoria reactiva con TTL de 3 minutos
+            if (lastDesaparecido == null) {
+              SmartMemoryCache.shared.set(cacheKey, response, ttl: const Duration(minutes: 3));
+            }
+            return Right(response);
+          },
         );
       },
     );
@@ -210,6 +258,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     result.fold(
       (failure) => null,
       (_) async {
+        SmartMemoryCache.shared.invalidateWhere((k) => k.startsWith('cases_'));
         if (!kIsWeb) {
           await localDataSource.markAsFoundLocal(
             desaparecidoId,
@@ -248,6 +297,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     result.fold(
       (failure) => null,
       (_) async {
+        SmartMemoryCache.shared.invalidateWhere((k) => k.startsWith('cases_'));
         if (!kIsWeb) {
           await localDataSource.markAsFoundLocal(caseId, DateTime.now(), details);
         }

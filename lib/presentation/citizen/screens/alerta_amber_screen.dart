@@ -5,16 +5,20 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../domain/entities/desaparecido.dart';
 import '../../../common/assets/app_assets.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../common/styles/app_theme.dart';
 import '../../../common/localization/app_strings.dart';
 import '../../../helpers/share_helper.dart';
 import 'full_screen_image_screen.dart';
 import 'missing_person_details_screen.dart';
 import '../../common_widgets/app_cached_image.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 enum AmberSubFilter {
   todas,    // Todas las Alertas AMBER activas (/Desaparecidos/alerta_todo_emergencia)
   menores,  // Menores de Edad (/Desaparecidos/alerta_menores_emergencia)
-  mujeres,  // Mujeres víctimas de violencia (/Desaparecidos/alerta_mujeres_emergencia)
+  mujeres,  // Mujeres adultas (/Desaparecidos/alerta_mujeres_emergencia)
+  hombres,  // Hombres adultos vulnerables en Alerta de Emergencia
 }
 
 /// 🚨 MÓDULO EXCLUSIVO E INDEPENDIENTE: ALERTA AMBER PERÚ
@@ -42,9 +46,10 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
   AmberSubFilter _currentFilter = AmberSubFilter.todas;
   String _searchQuery = '';
   Timer? _debounceTimer;
-  int _countTotal = 6;
-  int _countMenores = 3;
-  int _countMujeres = 3;
+  int _countTotal = 0;
+  int _countMenores = 0;
+  int _countMujeres = 0;
+  int _countHombres = 0;
 
   @override
   void initState() {
@@ -95,7 +100,8 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final strings = AppStrings.of(context);
-    final bgColor = isDark ? const Color(0xFF090D16) : AppColors.backgroundColor;
+    final sem = context.semantic;
+    final bgColor = sem.canvasBg;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -123,9 +129,9 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting &&
                           !snapshot.hasData) {
-                        return const Center(
+                        return Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFFF59E0B),
+                            color: sem.emergencyCrimson,
                           ),
                         );
                       }
@@ -147,29 +153,37 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                         return Desaparecido.fromMap(data, d.id);
                       }).toList();
 
-                      // Filtro Estricto: SOLO Casos con Alerta AMBER legítima (D.L. 1428)
-                      List<Desaparecido> amberCases = allCases.where((d) => d.isAlertaAmber).toList();
+                      // Filtro Estricto: SOLO Alertas AMBER activas (no encontradas) y vigentes (<= 3 días)
+                      List<Desaparecido> amberCases =
+                          allCases.where((d) => d.isAmberVigente).toList();
 
                       final cTot = amberCases.length;
                       final cMen = amberCases.where((d) => d.isMenor).length;
-                      final cMuj = amberCases.where((d) => !d.isMenor).length;
-                      if (_countTotal != cTot || _countMenores != cMen || _countMujeres != cMuj) {
+                      final cMuj = amberCases.where((d) => !d.isMenor && d.isFemenino).length;
+                      final cHom = amberCases.where((d) => !d.isMenor && d.isMasculino).length;
+                      if (_countTotal != cTot ||
+                          _countMenores != cMen ||
+                          _countMujeres != cMuj ||
+                          _countHombres != cHom) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted) {
                             setState(() {
                               _countTotal = cTot;
                               _countMenores = cMen;
                               _countMujeres = cMuj;
+                              _countHombres = cHom;
                             });
                           }
                         });
                       }
 
-                      // Aplicar Sub-filtro Oficial PNP
+                      // Aplicar Sub-filtro Oficial PNP por edad y sexo real
                       if (_currentFilter == AmberSubFilter.menores) {
                         amberCases = amberCases.where((d) => d.isMenor).toList();
                       } else if (_currentFilter == AmberSubFilter.mujeres) {
-                        amberCases = amberCases.where((d) => !d.isMenor).toList();
+                        amberCases = amberCases.where((d) => !d.isMenor && d.isFemenino).toList();
+                      } else if (_currentFilter == AmberSubFilter.hombres) {
+                        amberCases = amberCases.where((d) => !d.isMenor && d.isMasculino).toList();
                       }
 
                       // Aplicar Búsqueda de Texto
@@ -211,7 +225,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
                                     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                                       maxCrossAxisExtent: 540,
-                                      mainAxisExtent: 440,
+                                      mainAxisExtent: 310,
                                       crossAxisSpacing: 16,
                                       mainAxisSpacing: 16,
                                     ),
@@ -269,38 +283,23 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
 
   /// 🏛️ Cabecera Institucional Ultra-Compacta: Alerta AMBER Perú
   Widget _buildAmberHeader(bool isDark, AppStrings strings) {
+    final sem = context.semantic;
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: isDark
-                ? const [
-                    Color(0xFF0F172A),
-                    Color(0xFF1E293B),
-                    Color(0xFF2E1308),
-                  ]
-                : const [
-                    Color(0xFF7C1E10),
-                    Color(0xFF9A3412),
-                    Color(0xFFC2410C),
-                  ],
+            colors: [AppColors.sidebarTop, AppColors.dangerDark],
           ),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadii.tileRadius,
           border: Border.all(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.55),
-            width: 1.2,
+            color: AppColors.goldSoftBorder,
+            width: AppBorders.hairline,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFEA580C).withValues(alpha: isDark ? 0.15 : 0.22),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
         child: Row(
           children: [
@@ -313,6 +312,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     child: Text(
                       strings.isQuechua ? 'ALERTA AMBER PERÚ' : 'ALERTA AMBER PERÚ',
                       style: const TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
                         fontWeight: FontWeight.w900,
                         fontSize: 11.5,
                         color: Colors.white,
@@ -326,8 +326,8 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(6),
+                      color: sem.emergencyCrimson,
+                      borderRadius: AppRadii.badgeRadius,
                     ),
                     child: const Text(
                       'D.L. 1428',
@@ -345,30 +345,22 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
             const SizedBox(width: 8),
             InkWell(
               onTap: _callLinea114,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadii.buttonRadius,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                      blurRadius: 4,
-                    ),
-                  ],
+                  gradient: AppColors.loginGoldButtonGradient,
+                  borderRadius: AppRadii.buttonRadius,
                 ),
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.phone_in_talk_rounded, color: Colors.black87, size: 10),
+                    Icon(Icons.phone_in_talk_rounded, color: AppColors.obsidianNavy, size: 10),
                     SizedBox(width: 3),
                     Text(
                       '114 PNP',
                       style: TextStyle(
-                        color: Colors.black87,
+                        color: AppColors.obsidianNavy,
                         fontSize: 9.5,
                         fontWeight: FontWeight.w900,
                       ),
@@ -385,34 +377,35 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
 
   /// 🎛️ Barra de Búsqueda y Sub-filtros Oficiales PNP Compacta
   Widget _buildAmberControlDock(bool isDark, AppStrings strings) {
+    final sem = context.semantic;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+      padding: const EdgeInsets.fromLTRB(14, 5, 14, 5),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        color: sem.topbarBg,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-            width: 1.2,
+            color: sem.topbarBorder,
+            width: AppBorders.hairline,
           ),
         ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Campo de Búsqueda Rápida
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
+              color: sem.inputFill,
+              borderRadius: AppRadii.inputRadius,
               border: Border.all(
-                color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
+                color: sem.inputBorder,
+                width: AppBorders.hairline,
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.search_rounded, size: 18, color: Color(0xFFF59E0B)),
+                Icon(Icons.search_rounded, size: 18, color: sem.eyebrowGold),
                 const SizedBox(width: 6),
                 Expanded(
                   child: TextField(
@@ -420,15 +413,16 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: sem.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: strings.isQuechua
                           ? 'Maskhay sutinwan otaq suyupi...'
                           : 'Buscar por nombre, vestimenta o región...',
                       hintStyle: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark ? Colors.white38 : Colors.grey.shade500,
+                        fontSize: 12,
+                        color: sem.textMuted,
+                        fontWeight: FontWeight.w500,
                       ),
                       border: InputBorder.none,
                       isDense: true,
@@ -438,7 +432,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 ),
                 if (_searchController.text.isNotEmpty)
                   IconButton(
-                    icon: const Icon(Icons.clear, size: 15),
+                    icon: Icon(Icons.clear, size: 15, color: sem.textMuted),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     onPressed: () {
@@ -451,7 +445,6 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
           ),
           const SizedBox(height: 5),
 
-          // Sub-filtros Oficiales PNP compactos con conteo en vivo
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -460,7 +453,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                   label: strings.isQuechua ? 'Llapan ($_countTotal)' : 'Todas ($_countTotal)',
                   subCountUrl: '/alerta_todo_emergencia',
                   isActive: _currentFilter == AmberSubFilter.todas,
-                  badgeColor: const Color(0xFFF59E0B),
+                  badgeColor: sem.goldAccent,
                   onTap: () => setState(() => _currentFilter = AmberSubFilter.todas),
                 ),
                 const SizedBox(width: 6),
@@ -468,7 +461,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                   label: strings.isQuechua ? 'Erqekuna ($_countMenores)' : 'Menores ($_countMenores)',
                   subCountUrl: '/alerta_menores_emergencia',
                   isActive: _currentFilter == AmberSubFilter.menores,
-                  badgeColor: const Color(0xFF38BDF8),
+                  badgeColor: sem.actionPrimary,
                   onTap: () => setState(() => _currentFilter = AmberSubFilter.menores),
                 ),
                 const SizedBox(width: 6),
@@ -476,8 +469,16 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                   label: strings.isQuechua ? 'Warmikuna ($_countMujeres)' : 'Mujeres ($_countMujeres)',
                   subCountUrl: '/alerta_mujeres_emergencia',
                   isActive: _currentFilter == AmberSubFilter.mujeres,
-                  badgeColor: const Color(0xFFEC4899),
+                  badgeColor: sem.emergencyCrimson,
                   onTap: () => setState(() => _currentFilter = AmberSubFilter.mujeres),
+                ),
+                const SizedBox(width: 6),
+                _buildSubFilterChip(
+                  label: strings.isQuechua ? 'Qharikuna ($_countHombres)' : 'Hombres ($_countHombres)',
+                  subCountUrl: '/alerta_hombres_emergencia',
+                  isActive: _currentFilter == AmberSubFilter.hombres,
+                  badgeColor: sem.kpiSteelBlue,
+                  onTap: () => setState(() => _currentFilter = AmberSubFilter.hombres),
                 ),
               ],
             ),
@@ -495,21 +496,22 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
     required VoidCallback onTap,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppRadii.pillRadius,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        duration: AppDurations.fast,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
         decoration: BoxDecoration(
           color: isActive
-              ? badgeColor.withValues(alpha: isDark ? 0.3 : 0.18)
-              : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(14),
+              ? badgeColor.withValues(alpha: isDark ? 0.24 : 0.12)
+              : sem.surfaceSubtle,
+          borderRadius: AppRadii.pillRadius,
           border: Border.all(
-            color: isActive ? badgeColor : (isDark ? Colors.white12 : Colors.grey.shade300),
-            width: isActive ? 1.5 : 1,
+            color: isActive ? badgeColor : sem.borderHairline,
+            width: isActive ? 1.5 : AppBorders.hairline,
           ),
         ),
         child: Row(
@@ -523,10 +525,8 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: isActive ? FontWeight.w900 : FontWeight.w600,
-                color: isActive
-                    ? (isDark ? Colors.white : const Color(0xFF78350F))
-                    : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                color: isActive ? sem.textPrimary : sem.textSecondary,
               ),
             ),
           ],
@@ -578,64 +578,86 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
       );
     }
 
-    return Container(
-      margin: EdgeInsets.only(bottom: isGrid ? 0 : 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFF59E0B),
-          width: 1.8,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.2 : 0.15),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
+    final sem = context.semantic;
+    String elapsedLabel = '';
+    if (caso.fechaDesaparicion != null) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final d = DateTime(
+        caso.fechaDesaparicion!.year,
+        caso.fechaDesaparicion!.month,
+        caso.fechaDesaparicion!.day,
+      );
+      final diff = today.difference(d).inDays;
+      elapsedLabel = diff <= 0
+          ? 'Hoy'
+          : (diff == 1 ? 'Hace 1d' : 'Hace ${diff}d');
+    }
+
+    return Semantics(
+      container: true,
+      label: strings.amberAlertCardSemantics(nombreCompleto, ubicacion),
+      child: SintrapTexturedCard(
+        margin: EdgeInsets.only(bottom: isGrid ? 0 : 12),
+        showCrownStripe: false,
+        borderColor: sem.emergencyCrimson.withValues(alpha: isDark ? 0.65 : 0.5),
+        borderWidth: AppBorders.focus,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Barra Superior Roja Institucional de la Alerta AMBER
+          // 1. Barra Superior Roja Institucional compacta (sin aglomeración)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFB91C1C), Color(0xFFDC2626), Color(0xFF991B1B)],
-              ),
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(18),
-                topRight: Radius.circular(18),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5.5),
+            decoration: BoxDecoration(
+              gradient: AppColors.emergencyCardGradient,
+              border: Border(
+                bottom: BorderSide(
+                  color: AppColors.goldAmber.withValues(alpha: 0.78),
+                  width: 1.6,
+                ),
               ),
             ),
             child: Row(
               children: [
-                Image.asset(AppAssets.badgeAmberAlert, width: 18, height: 18),
-                const SizedBox(width: 8),
+                Image.asset(AppAssets.badgeAmberAlert, width: 15, height: 15),
+                const SizedBox(width: 6),
                 const Expanded(
                   child: Text(
-                    'ALERTA DE EMERGENCIA • D.L. N° 1428',
+                    'AMBER • D.L. 1428',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
+                      letterSpacing: 0.4,
                     ),
                   ),
                 ),
+                if (elapsedLabel.isNotEmpty) ...[
+                  Text(
+                    elapsedLabel,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFDE68A), width: 0.8),
+                    borderRadius: AppRadii.badgeRadius,
+                    border: Border.all(color: AppColors.goldLight, width: 0.8),
                   ),
                   child: Text(
-                    caso.isMenor ? 'MENOR' : 'MUJER',
+                    caso.isMenor
+                        ? 'MENOR'
+                        : (caso.isFemenino ? 'MUJER' : 'HOMBRE'),
                     style: const TextStyle(
-                      color: Color(0xFFFDE68A),
+                      color: AppColors.goldLight,
                       fontSize: 9.5,
                       fontWeight: FontWeight.w900,
                     ),
@@ -645,13 +667,12 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
             ),
           ),
 
-          // 2. Contenido del Afiche: Foto Prominente + Datos Clave
+          // 2. Contenido del Afiche compacto: Retrato 4:5 + Datos Clave
           Padding(
-            padding: const EdgeInsets.all(14.0),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Fotografía en Primer Plano (Aspect Ratio 3:4)
                 GestureDetector(
                   onTap: () {
                     final photoUrl = (caso.fotoUrl != null && caso.fotoUrl!.isNotEmpty)
@@ -671,21 +692,15 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                     }
                   },
                   child: Container(
-                    width: 110,
-                    height: 145,
+                    width: 94,
+                    height: 118,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: AppRadii.tileRadius,
                       border: Border.all(
-                        color: const Color(0xFFF59E0B),
-                        width: 1.5,
+                        color: sem.goldAccent,
+                        width: 1.4,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      boxShadow: AppShadows.card(isDark: isDark),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
@@ -694,28 +709,28 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                         AppCachedImage(
                           imageUrl: caso.fotoUrl,
                           fallbackImageUrl: caso.imagenFichaUrl,
-                          width: 105,
-                          height: 135,
+                          width: 94,
+                          height: 118,
                           fit: BoxFit.cover,
                           memCacheWidth: 400,
                           memCacheHeight: 400,
                           placeholder: Container(
-                            color: const Color(0xFF1E293B),
-                            child: const Center(
+                            color: AppColors.sidebarTop,
+                            child: Center(
                               child: SizedBox(
-                                width: 24,
-                                height: 24,
+                                width: 22,
+                                height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Color(0xFFF59E0B),
+                                  color: sem.goldAccent,
                                 ),
                               ),
                             ),
                           ),
                           errorWidget: Container(
-                            color: const Color(0xFF1E293B),
+                            color: AppColors.sidebarTop,
                             child: const Center(
-                              child: Icon(Icons.person, color: Colors.white54, size: 40),
+                              child: Icon(Icons.person, color: Colors.white54, size: 36),
                             ),
                           ),
                         ),
@@ -728,50 +743,52 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                               color: Colors.black.withValues(alpha: 0.6),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.zoom_in, color: Colors.white, size: 13),
+                            child: const Icon(Icons.zoom_in, color: Colors.white, size: 12),
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 11),
 
                 // Datos Clave de Reconocimiento Inmediato
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Nombre en Rojo Institucional
                       Text(
                         nombreCompleto,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontFamily: AppTheme.displayFontFamily,
+                          fontSize: 15,
                           fontWeight: FontWeight.w900,
-                          color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C), // Alto contraste WCAG
+                          color: sem.emergencyCrimson,
                           letterSpacing: -0.2,
-                          height: 1.2,
+                          height: 1.15,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
 
                       // Edad y Fecha del Hecho
                       Row(
                         children: [
                           if (caso.edadCalculada != null && caso.edadCalculada! > 0) ...[
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFF59E0B)),
+                                color: sem.execNoteBg,
+                                borderRadius: AppRadii.badgeRadius,
+                                border: Border.all(color: sem.goldAccent.withValues(alpha: 0.7)),
                               ),
                               child: Text(
                                 '${caso.edadCalculada} AÑOS',
-                                style: const TextStyle(
-                                  fontSize: 11,
+                                style: TextStyle(
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFF92400E),
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             ),
@@ -781,9 +798,9 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                             child: Text(
                               'Desap: $fechaStr',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                color: sem.textSecondary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -791,22 +808,23 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
 
                       // Ubicación
                       if (ubicacion.isNotEmpty) ...[
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.location_on, size: 14, color: Color(0xFF0284C7)),
+                            Icon(Icons.location_on, size: 13, color: sem.actionPrimary),
                             const SizedBox(width: 3),
                             Expanded(
                               child: Text(
                                 ubicacion,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
-                                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                  color: sem.textPrimary,
+                                  height: 1.2,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -814,41 +832,41 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                       ],
 
-                      // Vestimenta destacada
+                      // Vestimenta compacta (máximo 2 líneas)
                       if (vestimenta.isNotEmpty) ...[
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(7),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFFBEB),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            color: sem.execNoteBg,
+                            borderRadius: AppRadii.badgeRadius,
+                            border: Border.all(color: sem.execNoteBorder),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'VESTIMENTA: $vestimenta',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
+                                style: TextStyle(
+                                  fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF92400E),
-                                  height: 1.25,
+                                  color: sem.textPrimary,
+                                  height: 1.2,
                                 ),
-                                maxLines: 4,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               if (senas.isNotEmpty) ...[
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 2),
                                 Text(
                                   'SEÑAS: $senas',
-                                  style: const TextStyle(
-                                    fontSize: 10,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFFB45309),
+                                    color: sem.eyebrowGold,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -865,111 +883,46 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
             ),
           ),
 
-          // 2.5 Franja Táctica de Reporte Rápido Línea 114 PNP
+          // 3. Fila de Botones de Acción (compacta)
           Container(
-            margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
             decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: Colors.red.withValues(alpha: isDark ? 0.35 : 0.25),
-              ),
-            ),
-            child: Row(
-              children: [
-                Image.asset(AppAssets.iconLinea114, width: 16, height: 16),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    strings.isQuechua
-                        ? '¿Rikurqankichu? Waqyay 114 PNP (Mana qollqellapaq)'
-                        : '¿Tienes información? Llama gratis al 114 PNP (24 horas)',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
-                    ),
-                  ),
-                ),
-                InkWell(
-                  onTap: _callLinea114,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDC2626),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.phone_in_talk_rounded, color: Colors.white, size: 11),
-                        SizedBox(width: 3),
-                        Text(
-                          'LLAMAR',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // 3. Fila de Botones de Acción (Formato Oficial)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
+              color: sem.surfaceSubtle.withValues(alpha: isDark ? 0.56 : 0.72),
               border: Border(
                 top: BorderSide(
-                  color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                  color: Color.lerp(sem.borderHairline, AppColors.goldSoftBorder, 0.55)!,
                 ),
               ),
             ),
             child: Row(
               children: [
-                // 1. Botón Principal: Ver Ficha Detallada
                 Expanded(
                   child: SizedBox(
-                    height: 38,
+                    height: 36,
                     child: ElevatedButton.icon(
                       onPressed: openDetails,
-                      icon: const Icon(Icons.bolt_rounded, size: 16, color: Colors.black),
+                      icon: const Icon(Icons.bolt_rounded, size: 15),
                       label: const Text(
                         'Ver Ficha',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.black,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF59E0B),
-                        foregroundColor: Colors.black,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      style: AppButtonStyles.goldButtonStyle.copyWith(
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        minimumSize: const WidgetStatePropertyAll(Size.zero),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
 
-                // 2. Botón Secundario: Afiche Oficial AMBER Cuadrado (Directo en App)
                 Expanded(
                   child: SizedBox(
-                    height: 38,
+                    height: 36,
                     child: OutlinedButton.icon(
                       onPressed: () {
                         final aficheUrl = caso.imagenFichaUrl;
@@ -987,57 +940,56 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                         } else {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Row(
-                                children: const [
+                              content: const Row(
+                                children: [
                                   Icon(Icons.info_outline, color: Colors.white),
                                   SizedBox(width: 8),
                                   Expanded(
-                                    child: Text('El afiche oficial se encuentra en proceso de digitalización por la PNP.'),
+                                    child: Text('La ficha pública de búsqueda está en proceso de sincronización.'),
                                   ),
                                 ],
                               ),
-                              backgroundColor: const Color(0xFF1E293B),
+                              backgroundColor: sem.brandNavy,
                               behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
                             ),
                           );
                         }
                       },
-                      icon: const Icon(Icons.campaign_rounded, size: 15, color: Color(0xFFDC2626)),
-                      label: const Text(
+                      icon: Icon(Icons.campaign_rounded, size: 15, color: sem.emergencyCrimson),
+                      label: Text(
                         'Afiche AMBER',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFFDC2626),
+                          color: sem.emergencyCrimson,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        side: BorderSide(color: sem.emergencyCrimson, width: 1.2),
+                        shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
 
-                // 3. Botón Cuadrado Alineado: Compartir
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
+                    color: sem.surfaceCard,
+                    borderRadius: AppRadii.buttonRadius,
                     border: Border.all(
-                      color: isDark ? Colors.white12 : Colors.grey.shade300,
-                      width: 1,
+                      color: sem.borderHairline,
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: IconButton(
                     onPressed: () async {
                       final nombre = '${caso.nombres} ${caso.apellidos}'.trim();
-                      final shareText = '🚨 ¡ALERTA AMBER PERÚ (D.L. 1428)! Se busca urgentemente a $nombre ($ubicacion). Si tienes información, llama de inmediato al 114 de la PNP. Ver detalles: ${caso.urlNotaAlertaOficial}';
+                      final shareText = '🚨 ¡ALERTA AMBER PERÚ (D.L. 1428)! Se busca urgentemente a $nombre ($ubicacion). Si tienes información, llama gratis a la Línea 114. Fuente pública: ${caso.urlNotaAlertaOficial}';
                       await ShareHelper.shareCase(
                         context: context,
                         message: shareText,
@@ -1046,7 +998,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                       );
                     },
                     icon: const Icon(Icons.share_rounded, size: 17),
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    color: sem.textSecondary,
                     tooltip: 'Compartir Alerta de Emergencia',
                     padding: EdgeInsets.zero,
                   ),
@@ -1056,11 +1008,13 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
           ),
         ],
       ),
+      ),
     );
   }
 
   /// Estado Vacío si no hay casos con los filtros
   Widget _buildEmptyAmberState(bool isDark, AppStrings strings) {
+    final sem = context.semantic;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28.0),
@@ -1072,7 +1026,8 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
               height: 80,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                color: sem.goldAccent.withValues(alpha: 0.14),
+                border: Border.all(color: sem.goldAccent.withValues(alpha: 0.4)),
               ),
               padding: const EdgeInsets.all(16),
               child: Image.asset(AppAssets.badgeAmberAlert, fit: BoxFit.contain),
@@ -1081,9 +1036,10 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
             Text(
               'No hay Alertas AMBER activas con este filtro',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: sem.textPrimary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -1092,7 +1048,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
               'El Sistema de Alerta AMBER (D.L. N° 1428) se reserva exclusivamente para casos de alto riesgo inminente con activación nacional.',
               style: TextStyle(
                 fontSize: 12.5,
-                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                color: sem.textSecondary,
                 height: 1.3,
               ),
               textAlign: TextAlign.center,
@@ -1103,12 +1059,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 onPressed: widget.onNavigateToGeneralCatalog,
                 icon: const Icon(Icons.person_search_rounded, size: 16),
                 label: const Text('Consultar Padrón General de Desaparecidos'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE11D48),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+                style: AppButtonStyles.dangerButtonStyle,
               ),
           ],
         ),

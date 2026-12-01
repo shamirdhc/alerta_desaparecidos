@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.shamirdhc.alerta_desaparecidos",
+      "sha256_cert_fingerprints": [
+        "61:21:48:6D:06:3C:DD:A1:FC:A4:11:5F:51:2A:7A:BA:CF:83:DB:C7:55:16:FD:8F:DF:A0:0A:31:5F:6E:12:C7"
+      ]
+    }
+  }
+]

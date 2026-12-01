@@ -24,11 +24,11 @@ void main() {
 
       // Verificar Título Principal y Hero
       expect(find.text('Domina tu Aplicación'), findsOneWidget);
-      expect(find.text('GUÍA CIUDADANA'), findsOneWidget);
+      expect(find.text('GUÍA INTERACTIVA DE USO'), findsOneWidget);
       expect(find.text('ELIGE LA HERRAMIENTA QUE QUIERES CONOCER:'), findsOneWidget);
 
       // Verificar los 3 pilares
-      expect(find.text('Desaparecidos'), findsOneWidget);
+      expect(find.text('Búsqueda'), findsOneWidget);
       expect(find.text('Comisarías'), findsOneWidget);
       expect(find.text('Mi Familia'), findsOneWidget);
 

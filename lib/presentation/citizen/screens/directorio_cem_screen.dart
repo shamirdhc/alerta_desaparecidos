@@ -14,6 +14,8 @@ import '../../../services/gps_location_service.dart';
 import '../../../services/session_service.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../common/constants/peru_locations.dart';
+import '../../../common/styles/styles.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 class DirectorioCemScreen extends StatefulWidget {
   const DirectorioCemScreen({super.key});
@@ -275,18 +277,17 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
 
   void _mostrarMensaje(String mensaje) {
     if (!mounted) return;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           mensaje,
-          style: const TextStyle(color: Colors.white, fontSize: 13),
+          style: const TextStyle(color: AppColors.surfaceWhite, fontSize: 13),
         ),
-        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+        backgroundColor: AppColors.sidebarTop,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
       ),
     );
   }
@@ -301,7 +302,10 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0A0F1D) : const Color(0xFFF8FAFC);
+    final sem = context.semantic;
+
+    final Color scrollWellBg =
+        isDark ? AppColors.obsidianNavy : AppColors.canvasSubtleRefined;
 
     return PopScope(
       canPop: false,
@@ -312,7 +316,7 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: bgColor,
+        backgroundColor: scrollWellBg,
         body: SafeArea(
           top: false,
           child: Align(
@@ -320,10 +324,10 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
               child: _isLoading
-                  ? _buildLoadingState(isDark)
+                  ? _buildLoadingState(sem)
                   : _errorMessage != null
-                      ? _buildErrorState(isDark)
-                      : _buildContenido(isDark),
+                      ? _buildErrorState(sem)
+                      : _buildContenido(sem, isDark),
             ),
           ),
         ),
@@ -331,31 +335,31 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
     );
   }
 
-  Widget _buildContenido(bool isDark) {
+  Widget _buildContenido(AppSemanticTheme sem, bool isDark) {
     return Column(
       children: [
         // 🎛️ FILTROS Y BÚSQUEDA COMPACTOS FIJOS (Sticky en la parte superior)
-        _buildFiltrosCompactos(isDark),
+        _buildFiltrosCompactos(sem, isDark),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xxs),
 
         // 📋 LISTA DESPLAZABLE DE TARJETAS CEM (Espacio maximizado)
         Expanded(
           child: RefreshIndicator(
             onRefresh: _cargarDirectorio,
-            color: const Color(0xFFEC4899),
-            backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+            color: sem.goldAccent,
+            backgroundColor: sem.surfaceCard,
             child: _cemsFiltrados.isEmpty
-                ? _buildEmptyState(isDark)
+                ? _buildEmptyState(sem)
                 : ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 60),
+                    padding: const EdgeInsets.fromLTRB(14, AppSpacing.xxs, 14, 60),
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
                     itemCount: _cemsFiltrados.length,
                     itemBuilder: (context, index) {
-                      return _buildCemCard(_cemsFiltrados[index], isDark);
+                      return _buildCemCard(_cemsFiltrados[index], sem, isDark);
                     },
                   ),
           ),
@@ -364,60 +368,41 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
     );
   }
 
-  /// Panel Fijo de Búsqueda y Filtros Territoriales CEM
-  Widget _buildFiltrosCompactos(bool isDark) {
+  /// Panel Fijo de Búsqueda y Filtros Territoriales CEM (Zona Estática Oscura diferenciada)
+  Widget _buildFiltrosCompactos(AppSemanticTheme sem, bool isDark) {
     final bool tieneFiltrosActivos = _departamentoSeleccionado != null ||
         _provinciaSeleccionada != null ||
         _searchController.text.isNotEmpty;
 
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
-    final inputBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-    const accentPink = Color(0xFFEC4899);
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF160D24) : const Color(0xFFFDF2F8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: accentPink.withValues(alpha: isDark ? 0.35 : 0.40),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Opacity(
-              opacity: isDark ? 0.12 : 0.05,
-              child: Image.asset(
-                AppAssets.textureTacticalDots,
-                fit: BoxFit.cover,
-                repeat: ImageRepeat.repeat,
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+          decoration: BoxDecoration(
+            gradient: isDark ? AppColors.policeCardGradient : AppColors.policeHeroGradient,
+            borderRadius: AppRadii.modalRadius,
+            border: Border.all(
+              color: AppColors.goldAmber.withValues(alpha: 0.68),
+              width: 1.2,
             ),
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
-          Padding(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
             padding: const EdgeInsets.all(10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. Barra de Búsqueda de Centros CEM
+                // 1. Barra de Búsqueda de Centros CEM (Alto contraste sobre dock oscuro)
                 Container(
-                  height: 40,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF111827) : Colors.white,
-                    borderRadius: BorderRadius.circular(10),
+                    color: isDark ? AppColors.obsidianNavy : AppColors.surfaceWhite,
+                    borderRadius: AppRadii.inputRadius,
                     border: Border.all(
-                      color: isDark ? const Color(0xFF374151) : const Color(0xFFCBD5E1),
-                      width: 1.1,
+                      color: AppColors.goldAmber.withValues(alpha: 0.55),
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: TextField(
@@ -426,19 +411,24 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: sem.textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: 'Buscar centro CEM por nombre, distrito o dirección...',
                       hintStyle: TextStyle(
-                        color: isDark ? const Color(0xFF6B7280) : const Color(0xFF94A3B8),
-                        fontSize: 12,
+                        color: sem.textMuted,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
                       ),
-                      prefixIcon: const Icon(Icons.search_rounded, color: accentPink, size: 19),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                        size: 19,
+                      ),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.cancel_rounded, size: 17),
-                              color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF94A3B8),
+                              color: sem.textMuted,
                               onPressed: () {
                                 _searchController.clear();
                                 _aplicarFiltros();
@@ -446,46 +436,48 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                             )
                           : null,
                       border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                     ),
                   ),
                 ),
 
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
 
-                // 2. Fila de Filtros de Departamento y Provincia
+                // 2. Fila de Filtros de Departamento y Provincia (Crema Dorado activo / Cristal translúcido)
                 Row(
                   children: [
                     // Selector Departamento
                     Expanded(
                       flex: 6,
                       child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                         decoration: BoxDecoration(
                           color: _departamentoSeleccionado != null
-                              ? const Color(0xFF831843)
-                              : inputBg,
-                          borderRadius: BorderRadius.circular(10),
+                              ? AppColors.goldLight
+                              : Colors.white.withValues(alpha: 0.11),
+                          borderRadius: AppRadii.inputRadius,
                           border: Border.all(
-                            color: _departamentoSeleccionado != null ? accentPink : borderColor,
-                            width: _departamentoSeleccionado != null ? 1.4 : 1,
+                            color: _departamentoSeleccionado != null
+                                ? AppColors.goldAmber
+                                : Colors.white.withValues(alpha: 0.22),
+                            width: _departamentoSeleccionado != null ? 1.2 : AppBorders.hairline,
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _departamentoSeleccionado,
-                            hint: Row(
+                            hint: const Row(
                               children: [
-                                const Icon(Icons.location_on_rounded, size: 14, color: accentPink),
-                                const SizedBox(width: 4),
+                                Icon(Icons.location_on_rounded, size: 14, color: AppColors.goldAmber),
+                                SizedBox(width: AppSpacing.xxs),
                                 Expanded(
                                   child: Text(
                                     'Todo el Perú (240)',
                                     style: TextStyle(
-                                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                      color: Colors.white,
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -493,17 +485,53 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                               ],
                             ),
                             isExpanded: true,
-                            dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                            icon: const Icon(Icons.arrow_drop_down_rounded, color: accentPink, size: 20),
+                            dropdownColor: sem.surfaceCard,
+                            selectedItemBuilder: (context) => [
+                              const Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Todo el Perú (240)',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ..._departamentos.map(
+                                (d) => Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    d,
+                                    style: const TextStyle(
+                                      color: AppColors.obsidianNavy,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            icon: Icon(
+                              Icons.arrow_drop_down_rounded,
+                              color: _departamentoSeleccionado != null
+                                  ? AppColors.obsidianNavy
+                                  : Colors.white.withValues(alpha: 0.85),
+                              size: 20,
+                            ),
                             items: [
                               DropdownMenuItem<String>(
                                 value: null,
                                 child: Text(
                                   'Todo el Perú (240 sedes)',
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: sem.textPrimary,
                                     fontSize: 12,
-                                    fontWeight: _departamentoSeleccionado == null ? FontWeight.bold : FontWeight.normal,
+                                    fontWeight: _departamentoSeleccionado == null
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
                                   ),
                                 ),
                               ),
@@ -521,8 +549,8 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                           d,
                                           style: TextStyle(
                                             color: d == _departamentoSeleccionado
-                                                ? accentPink
-                                                : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                                ? sem.actionPrimary
+                                                : sem.textPrimary,
                                             fontWeight: (d == _departamentoSeleccionado || esMiDepto)
                                                 ? FontWeight.bold
                                                 : FontWeight.normal,
@@ -534,13 +562,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                         decoration: BoxDecoration(
-                                          color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+                                          color: sem.surfaceSubtle,
                                           borderRadius: BorderRadius.circular(5),
                                         ),
                                         child: Text(
                                           '$count',
                                           style: TextStyle(
-                                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                            color: sem.textSecondary,
                                             fontSize: 10,
                                             fontWeight: FontWeight.bold,
                                           ),
@@ -556,28 +584,28 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
 
                     // Selector Provincia
                     Expanded(
                       flex: 5,
                       child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                         decoration: BoxDecoration(
                           color: _provinciaSeleccionada != null
-                              ? const Color(0xFF9D174D)
+                              ? AppColors.goldLight
                               : (_departamentoSeleccionado == null
-                                  ? (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC))
-                                  : inputBg),
-                          borderRadius: BorderRadius.circular(10),
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.white.withValues(alpha: 0.11)),
+                          borderRadius: AppRadii.inputRadius,
                           border: Border.all(
                             color: _provinciaSeleccionada != null
-                                ? accentPink
+                                ? AppColors.goldAmber
                                 : (_departamentoSeleccionado == null
-                                    ? (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0))
-                                    : borderColor),
-                            width: _provinciaSeleccionada != null ? 1.4 : 1,
+                                    ? Colors.white.withValues(alpha: 0.12)
+                                    : Colors.white.withValues(alpha: 0.22)),
+                            width: _provinciaSeleccionada != null ? 1.2 : AppBorders.hairline,
                           ),
                         ),
                         child: DropdownButtonHideUnderline(
@@ -586,18 +614,51 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                             hint: Text(
                               _departamentoSeleccionado == null ? 'Provincia' : 'Todas prov.',
                               style: TextStyle(
-                                color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                                color: _departamentoSeleccionado == null
+                                    ? Colors.white.withValues(alpha: 0.45)
+                                    : Colors.white.withValues(alpha: 0.90),
                                 fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                             isExpanded: true,
-                            dropdownColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                            dropdownColor: sem.surfaceCard,
+                            selectedItemBuilder: (context) => [
+                              const Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Todas prov.',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              ..._provinciasDisponibles.map(
+                                (p) => Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    p,
+                                    style: const TextStyle(
+                                      color: AppColors.obsidianNavy,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ],
                             icon: Icon(
                               Icons.arrow_drop_down_rounded,
                               color: _departamentoSeleccionado == null
-                                  ? (isDark ? Colors.white24 : const Color(0xFFCBD5E1))
-                                  : accentPink,
+                                  ? Colors.white.withValues(alpha: 0.35)
+                                  : (_provinciaSeleccionada != null
+                                      ? AppColors.obsidianNavy
+                                      : Colors.white.withValues(alpha: 0.85)),
                               size: 20,
                             ),
                             items: [
@@ -606,7 +667,7 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                 child: Text(
                                   'Todas las provincias',
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: sem.textPrimary,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -621,8 +682,8 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                     p,
                                     style: TextStyle(
                                       color: p == _provinciaSeleccionada
-                                          ? accentPink
-                                          : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                          ? sem.actionPrimary
+                                          : sem.textPrimary,
                                       fontWeight: (p == _provinciaSeleccionada || esMiProv)
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -640,143 +701,103 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 6),
-
-                // 3. Fila de Conteo y Limpiar Filtros
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: accentPink,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        '${_cemsFiltrados.length} ${_cemsFiltrados.length == 1 ? "sede encontrada" : "sedes encontradas"}'
-                        '${_departamentoSeleccionado != null ? " en $_departamentoSeleccionado" : " a nivel nacional"}'
-                        '${_provinciaSeleccionada != null ? " › $_provinciaSeleccionada" : ""}',
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (tieneFiltrosActivos)
-                      InkWell(
-                        onTap: _limpiarFiltros,
-                        child: const Text(
-                          'Limpiar filtros',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: accentPink,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  /// Tarjeta CEM con Mockup / Textura Guilloché Oficial y Marca de Agua
-  Widget _buildCemCard(CemModel cem, bool isDark) {
-    final tieneCelular = cem.tieneCelular;
-    final celular = cem.primerCelular;
-
-    final cardGradient = isDark
-        ? const [Color(0xFF1E1030), Color(0xFF120820)]
-        : const [Color(0xFFFFFFFF), Color(0xFFFDF2F8)];
-    const cardBorderColor = Color(0xFFEC4899);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: cardGradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: cardBorderColor.withValues(alpha: isDark ? 0.35 : 0.45),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFEC4899).withValues(alpha: isDark ? 0.14 : 0.08),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: Stack(
-          children: [
-            // 🎨 Textura Guilloché Mockup de Seguridad en el Fondo
-            Positioned.fill(
-              child: Opacity(
-                opacity: isDark ? 0.07 : 0.035,
-                child: Image.asset(
-                  AppAssets.textureGuilloche,
-                  repeat: ImageRepeat.repeat,
-                  fit: BoxFit.cover,
+        // Cabecera clara del espacio desplazable (fuera del panel estático)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, AppSpacing.md, 2),
+          child: Row(
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: sem.foundEmerald,
+                  shape: BoxShape.circle,
                 ),
               ),
-            ),
-
-            // 🌸 Marca de Agua Oficial Línea 100 / MIMP en el Fondo
-            Positioned(
-              right: -10,
-              top: -10,
-              child: Opacity(
-                opacity: isDark ? 0.06 : 0.03,
-                child: Image.asset(
-                  AppAssets.iconLinea100,
-                  width: 100,
-                  height: 100,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${_cemsFiltrados.length} ${_cemsFiltrados.length == 1 ? "sede encontrada" : "sedes encontradas"}'
+                  '${_departamentoSeleccionado != null ? " en $_departamentoSeleccionado" : " a nivel nacional"}'
+                  '${_provinciaSeleccionada != null ? " › $_provinciaSeleccionada" : ""}',
+                  style: TextStyle(
+                    color: sem.textPrimary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ),
-
-            // Contenido de la Tarjeta CEM
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Tira Superior Aurora MIMP
-                Container(
-                  height: 3.5,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFFEC4899), Color(0xFF9333EA)],
+              if (tieneFiltrosActivos)
+                InkWell(
+                  onTap: _limpiarFiltros,
+                  borderRadius: AppRadii.pillRadius,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.goldAmber.withValues(alpha: 0.16)
+                          : AppColors.goldBadgeBg,
+                      borderRadius: AppRadii.pillRadius,
+                      border: Border.all(
+                        color: AppColors.goldAmber.withValues(alpha: 0.6),
+                        width: AppBorders.hairline,
+                      ),
+                    ),
+                    child: Text(
+                      'Limpiar filtros',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                      ),
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+  /// Tarjeta CEM con acabado ejecutivo SINTRAP + Textura Guilloché Oficial
+  Widget _buildCemCard(CemModel cem, AppSemanticTheme sem, bool isDark) {
+    final tieneCelular = cem.tieneCelular;
+    final celular = cem.primerCelular;
+    final auroraBadgeColor = isDark ? AppColors.goldLight : sem.kpiMutedPurple;
+
+    return SintrapTexturedCard(
+      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+      borderRadius: AppRadii.heroRadius,
+      crownColors: [AppColors.sidebarTop, sem.kpiMutedPurple, AppColors.goldBrass],
+      child: Stack(
+        children: [
+          // 🌸 Marca de Agua Oficial Línea 100 / MIMP en el Fondo
+          Positioned(
+            right: -10,
+            top: -10,
+            child: Opacity(
+              opacity: isDark ? 0.06 : 0.03,
+              child: Image.asset(
+                AppAssets.iconLinea100,
+                width: 100,
+                height: 100,
+              ),
+            ),
+          ),
+
+          // Contenido de la Tarjeta CEM
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 10, AppSpacing.sm, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                       // Cabecera: Nombre y Badge
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -784,13 +805,16 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                           Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF9333EA).withValues(alpha: isDark ? 0.20 : 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF9333EA).withValues(alpha: 0.5), width: 1.0),
+                              color: sem.kpiMutedPurple.withValues(alpha: isDark ? 0.24 : 0.10),
+                              borderRadius: AppRadii.inputRadius,
+                              border: Border.all(
+                                color: sem.kpiMutedPurple.withValues(alpha: 0.35),
+                                width: AppBorders.hairline,
+                              ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.health_and_safety_rounded,
-                              color: Color(0xFFEC4899),
+                              color: auroraBadgeColor,
                               size: 18,
                             ),
                           ),
@@ -802,7 +826,8 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                 Text(
                                   cem.nombre,
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                    color: sem.textPrimary,
+                                    fontFamily: AppTheme.displayFontFamily,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.2,
@@ -814,17 +839,17 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFEC4899).withValues(alpha: isDark ? 0.20 : 0.12),
+                                        color: sem.kpiMutedPurple.withValues(alpha: isDark ? 0.22 : 0.10),
                                         borderRadius: BorderRadius.circular(5),
                                         border: Border.all(
-                                          color: const Color(0xFFEC4899).withValues(alpha: 0.4),
+                                          color: sem.kpiMutedPurple.withValues(alpha: 0.35),
                                           width: 0.8,
                                         ),
                                       ),
-                                      child: const Text(
+                                      child: Text(
                                         'CEM REGULAR • PROGRAMA AURORA',
                                         style: TextStyle(
-                                          color: Color(0xFFF472B6),
+                                          color: auroraBadgeColor,
                                           fontSize: 9,
                                           fontWeight: FontWeight.w900,
                                           letterSpacing: 0.3,
@@ -839,7 +864,7 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                           IconButton(
                             icon: Icon(
                               Icons.share_rounded,
-                              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              color: sem.textSecondary,
                               size: 18,
                             ),
                             tooltip: 'Compartir sede',
@@ -852,13 +877,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
 
                       // Bloque de datos de la sede (Solo Lectura)
                       Container(
-                        margin: const EdgeInsets.only(top: 8),
+                        margin: const EdgeInsets.only(top: AppSpacing.xs),
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.4) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
+                          color: sem.surfaceSubtle.withValues(alpha: isDark ? 0.62 : 0.78),
+                          borderRadius: AppRadii.inputRadius,
                           border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+                            color: Color.lerp(sem.borderHairline, AppColors.goldSoftBorder, 0.5)!,
                           ),
                         ),
                         child: Column(
@@ -868,13 +893,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Icon(Icons.location_on_rounded, size: 13, color: Color(0xFFEC4899)),
+                                  Icon(Icons.location_on_rounded, size: 13, color: sem.goldAccent),
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
                                       '${cem.direccion} • ${(cem.distrito.isNotEmpty ? cem.distrito : cem.provincia).toUpperCase()}',
                                       style: TextStyle(
-                                        color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                        color: sem.textSecondary,
                                         fontSize: 11,
                                         height: 1.25,
                                       ),
@@ -883,20 +908,36 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                   const SizedBox(width: 6),
                                   InkWell(
                                     onTap: () => _abrirEnlace(cem.googleMapsUrl),
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(AppRadii.xs),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.5), width: 0.8),
+                                        color: isDark
+                                            ? AppColors.goldAmber.withValues(alpha: 0.16)
+                                            : AppColors.goldBadgeBg,
+                                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                                        border: Border.all(
+                                          color: AppColors.goldAmber.withValues(alpha: 0.6),
+                                          width: 0.8,
+                                        ),
                                       ),
-                                      child: const Row(
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(Icons.directions, size: 10, color: Color(0xFF0284C7)),
-                                          SizedBox(width: 3),
-                                          Text('Mapa', style: TextStyle(color: Color(0xFF0284C7), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                          Icon(
+                                            Icons.directions,
+                                            size: 10,
+                                            color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            'Mapa',
+                                            style: TextStyle(
+                                              color: isDark ? AppColors.goldLight : AppColors.goldDark,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -905,20 +946,20 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                               ),
                             ],
                             if (cem.coordinador.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpacing.xxs),
                               Row(
                                 children: [
                                   Icon(
                                     Icons.person_rounded,
                                     size: 12,
-                                    color: isDark ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF94A3B8),
+                                    color: sem.textMuted,
                                   ),
                                   const SizedBox(width: 5),
                                   Expanded(
                                     child: Text(
                                       'Coordinador/a: ${cem.coordinador}',
                                       style: TextStyle(
-                                        color: isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF64748B),
+                                        color: sem.textSecondary,
                                         fontSize: 10.5,
                                       ),
                                       maxLines: 1,
@@ -932,7 +973,7 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.xs),
 
                       // Teléfonos y Botonera de Acción
                       Row(
@@ -944,19 +985,21 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                 height: 34,
                                 child: ElevatedButton.icon(
                                   onPressed: () => _llamarNumero(cem.telefonoPrincipal),
-                                  icon: const Icon(Icons.call_rounded, size: 14),
+                                  icon: const Icon(Icons.call_rounded, size: 14, color: Colors.white),
                                   label: Text(
                                     'Llamar: ${cem.telefonoPrincipal}',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF059669),
+                                    backgroundColor: sem.foundEmerald,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    elevation: 2,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadii.inputRadius,
+                                    ),
+                                    elevation: 0,
                                   ),
                                 ),
                               ),
@@ -970,17 +1013,17 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                               child: IconButton(
                                 icon: Icon(
                                   Icons.copy_rounded,
-                                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                  color: sem.textSecondary,
                                   size: 14,
                                 ),
                                 tooltip: 'Copiar teléfono',
                                 padding: EdgeInsets.zero,
                                 style: IconButton.styleFrom(
-                                  backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  backgroundColor: sem.inputFill,
+                                  shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
                                   side: BorderSide(
-                                    color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-                                    width: 0.8,
+                                    color: sem.borderHairline,
+                                    width: AppBorders.hairline,
                                   ),
                                 ),
                                 onPressed: () => _copiarTexto(cem.telefonoPrincipal, 'Teléfono de ${cem.nombre}'),
@@ -994,17 +1037,20 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                 width: 34,
                                 height: 34,
                                 child: IconButton(
-                                  icon: const FaIcon(
+                                  icon: FaIcon(
                                     FontAwesomeIcons.whatsapp,
-                                    color: Color(0xFF25D366),
+                                    color: sem.foundEmerald,
                                     size: 16,
                                   ),
                                   tooltip: 'WhatsApp',
                                   padding: EdgeInsets.zero,
                                   style: IconButton.styleFrom(
-                                    backgroundColor: const Color(0xFF25D366).withValues(alpha: isDark ? 0.18 : 0.12),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    side: BorderSide(color: const Color(0xFF25D366).withValues(alpha: 0.5), width: 0.8),
+                                    backgroundColor: sem.foundEmerald.withValues(alpha: 0.12),
+                                    shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
+                                    side: BorderSide(
+                                      color: sem.foundEmerald.withValues(alpha: 0.45),
+                                      width: 0.8,
+                                    ),
                                   ),
                                   onPressed: () => _abrirWhatsApp(celular, cem.nombre),
                                 ),
@@ -1012,10 +1058,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                           ] else ...[
                             Expanded(
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xs,
+                                  horizontal: 10,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(10),
+                                  color: sem.surfaceSubtle,
+                                  borderRadius: AppRadii.inputRadius,
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1023,13 +1072,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                     Icon(
                                       Icons.phone_disabled_rounded,
                                       size: 13,
-                                      color: isDark ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF94A3B8),
+                                      color: sem.textMuted,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       'Sin teléfono local registrado',
                                       style: TextStyle(
-                                        color: isDark ? Colors.white.withValues(alpha: 0.45) : const Color(0xFF94A3B8),
+                                        color: sem.textMuted,
                                         fontSize: 11,
                                       ),
                                     ),
@@ -1046,21 +1095,24 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                             child: ElevatedButton(
                               onPressed: () => _llamarNumero('100'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFE11D48).withValues(alpha: isDark ? 0.25 : 0.12),
-                                foregroundColor: const Color(0xFFE11D48),
+                                backgroundColor: sem.emergencyCrimson.withValues(alpha: 0.12),
+                                foregroundColor: sem.emergencyCrimson,
                                 padding: const EdgeInsets.symmetric(horizontal: 10),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  side: const BorderSide(color: Color(0xFFE11D48), width: 1),
+                                  borderRadius: AppRadii.inputRadius,
+                                  side: BorderSide(
+                                    color: sem.emergencyCrimson,
+                                    width: AppBorders.hairline,
+                                  ),
                                 ),
                                 elevation: 0,
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.phone_in_talk_rounded, size: 13, color: Color(0xFFE11D48)),
-                                  SizedBox(width: 4),
-                                  Text('100', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                                  Icon(Icons.phone_in_talk_rounded, size: 13, color: sem.emergencyCrimson),
+                                  const SizedBox(width: AppSpacing.xxs),
+                                  const Text('100', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
                                 ],
                               ),
                             ),
@@ -1073,19 +1125,17 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
-                          runSpacing: 4,
+                          runSpacing: AppSpacing.xxs,
                           children: cem.telefonos.skip(1).map((tel) {
                             return InkWell(
                               onTap: () => _llamarNumero(tel),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFCBD5E1),
-                                  ),
+                                  color: sem.surfaceSubtle,
+                                  borderRadius: BorderRadius.circular(AppRadii.xs),
+                                  border: Border.all(color: sem.borderHairline),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1093,13 +1143,13 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                                     Icon(
                                       Icons.phone_in_talk,
                                       size: 10,
-                                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                      color: sem.textMuted,
                                     ),
                                     const SizedBox(width: 3),
                                     Text(
                                       'Alt: $tel',
                                       style: TextStyle(
-                                        color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                        color: sem.textSecondary,
                                         fontSize: 10,
                                       ),
                                     ),
@@ -1113,39 +1163,37 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
                     ],
                   ),
                 ),
-              ],
-            ),
           ],
         ),
-      ),
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
+  Widget _buildEmptyState(AppSemanticTheme sem) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: AppSpacing.lg),
       alignment: Alignment.center,
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFF1F5F9),
+              color: sem.surfaceSubtle,
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.search_off_rounded,
               size: 40,
-              color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+              color: sem.textMuted,
             ),
           ),
           const SizedBox(height: 14),
           Text(
             'No se encontraron sedes CEM',
             style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: sem.textPrimary,
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 15,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -1153,38 +1201,33 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
             'Intenta seleccionando otro departamento o provincia para encontrar sedes de atención.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isDark ? Colors.white.withOpacity(0.6) : const Color(0xFF64748B),
+              color: sem.textSecondary,
               fontSize: 12,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           ElevatedButton.icon(
             onPressed: _limpiarFiltros,
             icon: const Icon(Icons.clear_all_rounded, size: 16),
             label: const Text('Restablecer Filtros', style: TextStyle(fontSize: 12)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEC4899),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
+            style: AppButtonStyles.primaryButtonStyle,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLoadingState(bool isDark) {
+  Widget _buildLoadingState(AppSemanticTheme sem) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const CircularProgressIndicator(color: Color(0xFFEC4899)),
-          const SizedBox(height: 16),
+          CircularProgressIndicator(color: sem.goldAccent),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Cargando Directorio CEM...',
             style: TextStyle(
-              color: isDark ? Colors.white70 : const Color(0xFF475569),
+              color: sem.textSecondary,
               fontSize: 13,
             ),
           ),
@@ -1193,33 +1236,29 @@ class _DirectorioCemScreenState extends State<DirectorioCemScreen> {
     );
   }
 
-  Widget _buildErrorState(bool isDark) {
+  Widget _buildErrorState(AppSemanticTheme sem) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline_rounded, color: Color(0xFFF43F5E), size: 44),
-            const SizedBox(height: 12),
+            Icon(Icons.error_outline_rounded, color: sem.emergencyCrimson, size: 44),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               _errorMessage ?? 'Ocurrió un error inesperado',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: sem.textPrimary,
                 fontSize: 14,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             ElevatedButton.icon(
               onPressed: _cargarDirectorio,
               icon: const Icon(Icons.refresh_rounded, size: 16),
               label: const Text('Reintentar'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFEC4899),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
+              style: AppButtonStyles.primaryButtonStyle,
             ),
           ],
         ),

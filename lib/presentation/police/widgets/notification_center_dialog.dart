@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
-import 'dart:ui';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../common_widgets/glass_container.dart';
 import '../../../services/notification_history_service.dart';
 import '../../../services/police_notification_service.dart';
 import '../screens/police_comments_management_screen.dart';
 
+import '../../../core/utils/app_logger.dart';
 class NotificationCenterDialog extends StatefulWidget {
   const NotificationCenterDialog({super.key});
 
@@ -57,7 +61,7 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
         _isLoading = false;
       });
     } catch (e) {
-      print('❌ Error al cargar notificaciones: $e');
+      AppLogger.error('NotificationCenterDialog', '❌ Error al cargar notificaciones: $e');
       if (!mounted) return;
       setState(() => _isLoading = false);
     }
@@ -90,17 +94,18 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
         _showErrorSnackBar('No se pudo cargar la información del caso');
       }
     } catch (e) {
-      print('❌ Error al navegar a comentarios: $e');
+      AppLogger.error('NotificationCenterDialog', '❌ Error al navegar a comentarios: $e');
       _showErrorSnackBar('Error al abrir el caso');
     }
   }
 
   void _showErrorSnackBar(String message) {
     if (mounted) {
+      final sem = context.semantic;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor: Colors.red,
+          backgroundColor: sem.emergencyCrimson,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -111,19 +116,20 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
     try {
       await _historyService.markAllAsRead();
       await _notificationService.counterService?.markAllAsRead();
-      await _loadNotifications(); // Recargar para actualizar la UI
-      
+      await _loadNotifications();
+
       if (mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Todas las notificaciones marcadas como leídas'),
-            backgroundColor: Colors.green,
+          SnackBar(
+            content: const Text('Todas las notificaciones marcadas como leídas'),
+            backgroundColor: sem.foundEmerald,
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
     } catch (e) {
-      print('❌ Error al marcar todas como leídas: $e');
+      AppLogger.error('NotificationCenterDialog', '❌ Error al marcar todas como leídas: $e');
       _showErrorSnackBar('Error al marcar notificaciones como leídas');
     }
   }
@@ -131,39 +137,45 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
   Future<void> _clearHistory() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Limpiar Historial'),
-        content: const Text('¿Estás seguro de que quieres eliminar todo el historial de notificaciones?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
+      builder: (ctx) {
+        final sem = ctx.semantic;
+        return AlertDialog(
+          title: const Text('Limpiar Historial'),
+          content: const Text(
+            '¿Estás seguro de que quieres eliminar todo el historial de notificaciones?',
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: TextButton.styleFrom(foregroundColor: sem.emergencyCrimson),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true) {
       try {
         await _historyService.clearHistory();
         await _loadNotifications();
-        
+
         if (mounted) {
+          final sem = context.semantic;
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Historial eliminado correctamente'),
-              backgroundColor: Colors.green,
+            SnackBar(
+              content: const Text('Historial eliminado correctamente'),
+              backgroundColor: sem.foundEmerald,
               behavior: SnackBarBehavior.floating,
             ),
           );
         }
       } catch (e) {
-        print('❌ Error al limpiar historial: $e');
+        AppLogger.error('NotificationCenterDialog', '❌ Error al limpiar historial: $e');
         _showErrorSnackBar('Error al eliminar el historial');
       }
     }
@@ -171,38 +183,28 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Dialog(
       backgroundColor: Colors.transparent,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 700),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          borderRadius: AppRadii.modalRadius,
+          boxShadow: AppShadows.elevated(isDark: isDark),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(25),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+          borderRadius: AppRadii.modalRadius,
+          child: AdaptiveBackdropFilter(
+            sigmaX: 14,
+            sigmaY: 14,
             child: Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF0D1B2A).withOpacity(0.95),
-                    const Color(0xFF1B263B).withOpacity(0.9),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(25),
+                gradient: AppColors.sidebarGradient,
+                borderRadius: AppRadii.modalRadius,
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.2),
-                  width: 1,
+                  color: sem.goldAccent.withValues(alpha: 0.35),
+                  width: AppBorders.hairline,
                 ),
               ),
               child: Column(
@@ -220,33 +222,41 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
   }
 
   Widget _buildHeader() {
+    final sem = context.semantic;
     return Container(
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: sem.sidebarBorder,
+            width: AppBorders.hairline,
+          ),
+        ),
+      ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFE63946), Color(0xFFDC2626)],
-              ),
-              borderRadius: BorderRadius.circular(15),
+              gradient: AppColors.emergencyCardGradient,
+              borderRadius: AppRadii.tileRadius,
             ),
             child: const FaIcon(
               FontAwesomeIcons.bell,
               color: Colors.white,
-              size: 20,
+              size: 18,
             ),
           ),
-          const SizedBox(width: 15),
+          const SizedBox(width: 14),
           const Expanded(
             child: Text(
               'CENTRO DE ALERTAS',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
               ),
             ),
           ),
@@ -256,7 +266,7 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
               color: Colors.white,
               size: 16,
             ),
-            color: const Color(0xFF1B263B),
+            color: sem.sidebarTop,
             onSelected: (value) {
               switch (value) {
                 case 'mark_all_read':
@@ -291,29 +301,29 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
                   ],
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'clear_history',
                 child: Row(
                   children: [
-                    FaIcon(FontAwesomeIcons.trash, size: 16, color: Colors.red),
-                    SizedBox(width: 8),
-                    Text('Limpiar historial', style: TextStyle(color: Colors.red)),
+                    FaIcon(FontAwesomeIcons.trash, size: 16, color: AppColors.emergencyLight),
+                    const SizedBox(width: 8),
+                    Text('Limpiar historial', style: TextStyle(color: AppColors.emergencyLight)),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadii.inputRadius,
               onTap: () => Navigator.pop(context),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.white.withValues(alpha: 0.1),
+                  borderRadius: AppRadii.inputRadius,
                 ),
                 child: const FaIcon(
                   FontAwesomeIcons.xmark,
@@ -329,10 +339,11 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
   }
 
   Widget _buildContent() {
+    final sem = context.semantic;
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+          valueColor: AlwaysStoppedAnimation<Color>(sem.goldAccent),
         ),
       );
     }
@@ -343,9 +354,9 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
 
     return RefreshIndicator(
       onRefresh: _loadNotifications,
-      color: const Color(0xFFE63946),
+      color: sem.goldAccent,
       child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         itemCount: _groupedNotifications.length,
         itemBuilder: (context, index) {
           final entry = _groupedNotifications.entries.elementAt(index);
@@ -356,31 +367,33 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
   }
 
   Widget _buildEmptyState() {
+    final sem = context.semantic;
     return Container(
       padding: const EdgeInsets.all(40),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const FaIcon(
+          FaIcon(
             FontAwesomeIcons.bellSlash,
-            color: Color(0xFF778DA9),
-            size: 64,
+            color: sem.sidebarItemMuted,
+            size: 56,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
           const Text(
             'Sin notificaciones',
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'No hay alertas en tu historial.\nLas nuevas notificaciones aparecerán aquí.',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.7),
-              fontSize: 14,
+              color: sem.sidebarItemMuted,
+              fontSize: 13.5,
             ),
             textAlign: TextAlign.center,
           ),
@@ -390,67 +403,76 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
   }
 
   Widget _buildDateGroup(String date, List<NotificationHistoryItem> notifications) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1565C0).withOpacity(0.8),
-                  borderRadius: BorderRadius.circular(20),
+                  color: sem.sidebarActivePill,
+                  borderRadius: AppRadii.pillRadius,
+                  border: Border.all(
+                    color: sem.goldAccent.withValues(alpha: 0.45),
+                    width: AppBorders.hairline,
+                  ),
                 ),
                 child: Text(
                   date,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                  style: TextStyle(
+                    color: sem.sidebarActiveText,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Container(
                   height: 1,
-                  color: Colors.white.withOpacity(0.2),
+                  color: AppColors.sidebarDivider,
                 ),
               ),
             ],
           ),
         ),
         ...notifications.map((notification) => _buildNotificationItem(notification)),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
       ],
     );
   }
 
   Widget _buildNotificationItem(NotificationHistoryItem notification) {
+    final sem = context.semantic;
     final timeFormat = DateFormat('HH:mm');
     final time = timeFormat.format(notification.timestamp);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.cardRadius,
           onTap: () => _navigateToComments(notification),
           child: Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: notification.isRead 
-                  ? Colors.white.withOpacity(0.05)
-                  : const Color(0xFFE63946).withOpacity(0.1),
-              borderRadius: BorderRadius.circular(16),
+              color: notification.isRead
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : sem.emergencyCrimson.withValues(alpha: 0.14),
+              borderRadius: AppRadii.cardRadius,
               border: Border.all(
-                color: notification.isRead 
-                    ? Colors.white.withOpacity(0.1)
-                    : const Color(0xFFE63946).withOpacity(0.3),
-                width: 1,
+                color: notification.isRead
+                    ? sem.sidebarBorder
+                    : sem.emergencyCrimson.withValues(alpha: 0.45),
+                width: AppBorders.hairline,
               ),
             ),
             child: Column(
@@ -462,19 +484,20 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
                       Container(
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE63946),
+                        decoration: BoxDecoration(
+                          color: sem.emergencyCrimson,
                           shape: BoxShape.circle,
                         ),
                       ),
-                    if (!notification.isRead) const SizedBox(width: 8),
+                    if (!notification.isRead) const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         notification.desaparecidoNombre,
                         style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
                           color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: notification.isRead ? FontWeight.w500 : FontWeight.bold,
+                          fontSize: 15,
+                          fontWeight: notification.isRead ? FontWeight.w500 : FontWeight.w800,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -483,44 +506,47 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
                     Text(
                       time,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.6),
+                        color: sem.sidebarItemMuted,
                         fontSize: 12,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   notification.body,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
-                    fontSize: 14,
+                    color: sem.sidebarItemText,
+                    fontSize: 13.5,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1565C0).withOpacity(0.6),
-                        borderRadius: BorderRadius.circular(8),
+                        color: sem.actionPrimary.withValues(alpha: 0.65),
+                        borderRadius: AppRadii.badgeRadius,
                       ),
                       child: Text(
                         notification.departamento,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     const Spacer(),
-                    const FaIcon(
+                    FaIcon(
                       FontAwesomeIcons.chevronRight,
-                      color: Colors.white54,
+                      color: sem.goldAccent,
                       size: 12,
                     ),
                   ],
@@ -535,26 +561,13 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
 
   Widget _buildFooter() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
           onPressed: () => Navigator.pop(context),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF1565C0),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 15),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          child: const Text(
-            'Cerrar',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          style: AppButtonStyles.goldButtonStyle,
+          child: const Text('Cerrar'),
         ),
       ),
     );

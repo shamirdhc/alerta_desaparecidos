@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
+import 'package:alerta_desaparecidos/common/styles/app_theme.dart';
+import 'package:alerta_desaparecidos/common/styles/app_tokens.dart';
 import 'package:alerta_desaparecidos/presentation/common/widgets/branded_loading_dialog.dart';
 import 'package:alerta_desaparecidos/core/utils/platform_file_downloader.dart';
 
@@ -107,16 +110,17 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
         filename: widget.filename,
       );
       if (context.mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
+          SnackBar(
+            content: const Row(
               children: [
                 Icon(Icons.check_circle, color: Colors.white, size: 20),
                 SizedBox(width: 8),
                 Expanded(child: Text('Documento PDF descargado exitosamente')),
               ],
             ),
-            backgroundColor: Color(0xFF059669),
+            backgroundColor: sem.foundEmerald,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -124,10 +128,11 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
     } catch (e) {
       debugPrint('Aviso al descargar PDF: $e');
       if (context.mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('No se pudo descargar el archivo: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: sem.emergencyCrimson,
           ),
         );
       }
@@ -151,9 +156,10 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
         text: 'Documento preventivo de seguridad: ${widget.title}',
       );
       if (!success && context.mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Row(
+          SnackBar(
+            content: const Row(
               children: [
                 Icon(Icons.info_outline, color: Colors.white, size: 20),
                 SizedBox(width: 8),
@@ -164,19 +170,20 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
                 ),
               ],
             ),
-            backgroundColor: Color(0xFF1E40AF),
+            backgroundColor: sem.brandNavy,
             behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 4),
+            duration: const Duration(seconds: 4),
           ),
         );
       }
     } catch (e) {
       debugPrint('Aviso al compartir PDF: $e');
       if (context.mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Aviso: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: sem.emergencyCrimson,
           ),
         );
       }
@@ -194,27 +201,22 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
       );
     }
 
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Container(
           constraints: const BoxConstraints(maxWidth: 480),
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.modalRadius,
             border: Border.all(
-              color: const Color(0xFF1E40AF).withOpacity(0.3),
-              width: 1.5,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -222,9 +224,10 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
               Container(
                 width: 68,
                 height: 68,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF1E40AF),
+                  color: sem.brandNavy,
+                  border: Border.all(color: sem.goldAccent, width: 1.5),
                 ),
                 padding: const EdgeInsets.all(3),
                 child: ClipOval(
@@ -235,25 +238,34 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
               Text(
                 '¡${widget.title} Generado!',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: sem.textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'El documento oficial en alta resolución (${widget.filename}) está listo con foto y código QR de auxilio.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                style: TextStyle(fontSize: 12.5, color: sem.textSecondary),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () => _compartirNativo(context),
                   icon: const Icon(Icons.share_rounded, color: Colors.white, size: 18),
-                  label: const Text('Compartir PDF por WhatsApp', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                  label: const Text(
+                    'Compartir PDF por WhatsApp',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
+                    backgroundColor: sem.foundEmerald,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
                   ),
                 ),
               ),
@@ -262,13 +274,19 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () => _descargarOGuardar(context),
-                  icon: const Icon(Icons.download_rounded, color: Color(0xFF0284C7), size: 18),
-                  label: const Text('Descargar Archivo PDF', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0284C7))),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  icon: Icon(
+                    Icons.download_rounded,
+                    color: isDark ? sem.goldAccent : sem.actionPrimary,
+                    size: 18,
                   ),
+                  label: Text(
+                    'Descargar Archivo PDF',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? sem.goldAccent : sem.actionPrimary,
+                    ),
+                  ),
+                  style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
                 ),
               ),
             ],
@@ -280,22 +298,23 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: sem.surfaceCard,
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.modalRadius,
         child: SizedBox(
           width: 900,
           height: MediaQuery.of(context).size.height * 0.94,
           child: Scaffold(
-            backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            backgroundColor: sem.canvasBg,
             appBar: AppBar(
-              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              elevation: 1,
+              backgroundColor: sem.surfaceCard,
+              elevation: 0,
               leading: IconButton(
                 icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.pop(context),
@@ -303,24 +322,28 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
               ),
               title: Row(
                 children: [
-                  Icon(widget.icon, size: 22, color: const Color(0xFF0284C7)),
-                  const SizedBox(width: 8),
+                  Icon(widget.icon, size: 22, color: sem.eyebrowGold),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
                       widget.title,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: sem.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
               actions: [
-                // Selector de modo si está disponible la vista previa visual
                 if (widget.visualPreviewBuilder != null)
                   IconButton(
                     icon: Icon(
                       _mostrarVistaVisual ? Icons.picture_as_pdf_rounded : Icons.visibility_rounded,
-                      color: const Color(0xFF0284C7),
+                      color: isDark ? sem.goldAccent : sem.actionPrimary,
                     ),
                     tooltip: _mostrarVistaVisual ? 'Ver Hoja PDF' : 'Ver Vista Previa Interactiva',
                     onPressed: () {
@@ -329,15 +352,13 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
                       });
                     },
                   ),
-                // Botón Compartir
                 IconButton(
-                  icon: const Icon(Icons.share_rounded, color: Color(0xFF25D366)),
+                  icon: Icon(Icons.share_rounded, color: sem.foundEmerald),
                   tooltip: 'Compartir PDF',
                   onPressed: () => _compartirNativo(context),
                 ),
-                // Botón Descargar
                 IconButton(
-                  icon: const Icon(Icons.download_rounded, color: Color(0xFFD97706)),
+                  icon: Icon(Icons.download_rounded, color: sem.eyebrowGold),
                   tooltip: 'Descargar / Guardar PDF',
                   onPressed: () => _descargarOGuardar(context),
                 ),
@@ -358,7 +379,7 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
                     allowPrinting: false,
                     allowSharing: false,
                     pdfFileName: widget.filename,
-                    loadingWidget: Center(
+                    loadingWidget: const Center(
                       child: BrandedLoadingWidget(
                         message: 'Generando documento oficial...',
                         submessage: 'Optimizando formato de alta resolución y código QR',
@@ -369,7 +390,7 @@ class _PdfViewerModalState extends State<PdfViewerModal> {
                       return _buildFallbackCard(context, error);
                     },
                     scrollViewDecoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B1120) : const Color(0xFFE2E8F0),
+                      color: sem.canvasBg,
                     ),
                   ),
           ),

@@ -1,3 +1,22 @@
+// ============================================================================
+// 🇵🇪 ALERTA DESAPARECIDOS PNP - PUNTO DE ENTRADA PRINCIPAL (MAIN)
+// ============================================================================
+// Arquitectura del Sistema:
+// - Framework: Flutter 3.x con Dart Sound Null Safety
+// - Patrón de diseño: Clean Architecture (Domain, Data, Presentation) + BLoC/Provider
+// - Backend: Google Firebase (Auth, Firestore, Cloud Storage, Cloud Messaging, Crashlytics)
+// - Inteligencia Artificial: Google Gemini API (Moderación heurística y extracción forense)
+//
+// Flujo de Inicialización en main():
+// 1. WidgetsFlutterBinding.ensureInitialized(): Vinculación con el motor nativo (Android/iOS/Web).
+// 2. Inyección de dependencias (di.init()): Contenedor de servicios y repositorios (GetIt).
+// 3. Firebase.initializeApp(): Conexión a la nube con configuración multiplataforma.
+// 4. Telemetría y Crashlytics: Captura de errores no controlados sin congelar la interfaz.
+// 5. ErrorBoundary Visual: Pantalla de contingencia bilingüe (Español/Quechua) con Línea 114 PNP.
+// 6. Firebase Cloud Messaging (FCM): Recepción y ruteo de alertas tempranas e inmediatas.
+// 7. runApp(const MyApp()): Despliegue del árbol de widgets principal.
+// ============================================================================
+
 import 'dart:async';
 import 'package:alerta_desaparecidos/presentation/citizen/screens/missing_person_details_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +33,7 @@ import 'services/agenda_policial_service.dart';
 import 'services/cem_service.dart';
 import 'services/police_notification_service.dart';
 import 'services/fcm_notification_service.dart';
+import 'helpers/web_notification_helper.dart';
 import 'presentation/police/screens/police_comments_management_screen.dart';
 import 'domain/entities/desaparecido.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -21,10 +41,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'core/services/error_telemetry_service.dart';
 import 'core/services/analytics_telemetry_service.dart';
 
-// GlobalKey para navegación desde notificaciones
+import 'core/utils/app_logger.dart';
+import 'core/utils/deep_link_helper.dart';
+import 'core/config/app_distribution.dart';
+import 'core/performance/adaptive_performance_service.dart';
+import 'common/styles/styles.dart';
+/// Llave global de navegación para redirigir directamente al presionar notificaciones push
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-// Variables globales para controlar servicios
+/// Controladores globales de mensajería y notificaciones push en tiempo real
 PoliceNotificationService? _currentNotificationService;
 FCMNotificationService? _fcmService;
 
@@ -34,13 +59,13 @@ void main() async {
   try {
     // Inicializar inyección de dependencias
     di.init();
-    print('✅ Inyección de dependencias inicializada');
+    AppLogger.debug('Main', '✅ Inyección de dependencias inicializada');
 
     // Inicializar Firebase
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    print('✅ Firebase inicializado');
+    AppLogger.debug('Main', '✅ Firebase inicializado');
 
     // Inicializar servicio de telemetría de errores en segundo plano (no bloquea UI)
     try {
@@ -68,23 +93,23 @@ void main() async {
         );
         return true; // Marcado como manejado para evitar caída abrupta
       };
-      print('✅ Telemetría de errores global activada');
+      AppLogger.debug('Main', '✅ Telemetría de errores global activada');
     } catch (telemetryErr) {
-      print('⚠️ Aviso al inicializar telemetría de errores: $telemetryErr');
+      AppLogger.warn('Main', '⚠️ Aviso al inicializar telemetría de errores: $telemetryErr');
     }
 
     // Error Boundary visual amigable y bilingüe (Español / Quechua) con Línea 114 PNP
     ErrorWidget.builder = (FlutterErrorDetails details) {
       return Material(
-        color: const Color(0xFF0A192F),
+        color: AppColors.obsidianNavy,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: const [
-                Icon(Icons.shield_outlined, color: Colors.amber, size: 56),
-                SizedBox(height: 12),
+                Icon(Icons.shield_outlined, color: AppColors.goldLight, size: 56),
+                SizedBox(height: AppSpacing.sm),
                 Text(
                   'Se produjo una interrupción temporal en esta vista',
                   textAlign: TextAlign.center,
@@ -116,10 +141,18 @@ void main() async {
         persistenceEnabled: true,
         cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
       );
-      print('✅ Configuración de Firestore: persistencia y caché activada (móvil y Web)');
+      AppLogger.debug('Main', '✅ Configuración de Firestore: persistencia y caché activada (móvil y Web)');
     } catch (e) {
-      print('⚠️ [Firestore Cache] Aviso al configurar caché: $e');
+      AppLogger.warn('Main', '⚠️ [Firestore Cache] Aviso al configurar caché: $e');
     }
+
+    // Detectar canal de distribución (Play Store / iOS / Direct OTA) y perfil de rendimiento
+    try {
+      await Future.wait([
+        AppDistribution.initialize(),
+        AdaptivePerformanceService.instance.initialize(),
+      ]).timeout(const Duration(milliseconds: 160), onTimeout: () => <void>[]);
+    } catch (_) {}
 
     // Renderizar la aplicación inmediatamente para que la UI aparezca al instante sin esperas
     runApp(const MyApp());
@@ -128,7 +161,7 @@ void main() async {
     unawaited(SessionService.initializeFirebaseAuth());
     _initializeBackgroundServices();
   } catch (e, stack) {
-    print('❌ Error durante la inicialización: $e');
+    AppLogger.error('Main', '❌ Error durante la inicialización: $e');
     try {
       ErrorTelemetryService().recordError(
         exception: e,
@@ -147,24 +180,39 @@ void _initializeBackgroundServices() {
   try {
     AnalyticsTelemetryService().init();
   } catch (e) {
-    print('⚠️ [Analytics] Error al arrancar telemetría de uso: $e');
+    AppLogger.error('Main', '⚠️ [Analytics] Error al arrancar telemetría de uso: $e');
   }
 
-  // Configurar Firebase App Check (no bloqueante)
+  // Configurar Firebase App Check (no bloqueante, sin llaves ficticias en Web)
   try {
-    FirebaseAppCheck.instance.activate(
-      androidProvider:
-          kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
-      appleProvider:
-          kDebugMode ? AppleProvider.debug : AppleProvider.appAttest,
-      webProvider: ReCaptchaV3Provider('recaptcha-v3-site-key'),
-    ).then((_) {
-      print('✅ Firebase App Check configurado en segundo plano');
-    }).catchError((e) {
-      print('⚠️ [AppCheck] App Check en segundo plano (modo tolerante): $e');
-    });
+    const String webRecaptchaEnterpriseKey =
+        String.fromEnvironment('RECAPTCHA_ENTERPRISE_SITE_KEY');
+    const String webRecaptchaV3Key =
+        String.fromEnvironment('RECAPTCHA_V3_SITE_KEY');
+    final bool hasWebAppCheckKey =
+        webRecaptchaEnterpriseKey.isNotEmpty || webRecaptchaV3Key.isNotEmpty;
+    if (kIsWeb && !hasWebAppCheckKey) {
+      debugPrint(
+          'ℹ️ [AppCheck Web] RECAPTCHA_ENTERPRISE_SITE_KEY / RECAPTCHA_V3_SITE_KEY no definida; activación web omitida en este entorno.');
+    } else {
+      FirebaseAppCheck.instance.activate(
+        androidProvider:
+            kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
+        appleProvider:
+            kDebugMode ? AppleProvider.debug : AppleProvider.appAttest,
+        webProvider: webRecaptchaEnterpriseKey.isNotEmpty
+            ? ReCaptchaEnterpriseProvider(webRecaptchaEnterpriseKey)
+            : (webRecaptchaV3Key.isNotEmpty
+                ? ReCaptchaV3Provider(webRecaptchaV3Key)
+                : null),
+      ).then((_) {
+        debugPrint('✅ Firebase App Check configurado en segundo plano');
+      }).catchError((e) {
+        debugPrint('⚠️ [AppCheck] App Check en segundo plano (modo tolerante): $e');
+      });
+    }
   } catch (e) {
-    print('⚠️ [AppCheck] Error activando App Check: $e');
+    debugPrint('⚠️ [AppCheck] Error activando App Check: $e');
   }
 
   // Configurar manejador de mensajes en segundo plano (solo en plataformas nativas)
@@ -172,20 +220,24 @@ void _initializeBackgroundServices() {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   }
 
-  // Inicializar FCM con callbacks diferenciados (no bloqueante)
+  // Inicializar FCM con permiso diferido (se solicita de forma contextual dentro de la app)
   _fcmService = FCMNotificationService();
+  WebNotificationHelper.registerNotificationClickListener(
+    _navigateToMissingPersonDetails,
+  );
   _fcmService!.initialize(
     onPoliceNotificationTapped: _navigateToCommentsManagement,
     onCitizenNotificationTapped: _navigateToMissingPersonDetails,
+    requestPermissionIfNeeded: false,
   ).then((_) {
-    print('✅ FCM inicializado en segundo plano');
+    AppLogger.debug('Main', '✅ FCM inicializado en segundo plano');
   }).catchError((e) {
-    print('⚠️ Error al inicializar FCM en segundo plano: $e');
+    AppLogger.error('Main', '⚠️ Error al inicializar FCM en segundo plano: $e');
   });
 
   // Configurar listener de cambios de autenticación con protección de concurrencia
   FirebaseAuth.instance.authStateChanges().listen((User? user) async {
-    print('🔄 [AUTH] Estado de autenticación cambió: ${user?.uid ?? 'null'}');
+    AppLogger.debug('Main', '🔄 [AUTH] Estado de autenticación cambió: ${user?.uid ?? 'null'}');
 
     if (user != null) {
       // En Web damos un margen de 2.5s para que la pantalla de login termine
@@ -200,7 +252,7 @@ void _initializeBackgroundServices() {
         await _checkAndConfigureNotifications();
       }
     } else {
-      print('🛑 [AUTH] Usuario no autenticado, deteniendo notificaciones');
+      AppLogger.debug('Main', '🛑 [AUTH] Usuario no autenticado, deteniendo notificaciones');
       await _safeDisposeNotificationService();
     }
   });
@@ -208,36 +260,40 @@ void _initializeBackgroundServices() {
   // Inicializar servicio de agenda policial
   AgendaPolicialService.inicializarSincronizacion()
       .then((_) {
-        print('✅ Servicio de agenda policial inicializado');
+        AppLogger.debug('Main', '✅ Servicio de agenda policial inicializado');
       })
       .catchError((e) {
-        print('⚠️ Error al inicializar agenda policial: $e');
+        AppLogger.error('Main', '⚠️ Error al inicializar agenda policial: $e');
       });
 
   // Inicializar servicio del directorio CEM nacional (MIMP)
   CemService.inicializar()
       .then((_) {
-        print('✅ Directorio CEM nacional inicializado (240 sedes)');
+        AppLogger.debug('Main', '✅ Directorio CEM nacional inicializado (240 sedes)');
       })
       .catchError((e) {
-        print('⚠️ Error al inicializar directorio CEM: $e');
+        AppLogger.error('Main', '⚠️ Error al inicializar directorio CEM: $e');
       });
 }
 
 // Función segura para disponer servicios
-Future<void> _safeDisposeNotificationService() async {
+Future<void> _safeDisposeNotificationService({
+  bool preserveRemoteToken = true,
+}) async {
   try {
     if (_currentNotificationService != null) {
       _currentNotificationService!.dispose();
       _currentNotificationService = null;
     }
 
-    // Actualizar FCM para rol no-policía
+    // Nunca provocar login anónimo al cerrar sesión; solo limpiar estado local en memoria.
     if (_fcmService != null) {
-      await _fcmService!.updateUserRole('citizen', '');
+      await _fcmService!.clearOnLogout(
+        unsubscribeAllTopics: !preserveRemoteToken,
+      );
     }
   } catch (e) {
-    print('⚠️ [AUTH] Error al disponer servicios: $e');
+    AppLogger.error('Main', '⚠️ [AUTH] Error al disponer servicios: $e');
     _currentNotificationService = null;
   }
 }
@@ -245,13 +301,13 @@ Future<void> _safeDisposeNotificationService() async {
 // Verificar tipo de usuario y configurar notificaciones
 Future<void> _checkAndConfigureNotifications() async {
   try {
-    print('🔍 [NOTIFICATIONS] Verificando tipo de usuario...');
+    AppLogger.debug('Main', '🔍 [NOTIFICATIONS] Verificando tipo de usuario...');
 
     await _safeDisposeNotificationService();
 
     final session = await SessionService.getUserSession();
     if (session == null) {
-      print('❌ [NOTIFICATIONS] No hay sesión activa');
+      AppLogger.error('Main', '❌ [NOTIFICATIONS] No hay sesión activa');
       return;
     }
 
@@ -259,8 +315,8 @@ Future<void> _checkAndConfigureNotifications() async {
     final userId = session['userId'];
     final userName = session['name'] ?? 'Usuario';
 
-    print('👤 [NOTIFICATIONS] Usuario: $userName');
-    print('🏷️ [NOTIFICATIONS] Rol: $userRole');
+    AppLogger.debug('Main', '👤 [NOTIFICATIONS] Usuario: $userName');
+    AppLogger.debug('Main', '🏷️ [NOTIFICATIONS] Rol: $userRole');
 
     // Actualizar FCM con el nuevo rol
     if (_fcmService != null) {
@@ -268,15 +324,13 @@ Future<void> _checkAndConfigureNotifications() async {
     }
 
     if (userRole == 'police') {
-      print(
-        '👮 [NOTIFICATIONS] Usuario POLICÍA - Inicializando notificaciones locales',
-      );
+      AppLogger.debug('Main', '👮 [NOTIFICATIONS] Usuario POLICÍA - Inicializando notificaciones locales',);
       await _initializePoliceNotifications();
     } else {
-      print('👤 [NOTIFICATIONS] Usuario CIUDADANO - Solo FCM activo');
+      AppLogger.debug('Main', '👤 [NOTIFICATIONS] Usuario CIUDADANO - Solo FCM activo');
     }
   } catch (e) {
-    print('❌ [NOTIFICATIONS] Error verificando tipo de usuario: $e');
+    AppLogger.error('Main', '❌ [NOTIFICATIONS] Error verificando tipo de usuario: $e');
     await _safeDisposeNotificationService();
   }
 }
@@ -284,7 +338,7 @@ Future<void> _checkAndConfigureNotifications() async {
 // Inicializar notificaciones locales para policías
 Future<void> _initializePoliceNotifications() async {
   try {
-    print('🚀 [POLICE-NOTIFICATIONS] Inicializando servicio local...');
+    AppLogger.debug('Main', '🚀 [POLICE-NOTIFICATIONS] Inicializando servicio local...');
 
     _currentNotificationService = PoliceNotificationService();
 
@@ -292,19 +346,44 @@ Future<void> _initializePoliceNotifications() async {
       onNotificationTapped: _navigateToCommentsManagement,
     );
 
-    print('✅ [POLICE-NOTIFICATIONS] Servicio local inicializado');
+    AppLogger.debug('Main', '✅ [POLICE-NOTIFICATIONS] Servicio local inicializado');
   } catch (e) {
-    print('❌ [POLICE-NOTIFICATIONS] Error: $e');
+    AppLogger.error('Main', '❌ [POLICE-NOTIFICATIONS] Error: $e');
     _currentNotificationService = null;
+  }
+}
+
+// Buffer de navegación pendiente cuando una notificación abre la app en frío antes de montar Home
+bool _authUiReadyForNotificationNav = false;
+String? _pendingNotificationCaseId;
+bool _pendingNotificationIsPolice = false;
+
+void markAuthUiReadyForNotifications() {
+  if (_authUiReadyForNotificationNav) return;
+  _authUiReadyForNotificationNav = true;
+  final pendingId = _pendingNotificationCaseId;
+  final pendingPolice = _pendingNotificationIsPolice;
+  if (pendingId != null && pendingId.isNotEmpty) {
+    _pendingNotificationCaseId = null;
+    Future.delayed(const Duration(milliseconds: 220), () {
+      if (pendingPolice) {
+        _navigateToCommentsManagement(pendingId);
+      } else {
+        _navigateToMissingPersonDetails(pendingId);
+      }
+    });
   }
 }
 
 // Función para navegar a gestión de comentarios (POLICÍAS)
 Future<void> _navigateToCommentsManagement(String desaparecidoId) async {
+  if (!_authUiReadyForNotificationNav || navigatorKey.currentState == null) {
+    _pendingNotificationCaseId = desaparecidoId;
+    _pendingNotificationIsPolice = true;
+    return;
+  }
   try {
-    print(
-      '🧭 [NAVIGATION] Navegando POLICÍA a gestión de comentarios para caso: $desaparecidoId',
-    );
+    AppLogger.debug('Main', '🧭 [NAVIGATION] Navegando POLICÍA a gestión de comentarios para caso: $desaparecidoId',);
 
     // Obtener datos del desaparecido
     final doc =
@@ -317,9 +396,7 @@ Future<void> _navigateToCommentsManagement(String desaparecidoId) async {
       final data = doc.data() as Map<String, dynamic>;
       final desaparecido = Desaparecido.fromMap(data, doc.id);
 
-      print(
-        '✅ [NAVIGATION] Caso encontrado: ${desaparecido.nombres} ${desaparecido.apellidos}',
-      );
+      AppLogger.debug('Main', '✅ [NAVIGATION] Caso encontrado: ${desaparecido.nombres} ${desaparecido.apellidos}',);
 
       // Navegar a la pantalla de gestión de comentarios
       navigatorKey.currentState?.push(
@@ -330,21 +407,49 @@ Future<void> _navigateToCommentsManagement(String desaparecidoId) async {
         ),
       );
 
-      print('📱 [NAVIGATION] Navegación exitosa a gestión de comentarios');
+      AppLogger.debug('Main', '📱 [NAVIGATION] Navegación exitosa a gestión de comentarios');
     } else {
-      print('❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
+      AppLogger.error('Main', '❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
     }
   } catch (e) {
-    print('❌ [NAVIGATION] Error al navegar a gestión de comentarios: $e');
+    AppLogger.error('Main', '❌ [NAVIGATION] Error al navegar a gestión de comentarios: $e');
+  }
+}
+
+bool _handledInitialDeepLink = false;
+
+/// Resuelve enlaces profundos Web (/caso/:id, /?caso=, /?id=) o App Links Android al iniciar.
+Future<void> checkAndOpenInitialCaseDeepLink() async {
+  if (_handledInitialDeepLink) return;
+  try {
+    final caseId = DeepLinkHelper.extractCaseId(
+      baseUri: Uri.base,
+      routeName: WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+    );
+    if (caseId == null) return;
+    _handledInitialDeepLink = true;
+
+    if (navigatorKey.currentState == null) {
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+    await SessionService.ensureFirebaseAuth(
+      timeout: const Duration(seconds: 4),
+    );
+    await _navigateToMissingPersonDetails(caseId);
+  } catch (e) {
+    AppLogger.warn('Main', '⚠️ [DEEP-LINK] No se pudo abrir enlace inicial: $e');
   }
 }
 
 // Función para navegar a detalles de persona desaparecida (CIUDADANOS)
 Future<void> _navigateToMissingPersonDetails(String desaparecidoId) async {
+  if (!_authUiReadyForNotificationNav || navigatorKey.currentState == null) {
+    _pendingNotificationCaseId = desaparecidoId;
+    _pendingNotificationIsPolice = false;
+    return;
+  }
   try {
-    print(
-      '🧭 [NAVIGATION] Navegando CIUDADANO a detalles de persona desaparecida para caso: $desaparecidoId',
-    );
+    AppLogger.debug('Main', '🧭 [NAVIGATION] Navegando CIUDADANO a detalles de persona desaparecida para caso: $desaparecidoId',);
 
     // Obtener datos del desaparecido
     final doc =
@@ -357,9 +462,7 @@ Future<void> _navigateToMissingPersonDetails(String desaparecidoId) async {
       final data = doc.data() as Map<String, dynamic>;
       final desaparecido = Desaparecido.fromMap(data, doc.id);
 
-      print(
-        '✅ [NAVIGATION] Caso encontrado: ${desaparecido.nombres} ${desaparecido.apellidos}',
-      );
+      AppLogger.debug('Main', '✅ [NAVIGATION] Caso encontrado: ${desaparecido.nombres} ${desaparecido.apellidos}',);
 
       // Navegar a la pantalla de detalles para ciudadanos
       navigatorKey.currentState?.push(
@@ -370,15 +473,11 @@ Future<void> _navigateToMissingPersonDetails(String desaparecidoId) async {
         ),
       );
 
-      print(
-        '📱 [NAVIGATION] Navegación exitosa a detalles de persona desaparecida',
-      );
+      AppLogger.debug('Main', '📱 [NAVIGATION] Navegación exitosa a detalles de persona desaparecida',);
     } else {
-      print('❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
+      AppLogger.error('Main', '❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
     }
   } catch (e) {
-    print(
-      '❌ [NAVIGATION] Error al navegar a detalles de persona desaparecida: $e',
-    );
+    AppLogger.error('Main', '❌ [NAVIGATION] Error al navegar a detalles de persona desaparecida: $e',);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../common/constants/gemini_constants.dart';
+import '../core/security/gemini_proxy_client.dart';
 import '../data/models/comisaria_model.dart';
 import '../domain/models/learning_topic_model.dart';
 import 'gemini_extractor_service.dart';
@@ -164,44 +165,56 @@ REGLAS DE IDENTIDAD Y CONDUCTA OBLIGATORIAS:
           '(INSTRUCCIÓN: Presenta esta lección de manera clara y didáctica, destacando el consejo familiar. Cero comisarías ni distancias).';
     }
 
-    // 3. Consultar a Gemini AI con rotación de modelos probados
+    // 3. Consultar a Gemini AI (Proxy seguro -> rotación de modelos local)
     String respuestaTexto = '';
     try {
-      final apiKey = await GeminiExtractorService.getSavedApiKey() ?? GeminiConstants.apiKey;
+      final proxyReply = await GeminiProxyClient.chatGuidance(
+        prompt: promptConContexto,
+      );
+      if (proxyReply != null && proxyReply.isNotEmpty) {
+        respuestaTexto = proxyReply;
+        _conversationHistory.add(Content.text('Usuario: $cleanText'));
+        _conversationHistory.add(Content.text('Asistente: $respuestaTexto'));
+        if (_conversationHistory.length > 16) {
+          _conversationHistory.removeRange(0, 2);
+        }
+      } else {
+        final apiKey = await GeminiExtractorService.getSavedApiKey() ?? GeminiConstants.apiKey;
 
-      for (final modelName in _priorityModels) {
-        try {
-          final model = GenerativeModel(
-            model: modelName,
-            apiKey: apiKey,
-            systemInstruction: Content.text(_systemInstruction),
-            generationConfig: GenerationConfig(
-              temperature: 0.35,
-              maxOutputTokens: 2048,
-            ),
-          );
+        for (final modelName in _priorityModels) {
+          try {
+            final model = GenerativeModel(
+              model: modelName,
+              apiKey: apiKey,
+              systemInstruction: Content.text(_systemInstruction),
+              generationConfig: GenerationConfig(
+                temperature: 0.35,
+                maxOutputTokens: 2048,
+              ),
+            );
 
-          final contents = [
-            ..._conversationHistory,
-            Content.text(promptConContexto),
-          ];
+            final contents = [
+              ..._conversationHistory,
+              Content.text(promptConContexto),
+            ];
 
-          final response = await model.generateContent(contents).timeout(
-            const Duration(seconds: 10),
-          );
+            final response = await model.generateContent(contents).timeout(
+              const Duration(seconds: 10),
+            );
 
-          if (response.text != null && response.text!.trim().isNotEmpty) {
-            respuestaTexto = response.text!.trim();
-            // Mantener historial de conversación hasta 8 turnos
-            _conversationHistory.add(Content.text('Usuario: $cleanText'));
-            _conversationHistory.add(Content.text('Asistente: $respuestaTexto'));
-            if (_conversationHistory.length > 16) {
-              _conversationHistory.removeRange(0, 2);
+            if (response.text != null && response.text!.trim().isNotEmpty) {
+              respuestaTexto = response.text!.trim();
+              // Mantener historial de conversación hasta 8 turnos
+              _conversationHistory.add(Content.text('Usuario: $cleanText'));
+              _conversationHistory.add(Content.text('Asistente: $respuestaTexto'));
+              if (_conversationHistory.length > 16) {
+                _conversationHistory.removeRange(0, 2);
+              }
+              break;
             }
-            break;
+          } catch (_) {
+            // Probar siguiente modelo sin interrumpir la experiencia
           }
-        } catch (_) {
-          // Probar siguiente modelo sin interrumpir la experiencia
         }
       }
     } catch (e) {

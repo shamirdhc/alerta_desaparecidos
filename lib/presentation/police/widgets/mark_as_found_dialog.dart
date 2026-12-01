@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 
 class MarkAsFoundDialog extends StatefulWidget {
   final Function(DateTime fechaEncontrado, String detalles) onConfirm;
@@ -32,17 +35,6 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
       locale: const Locale('es', 'ES'),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF1976D2),
-              brightness: Brightness.light,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
     if (picked != null) {
       setState(() {
@@ -61,17 +53,6 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: _horaEncontrado,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF1976D2),
-              brightness: Brightness.light,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
     if (picked != null) {
       setState(() {
@@ -89,55 +70,51 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Dialog(
+      backgroundColor: sem.surfaceCard,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.modalRadius,
+        side: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
       ),
-      elevation: 16,
+      elevation: 0,
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.7,
-          maxWidth: 400,
+          maxHeight: MediaQuery.of(context).size.height * 0.72,
+          maxWidth: 420,
         ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white,
-              Colors.blue.shade50,
-            ],
-          ),
+          borderRadius: AppRadii.modalRadius,
+          color: sem.surfaceCard,
+          boxShadow: AppShadows.elevated(isDark: isDark),
         ),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Contenido scrolleable
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.all(AppSpacing.sm),
                             decoration: BoxDecoration(
-                              color: Colors.green.shade100,
-                              borderRadius: BorderRadius.circular(12),
+                              color: sem.foundEmerald.withValues(alpha: 0.14),
+                              borderRadius: AppRadii.tileRadius,
                             ),
                             child: Icon(
-                              Icons.person_search,
-                              color: Colors.green.shade700,
-                              size: 28,
+                              Icons.person_search_rounded,
+                              color: sem.foundEmerald,
+                              size: 26,
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,16 +122,17 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                                 Text(
                                   'Marcar como Encontrado',
                                   style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.grey.shade800,
+                                    fontFamily: AppTheme.displayFontFamily,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                    color: sem.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   'Complete la información del hallazgo',
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey.shade600,
+                                    fontSize: 13,
+                                    color: sem.textSecondary,
                                   ),
                                 ),
                               ],
@@ -162,40 +140,41 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-
-                      // Fecha y Hora
+                      const SizedBox(height: AppSpacing.xl),
                       Text(
-                        'Fecha y Hora del Hallazgo',
+                        'FECHA Y HORA DEL HALLAZGO',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: sem.eyebrowGold,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      
+                      const SizedBox(height: AppSpacing.sm),
                       Row(
                         children: [
                           Expanded(
                             child: InkWell(
                               onTap: _selectDate,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: AppRadii.inputRadius,
                               child: Container(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(AppSpacing.md),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: Colors.grey.shade300),
-                                  borderRadius: BorderRadius.circular(12),
-                                  color: Colors.white,
+                                  border: Border.all(
+                                    color: sem.inputBorder,
+                                    width: AppBorders.hairline,
+                                  ),
+                                  borderRadius: AppRadii.inputRadius,
+                                  color: sem.inputFill,
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
                                       Icons.calendar_today,
-                                      color: Colors.blue.shade600,
+                                      color: sem.actionPrimary,
                                       size: 20,
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,15 +182,16 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                                           Text(
                                             'Fecha',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey.shade600,
+                                              fontSize: 11.5,
+                                              color: sem.textSecondary,
                                             ),
                                           ),
                                           Text(
                                             DateFormat('dd/MM/yyyy').format(_fechaEncontrado),
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w500,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: sem.textPrimary,
                                             ),
                                           ),
                                         ],
@@ -222,26 +202,29 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: InkWell(
                               onTap: _selectTime,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: AppRadii.inputRadius,
                               child: Container(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(AppSpacing.md),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: Colors.grey.shade300),
-                                  borderRadius: BorderRadius.circular(12),
-                                  color: Colors.white,
+                                  border: Border.all(
+                                    color: sem.inputBorder,
+                                    width: AppBorders.hairline,
+                                  ),
+                                  borderRadius: AppRadii.inputRadius,
+                                  color: sem.inputFill,
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
                                       Icons.access_time,
-                                      color: Colors.blue.shade600,
+                                      color: sem.actionPrimary,
                                       size: 20,
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,15 +232,16 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                                           Text(
                                             'Hora',
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey.shade600,
+                                              fontSize: 11.5,
+                                              color: sem.textSecondary,
                                             ),
                                           ),
                                           Text(
                                             _horaEncontrado.format(context),
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w500,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: sem.textPrimary,
                                             ),
                                           ),
                                         ],
@@ -270,44 +254,31 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
-
-                      // Detalles del hallazgo
+                      const SizedBox(height: AppSpacing.lg),
                       Text(
-                        'Detalles del Hallazgo',
+                        'DETALLES DEL HALLAZGO',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade700,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.9,
+                          color: sem.eyebrowGold,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      
+                      const SizedBox(height: AppSpacing.sm),
                       TextFormField(
                         controller: _detallesController,
                         maxLines: 4,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: InputDecoration(
-                          hintText: 'Describa las circunstancias del hallazgo, estado de salud, ubicación donde fue encontrado, etc...',
-                          hintStyle: TextStyle(color: Colors.grey.shade500),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.grey.shade300),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.grey.shade300),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.blue.shade600, width: 2),
-                          ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding: const EdgeInsets.all(16),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: sem.textPrimary,
+                        ),
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Describa las circunstancias del hallazgo, estado de salud, ubicación donde fue encontrado, etc...',
                         ),
                         onChanged: (value) {
-                          // Convertir a mayúsculas automáticamente
                           final upperValue = value.toUpperCase();
                           if (value != upperValue) {
                             _detallesController.value = _detallesController.value.copyWith(
@@ -330,60 +301,39 @@ class _MarkAsFoundDialogState extends State<MarkAsFoundDialog> {
                   ),
                 ),
               ),
-              
-              // Botones fijos en la parte inferior
               Container(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                 child: Row(
                   children: [
                     Expanded(
-                      child: TextButton(
+                      child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: Colors.grey.shade300),
-                          ),
-                        ),
-                        child: Text(
-                          'Cancelar',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade700,
-                          ),
-                        ),
+                        style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
+                        child: const Text('Cancelar'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () {
                           if (_formKey.currentState!.validate()) {
                             widget.onConfirm(
-                              _fechaEncontrado, 
+                              _fechaEncontrado,
                               _detallesController.text.trim().toUpperCase(),
                             );
                             Navigator.of(context).pop();
                           }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green.shade600,
+                          backgroundColor: sem.foundEmerald,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          minimumSize: const Size(0, AppSpacing.buttonMinHeight),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: AppRadii.buttonRadius,
                           ),
-                          elevation: 2,
+                          elevation: 0,
                         ),
-                        child: const Text(
-                          'Confirmar',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        child: const Text('Confirmar'),
                       ),
                     ),
                   ],

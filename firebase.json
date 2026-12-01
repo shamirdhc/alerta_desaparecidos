@@ -27,10 +27,38 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/alerta_desaparecidos.apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        },
+        {
+          "source": "/descargar-apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        }
+      ],
       "rewrites": [
+        {
+          "source": "/privacidad",
+          "destination": "/privacidad.html"
+        },
+        {
+          "source": "/terminos",
+          "destination": "/terminos.html"
+        },
+        {
+          "source": "/eliminar-cuenta",
+          "destination": "/eliminar-cuenta.html"
+        },
+        {
+          "source": "/caso/**",
+          "function": "shareCasePage"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -80,7 +108,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -89,7 +117,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -98,7 +126,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -107,7 +135,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -116,7 +144,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -125,7 +153,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -134,7 +162,16 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
+            }
+          ]
+        },
+        {
+          "source": "**/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -143,7 +180,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         }
@@ -154,10 +191,38 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/alerta_desaparecidos.apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        },
+        {
+          "source": "/descargar-apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        }
+      ],
       "rewrites": [
+        {
+          "source": "/privacidad",
+          "destination": "/privacidad.html"
+        },
+        {
+          "source": "/terminos",
+          "destination": "/terminos.html"
+        },
+        {
+          "source": "/eliminar-cuenta",
+          "destination": "/eliminar-cuenta.html"
+        },
+        {
+          "source": "/caso/**",
+          "function": "shareCasePage"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -207,7 +272,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -216,7 +281,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -225,7 +290,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -234,7 +299,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -243,7 +308,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -252,7 +317,16 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
+            }
+          ]
+        },
+        {
+          "source": "**/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -261,7 +335,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         }
@@ -272,10 +346,38 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/alerta_desaparecidos.apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        },
+        {
+          "source": "/descargar-apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        }
+      ],
       "rewrites": [
+        {
+          "source": "/privacidad",
+          "destination": "/privacidad.html"
+        },
+        {
+          "source": "/terminos",
+          "destination": "/terminos.html"
+        },
+        {
+          "source": "/eliminar-cuenta",
+          "destination": "/eliminar-cuenta.html"
+        },
+        {
+          "source": "/caso/**",
+          "function": "shareCasePage"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -325,7 +427,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -334,7 +436,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -343,7 +445,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -352,7 +454,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -361,7 +463,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -370,7 +472,16 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
+            }
+          ]
+        },
+        {
+          "source": "**/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -379,7 +490,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         }
@@ -390,10 +501,38 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/alerta_desaparecidos.apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        },
+        {
+          "source": "/descargar-apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        }
+      ],
       "rewrites": [
+        {
+          "source": "/privacidad",
+          "destination": "/privacidad.html"
+        },
+        {
+          "source": "/terminos",
+          "destination": "/terminos.html"
+        },
+        {
+          "source": "/eliminar-cuenta",
+          "destination": "/eliminar-cuenta.html"
+        },
+        {
+          "source": "/caso/**",
+          "function": "shareCasePage"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -443,7 +582,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -452,7 +591,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -461,7 +600,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -470,7 +609,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -479,7 +618,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -488,7 +627,16 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
+            }
+          ]
+        },
+        {
+          "source": "**/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -497,7 +645,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         }
@@ -508,10 +656,38 @@
       "public": "build/web",
       "ignore": [
         "firebase.json",
-        "**/.*",
+        "**/.git/**",
         "**/node_modules/**"
       ],
+      "redirects": [
+        {
+          "source": "/alerta_desaparecidos.apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        },
+        {
+          "source": "/descargar-apk",
+          "destination": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+          "type": 302
+        }
+      ],
       "rewrites": [
+        {
+          "source": "/privacidad",
+          "destination": "/privacidad.html"
+        },
+        {
+          "source": "/terminos",
+          "destination": "/terminos.html"
+        },
+        {
+          "source": "/eliminar-cuenta",
+          "destination": "/eliminar-cuenta.html"
+        },
+        {
+          "source": "/caso/**",
+          "function": "shareCasePage"
+        },
         {
           "source": "**",
           "destination": "/index.html"
@@ -561,7 +737,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -570,7 +746,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -579,7 +755,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -588,7 +764,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -597,7 +773,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         },
@@ -606,7 +782,16 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
+            }
+          ]
+        },
+        {
+          "source": "**/.well-known/apple-app-site-association",
+          "headers": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
@@ -615,7 +800,7 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "no-cache, no-store, must-revalidate, max-age=0"
+              "value": "no-cache, must-revalidate, max-age=0"
             }
           ]
         }

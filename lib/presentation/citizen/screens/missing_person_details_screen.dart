@@ -1,6 +1,6 @@
-import 'dart:ui';
 import 'package:alerta_desaparecidos/presentation/citizen/screens/full_screen_image_screen.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/comment_bubble.dart';
+import '../../common_widgets/glass_container.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -14,17 +14,27 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../services/connectivity_service.dart';
 import '../../../services/gps_location_service.dart';
 import '../../../services/gemini_comment_moderator_service.dart';
+import '../../../services/session_service.dart';
 import '../../../services/spectator_mode_service.dart';
+import '../../../services/ugc_safety_service.dart';
 import '../../common_widgets/legal_disclaimer_dialog.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../common/styles/app_theme.dart';
 import '../../../services/comisaria_matcher_service.dart';
 
 import 'comisarias_screen.dart';
 import 'agenda_policial.dart';
 import '../../../common/localization/app_strings.dart';
 import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_image.dart';
+import '../../../common/utils/geo_maps_helper.dart';
 import '../../../common/assets/app_assets.dart';
 
+import '../widgets/case_details/case_comisaria_card.dart';
+import '../widgets/case_details/case_spectator_banner.dart';
+import '../widgets/case_details/dynamic_afiche_card.dart';
+import '../../../core/architecture/architecture.dart';
+import '../../../core/utils/app_logger.dart';
 class MissingPersonDetailsScreen extends StatefulWidget {
   final Desaparecido desaparecido;
   final bool autoOpenPista;
@@ -52,6 +62,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   bool _hasCommentInput = false;
   final TextEditingController _commentController = TextEditingController();
   // Add a list to store comments
+  List<DocumentSnapshot> _allComments = [];
   List<DocumentSnapshot> _comments = [];
   StreamSubscription? _commentsSubscription; // Variable para la suscripción
   late AnimationController _inputAnimationController;
@@ -66,6 +77,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _currentPage);
+    UgcSafetyService.instance.ensureLoaded().then((_) {
+      if (mounted) _applyCommentFilters();
+    });
+    UgcSafetyService.instance.addListener(_onSafetyListChanged);
     _subscribeToComments();
     _scrollController = ScrollController();
     _resolverComisaria();
@@ -110,6 +125,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
   @override
   void dispose() {
+    UgcSafetyService.instance.removeListener(_onSafetyListChanged);
     _pageController.dispose();
     _commentController.dispose();
     _commentsSubscription?.cancel(); // Cancelar la suscripción
@@ -128,128 +144,89 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder:
-          (context) => Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.78,
-              minHeight: MediaQuery.of(context).size.height * 0.45,
+      builder: (context) {
+        final sem = context.semantic;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.78,
+            minHeight: MediaQuery.of(context).size.height * 0.45,
+          ),
+          decoration: BoxDecoration(
+            color: sem.surfaceCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(
+              top: BorderSide(color: sem.borderHairline),
             ),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: Offset(0, -5),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                blurRadius: 20,
+                offset: const Offset(0, -5),
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: sem.borderHairline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ],
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Handle bar
-                  Container(
-                    margin: EdgeInsets.only(top: 12),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-
-                  // Header
-                  Padding(
-                    padding: EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Icon(
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: sem.kpiSteelBlue.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
                           Icons.share_rounded,
-                          size: 40,
-                          color: Colors.blue[600],
+                          size: 32,
+                          color: isDark ? sem.goldAccent : sem.kpiSteelBlue,
                         ),
-                        SizedBox(height: 12),
-                        Text(
-                          '¡Ayuda a difundir!',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey[800],
-                          ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '¡Ayuda a difundir!',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: sem.textPrimary,
                         ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Elige cómo quieres compartir esta información',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey[600],
-                          ),
-                          textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Elige cómo quieres compartir esta información',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: sem.textSecondary,
                         ),
-                      ],
-                    ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
+                ),
 
-                  // Mockup 3D del Afiche Digital Oficial
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    height: 145,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: Image.asset(
-                            AppAssets.mockupAficheDigital,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                                colors: [
-                                  Colors.black.withValues(alpha: 0.88),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.verified_rounded, color: Color(0xFFF59E0B), size: 14),
-                                SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    'Afiche Oficial 3D • Formato de alta difusión con QR activo',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                  // Vista previa dinámica del Afiche Digital Oficial (con datos reales del caso)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: DynamicAficheCard(
+                      desaparecido: widget.desaparecido,
+                      locationLabel: _formatLocation(),
+                      ageYears: widget.desaparecido.fechaNacimiento != null
+                          ? _calcularEdad(widget.desaparecido.fechaNacimiento!)
+                          : null,
+                      compact: true,
                     ),
                   ),
 
@@ -258,24 +235,22 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     padding: EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       children: [
-                        // Botón WhatsApp
                         _buildShareButton(
                           icon: Icons.chat,
                           title: 'Compartir en WhatsApp',
                           subtitle: 'Formato optimizado para WhatsApp',
-                          color: Color(0xFF25D366), // Verde WhatsApp
+                          color: AppColors.successColor,
                           onTap: () => _shareWhatsApp(),
                         ),
 
-                        SizedBox(height: 15),
+                        const SizedBox(height: 15),
 
-                        // Botón Redes Sociales
                         _buildShareButton(
                           icon: Icons.share,
                           title: 'Compartir en Redes Sociales',
                           subtitle:
                               'Formato optimizado para Facebook, Instagram, etc.',
-                          color: Color(0xFF1877F2), // Azul Facebook
+                          color: AppColors.actionBlue,
                           onTap: () => _shareSocialMedia(),
                         ),
 
@@ -285,23 +260,23 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
                   // Footer con mensaje motivacional
                   Container(
-                    margin: EdgeInsets.all(20),
-                    padding: EdgeInsets.all(16),
+                    margin: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.blue[50],
+                      color: sem.execNoteBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.blue[100]!),
+                      border: Border.all(color: sem.execNoteBorder),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.favorite, color: Colors.red, size: 20),
-                        SizedBox(width: 8),
+                        Icon(Icons.favorite, color: sem.emergencyCrimson, size: 20),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Tu ayuda puede marcar la diferencia. Cada compartir cuenta.',
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.blue[700],
+                              color: sem.textPrimary,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -312,7 +287,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 ],
               ),
             ),
-          ),
+          );
+      },
     );
   }
 
@@ -332,9 +308,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         width: double.infinity,
         padding: EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -356,13 +332,16 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey[800],
+                      color: context.semantic.textPrimary,
                     ),
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: context.semantic.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -470,6 +449,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       builder: (bottomSheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
@@ -481,41 +462,42 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.of(context).size.height * 0.88,
                     ),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                decoration: BoxDecoration(
+                  color: context.semantic.surfaceCard,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
                 ),
-                child: SingleChildScrollView(
+                child: Builder(
+                  builder: (sheetCtx) {
+                    final sem = sheetCtx.semantic;
+                    return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Handle bar
                       Center(
                         child: Container(
                           width: 40,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: Colors.grey[300],
-                            borderRadius: BorderRadius.circular(2),
+                            color: sem.borderHairline,
+                            borderRadius: AppRadii.pillRadius,
                           ),
                         ),
                       ),
                       const SizedBox(height: 14),
 
-                      // Header
                       Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0F766E).withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(12),
+                              color: sem.actionSoftBg,
+                              borderRadius: AppRadii.tileRadius,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.remove_red_eye_rounded,
-                              color: Color(0xFF0F766E),
+                              color: sem.brandNavy,
                               size: 26,
                             ),
                           ),
@@ -526,10 +508,11 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                               children: [
                                 Text(
                                   strings.isQuechua ? 'Pakasqa Pista Quy' : 'Aportar Pista Confidencial',
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                    fontFamily: AppTheme.displayFontFamily,
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0F172A),
+                                    color: sem.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -537,9 +520,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                   strings.isQuechua
                                       ? 'Yanapayniyki maskaypi ancha allinmi'
                                       : 'Tu aporte ayuda en la búsqueda comunitaria',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: Color(0xFF64748B),
+                                    color: sem.textSecondary,
                                   ),
                                 ),
                               ],
@@ -549,26 +532,27 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                       const SizedBox(height: 14),
 
-                      // Banner de confidencialidad
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          color: sem.foundEmerald.withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: AppRadii.tileRadius,
+                          border: Border.all(
+                            color: sem.foundEmerald.withValues(alpha: 0.35),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.shield_outlined, color: Color(0xFF16A34A), size: 18),
+                            Icon(Icons.shield_outlined, color: sem.foundEmerald, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 strings.isQuechua
                                     ? '100% Pakasqa willakuy. Sutiykiqa manam rikukunqachu.'
                                     : 'Información 100% reservada. No se expondrá tu identidad.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF15803D),
+                                  color: sem.foundEmerald,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -578,14 +562,22 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                       const SizedBox(height: 16),
 
-                      // Campo 1: Dónde
                       Text(
                         strings.isQuechua ? '¿Maypitaq rikurqanki? *' : '¿Dónde lo/la viste? *',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                          color: sem.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: lugarController,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: sem.textPrimary,
+                        ),
                         onChanged: (val) {
                           if (lugarHasError || validationError != null) {
                             setModalState(() {
@@ -600,7 +592,16 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           hintText: strings.isQuechua
                               ? 'Kayhinata: Tren Grau sayanapi, plazapi...'
                               : 'Ej: Paradero tren Grau, parque central, etc.',
-                          prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
+                          hintStyle: TextStyle(
+                            color: sem.textMuted,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.location_on_outlined,
+                            size: 20,
+                            color: sem.actionPrimary,
+                          ),
                           errorText: lugarHasError
                               ? (strings.isQuechua ? 'Maypi rikusqaykita churay' : 'Indica la ubicación')
                               : null,
@@ -614,7 +615,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                   ),
                                 )
                               : IconButton(
-                                  icon: const Icon(Icons.my_location_rounded, color: Color(0xFF0F766E)),
+                                  icon: Icon(Icons.my_location_rounded, color: sem.actionPrimary),
                                   tooltip: 'Usar mi ubicación GPS',
                                   onPressed: () async {
                                     setModalState(() => isLocating = true);
@@ -636,18 +637,77 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                     }
                                   },
                                 ),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(
+                              color: sem.inputFocusBorder,
+                              width: AppBorders.focus,
+                            ),
+                          ),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: sem.inputFill,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                       ),
+                      if (lugarController.text.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            onTap: () {
+                              GeoMapsHelper.openGoogleMaps(lugarController.text.trim());
+                            },
+                            borderRadius: AppRadii.buttonRadius,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: sem.actionSoftBg,
+                                borderRadius: AppRadii.buttonRadius,
+                                border: Border.all(
+                                  color: sem.actionPrimary.withValues(alpha: 0.45),
+                                  width: AppBorders.hairline,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.map_rounded, size: 16, color: sem.actionPrimary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      GeoMapsHelper.getLabelForGeoref(lugarController.text.trim()),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: sem.actionPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(Icons.open_in_new_rounded, size: 14, color: sem.actionPrimary),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
 
-                      // Campo 2: Cuándo
                       Text(
                         strings.isQuechua ? '¿Hayk’aqtaq rikurqanki? *' : '¿Cuándo fue el avistamiento? *',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                          color: sem.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -659,9 +719,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           return ChoiceChip(
                             label: Text(opcionLabel),
                             selected: isSel,
-                            selectedColor: const Color(0xFF0F766E),
+                            selectedColor: sem.brandNavy,
+                            backgroundColor: sem.surfaceSubtle,
                             labelStyle: TextStyle(
-                              color: isSel ? Colors.white : const Color(0xFF334155),
+                              color: isSel ? Colors.white : sem.textPrimary,
                               fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                               fontSize: 12.5,
                             ),
@@ -675,17 +736,25 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                       const SizedBox(height: 14),
 
-                      // Campo 3: Detalles observables
                       Text(
                         strings.isQuechua
                             ? 'Rikusqayki willakuykuna (Pacha, kaynin, ima) *'
                             : 'Detalles observados (Vestimenta, estado, etc.) *',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                          color: sem.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: detallesController,
                         maxLines: 3,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: sem.textPrimary,
+                        ),
                         onChanged: (val) {
                           if (detallesHasError || validationError != null) {
                             setModalState(() {
@@ -700,70 +769,115 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                           hintText: strings.isQuechua
                               ? 'Kayhinata: Anqas casacawan, yana mochilawan, chincha ladoman purisharqa...'
                               : 'Ej: Llevaba casaca azul, mochila negra, caminaba en dirección al norte...',
+                          hintStyle: TextStyle(
+                            color: sem.textMuted,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                           errorText: detallesHasError
                               ? (strings.isQuechua ? 'Rikusqayki willakuykunata qillqay' : 'Describe los detalles observados')
                               : null,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          border: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(
+                              color: sem.inputFocusBorder,
+                              width: AppBorders.focus,
+                            ),
+                          ),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: sem.inputFill,
                           contentPadding: const EdgeInsets.all(12),
                         ),
                       ),
                       const SizedBox(height: 14),
 
-                      // Campo 4: Teléfono (Opcional)
                       Text(
                         strings.isQuechua
                             ? 'Teléfono utaq WhatsApp (Munaspaqa)'
                             : 'Teléfono o WhatsApp de contacto (Opcional)',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                          color: sem.textPrimary,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: contactoController,
                         keyboardType: TextInputType.phone,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: sem.textPrimary,
+                        ),
                         decoration: InputDecoration(
                           hintText: strings.isQuechua
                               ? 'Kayhinata: 999888777 (Munaspaqa, tapunasuykipaq)'
                               : 'Ej: 999888777 (Opcional, por si se requiere contactarte)',
-                          prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          hintStyle: TextStyle(
+                            color: sem.textMuted,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.phone_outlined,
+                            size: 20,
+                            color: sem.actionPrimary,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(color: sem.inputBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: AppRadii.inputRadius,
+                            borderSide: BorderSide(
+                              color: sem.inputFocusBorder,
+                              width: AppBorders.focus,
+                            ),
+                          ),
                           filled: true,
-                          fillColor: const Color(0xFFF8FAFC),
+                          fillColor: sem.inputFill,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         ),
                       ),
                       const SizedBox(height: 16),
 
-                      // Banner de alerta visible dentro del modal si falta completar algún campo
                       if (validationError != null) ...[
                         AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: AppDurations.fast,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFFCA5A5), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFDC2626).withOpacity(0.08),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                            color: sem.emergencyCrimson.withValues(alpha: isDark ? 0.20 : 0.08),
+                            borderRadius: AppRadii.tileRadius,
+                            border: Border.all(
+                              color: sem.emergencyCrimson.withValues(alpha: 0.45),
+                              width: AppBorders.hairline,
+                            ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFFEE2E2),
+                                decoration: BoxDecoration(
+                                  color: sem.emergencyCrimson.withValues(alpha: 0.16),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.warning_amber_rounded,
-                                  color: Color(0xFFDC2626),
+                                  color: sem.emergencyCrimson,
                                   size: 20,
                                 ),
                               ),
@@ -771,10 +885,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                               Expanded(
                                 child: Text(
                                   validationError!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF991B1B),
+                                    color: sem.emergencyCrimson,
                                     height: 1.3,
                                   ),
                                 ),
@@ -787,9 +901,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                     detallesHasError = false;
                                   });
                                 },
-                                child: const Padding(
-                                  padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.close, size: 16, color: Color(0xFF991B1B)),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(Icons.close, size: 16, color: sem.emergencyCrimson),
                                 ),
                               ),
                             ],
@@ -798,7 +912,6 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                         const SizedBox(height: 14),
                       ],
 
-                      // Botón Enviar
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
@@ -819,11 +932,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                               color: Colors.white,
                             ),
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F766E),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            elevation: 2,
+                          style: AppButtonStyles.primaryButtonStyle.copyWith(
+                            padding: const WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(vertical: 14),
+                            ),
                           ),
                           onPressed: isSubmitting
                               ? null
@@ -858,7 +970,84 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
                                   setModalState(() => isSubmitting = true);
                                   try {
-                                    final user = FirebaseAuth.instance.currentUser;
+                                    // Moderación de la pista con IA y filtros locales anti-revictimización
+                                    final modResult = await GeminiCommentModeratorService.moderateComment('$lugar. $detalles');
+                                    if (!modResult.aprobado) {
+                                      setModalState(() => isSubmitting = false);
+                                      if (context.mounted) {
+                                        await showDialog(
+                                          context: context,
+                                          builder: (ctx) {
+                                            final dlgSem = ctx.semantic;
+                                            return AlertDialog(
+                                            backgroundColor: dlgSem.surfaceCard,
+                                            shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
+                                            title: Row(
+                                              children: [
+                                                Icon(Icons.shield_outlined, color: dlgSem.emergencyCrimson, size: 24),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    'Pista no admitida',
+                                                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: dlgSem.textPrimary),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            content: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  modResult.motivo,
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    height: 1.4,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: dlgSem.textPrimary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 12),
+                                                Container(
+                                                  padding: const EdgeInsets.all(10),
+                                                  decoration: BoxDecoration(
+                                                    color: dlgSem.emergencyCrimson.withValues(alpha: 0.08),
+                                                    borderRadius: AppRadii.badgeRadius,
+                                                    border: Border.all(color: dlgSem.emergencyCrimson.withValues(alpha: 0.35)),
+                                                  ),
+                                                  child: Text(
+                                                    'Norma Comunitaria: No se permiten especulaciones ofensivas, juicios morales ni revictimización de la persona desaparecida.',
+                                                    style: TextStyle(fontSize: 12, color: dlgSem.emergencyCrimson),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.of(ctx).pop(),
+                                                child: const Text(
+                                                  'Entendido y corregir',
+                                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                          },
+                                        );
+                                      }
+                                      return;
+                                    }
+                                    if (!context.mounted) return;
+                                    final acceptedLegal = await LegalDisclaimerDialog.checkAndShow(
+                                      context,
+                                      phoneNumber: contacto,
+                                    );
+                                    if (!acceptedLegal || !context.mounted) {
+                                      setModalState(() => isSubmitting = false);
+                                      return;
+                                    }
+
+                                    final user = await SessionService.ensureFirebaseAuth();
                                     final currentUid = user?.uid;
                                     String remitente = 'Ciudadano Colaborador';
 
@@ -882,9 +1071,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                         '• Momento: $momentoSeleccionado\n'
                                         '• Detalles: $detalles$contactoStr';
 
+                                    final latLng = GeoMapsHelper.extractLatLng(lugar);
+                                    final mapsUrl = GeoMapsHelper.getGoogleMapsUrl(lugar);
+
                                     if (widget.desaparecido.id != null) {
                                       // Guardar en subcolección de comentarios del caso para el equipo PNP
-                                      await FirebaseFirestore.instance
+                                      final docRef = await FirebaseFirestore.instance
                                           .collection('desaparecidos')
                                           .doc(widget.desaparecido.id)
                                           .collection('comments')
@@ -901,7 +1093,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                         'createdAt': DateTime.now().toIso8601String(),
                                         'estado_moderacion': 'pendiente',
                                         'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
+                                        if (latLng != null) 'latitude': latLng['lat'],
+                                        if (latLng != null) 'longitude': latLng['lng'],
+                                        if (mapsUrl != null) 'google_maps_url': mapsUrl,
                                       });
+                                      AppEventBus().fire(PistaAportadaEvent(
+                                        caseId: widget.desaparecido.id!,
+                                        pistaId: docRef.id,
+                                        hasCoordinates: latLng != null,
+                                      ));
                                     }
 
                                     // Guardar en colección central de pistas urgentes
@@ -916,10 +1116,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                       'fechaRegistro': FieldValue.serverTimestamp(),
                                       'estado': 'pendiente',
                                       'unidadACargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
+                                      if (latLng != null) 'latitude': latLng['lat'],
+                                      if (latLng != null) 'longitude': latLng['lng'],
+                                      if (mapsUrl != null) 'googleMapsUrl': mapsUrl,
                                     });
 
-                                    if (mounted) {
+                                    if (bottomSheetContext.mounted) {
                                       Navigator.pop(bottomSheetContext);
+                                    }
+                                    if (mounted) {
                                       _showSuccessMessage(strings.isQuechua
                                           ? '¡Pista kachasqaña! Ancha allinmi maskaypi yanapasqayki 🤝'
                                           : '¡Pista enviada! Muchas gracias por colaborar en la búsqueda 🤝');
@@ -940,14 +1145,16 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                     ],
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   },
+);
+},
 );
 }
 
@@ -988,7 +1195,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         '${widget.desaparecido.detallesAdicionales != null && widget.desaparecido.detallesAdicionales!.isNotEmpty ? '📝 *Información importante:*\n${widget.desaparecido.detallesAdicionales}\n\n' : ''}'
         '📞 *¿Lo has visto? Contacta:*\n$telContactoInfo\n\n'
         '🚨 *Línea de Ayuda Desaparecidos: 114 | Emergencias: 105*\n\n'
-        '🌐 *Ficha de alerta con foto y mapa interactivo:*\nhttps://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
+        '🌐 *Ficha de alerta con foto y mapa interactivo:*\n${(widget.desaparecido.id ?? "").isNotEmpty ? "https://pnpalerta.web.app/caso/${widget.desaparecido.id}" : "https://pnpalerta.web.app"}\n\n'
         '🙏 *¡TU AYUDA ES VITAL!*\n'
         '💚 *Comparte este mensaje*\n'
         '👀 *Mantente alerta*\n'
@@ -1020,7 +1227,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         '${widget.desaparecido.detallesAdicionales != null && widget.desaparecido.detallesAdicionales!.isNotEmpty ? '📝 Información clave: ${widget.desaparecido.detallesAdicionales}\n\n' : ''}'
         '📞 Información: $telContactoInfo\n'
         '🚨 Ayuda y Emergencias: 114 / 105\n\n'
-        '🌐 Ficha de alerta y mapa interactivo: https://pnpalerta.web.app/?id=${widget.desaparecido.id ?? ""}\n\n'
+        '🌐 Ficha de alerta y mapa interactivo: ${(widget.desaparecido.id ?? "").isNotEmpty ? "https://pnpalerta.web.app/caso/${widget.desaparecido.id}" : "https://pnpalerta.web.app"}\n\n'
         '🔄 *¡COMPARTE AHORA!* 🔄\n'
         '👥 *Etiqueta a tus contactos*\n'
         '📢 *Difunde en tus historias*\n'
@@ -1035,15 +1242,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.white),
-            SizedBox(width: 8),
-            Text(message),
+            const Icon(Icons.check_circle, color: AppColors.surfaceWhite),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.green,
+        backgroundColor: AppColors.successColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: Duration(seconds: 3),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
@@ -1053,15 +1260,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       SnackBar(
         content: Row(
           children: [
-            Icon(Icons.error, color: Colors.white),
-            SizedBox(width: 8),
-            Text(message),
+            const Icon(Icons.error, color: AppColors.surfaceWhite),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: AppColors.errorColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: Duration(seconds: 3),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.inputRadius),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
@@ -1088,15 +1295,36 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         : 'Ubicación no especificada';
   }
 
+  void _onSafetyListChanged() {
+    if (mounted) {
+      _applyCommentFilters();
+    }
+  }
+
+  void _applyCommentFilters() {
+    final visibleDocs = _allComments.where((doc) {
+      final data = doc.data() as Map<String, dynamic>? ?? const {};
+      return UgcSafetyService.instance.shouldDisplayComment(
+        commentId: doc.id,
+        authorUserId: (data['userId'] ?? '').toString(),
+        moderationStatus: data['estado_moderacion']?.toString(),
+      );
+    }).toList();
+
+    setState(() {
+      _comments = visibleDocs;
+    });
+  }
+
   // Method to fetch comments from Firestore (now uses a stream)
   void _subscribeToComments() {
     if (widget.desaparecido.id == null) {
-      print('❌ [ERROR] ID de persona desaparecida es nulo');
+      AppLogger.error('MissingPersonDetailsScreen', '❌ [ERROR] ID de persona desaparecida es nulo');
       return;
     }
 
     final collectionPath = 'desaparecidos/${widget.desaparecido.id}/comments';
-    print('🔍 [DEBUG] Ruta de lectura: $collectionPath');
+    AppLogger.debug('MissingPersonDetailsScreen', '🔍 [DEBUG] Ruta de lectura: $collectionPath');
 
     _commentsSubscription = FirebaseFirestore.instance
         .collection('desaparecidos')
@@ -1106,30 +1334,173 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         .snapshots()
         .listen(
       (snapshot) {
-        // Solo mostrar comentarios válidos (excluir rechazados)
-        final visibleDocs = snapshot.docs.where((doc) {
-          final data = doc.data();
-          final estado = data['estado_moderacion'];
-          if (estado == 'rechazado') {
-            return false;
-          }
-          return true;
-        }).toList();
-
-        setState(() {
-          _comments = visibleDocs;
-        });
+        _allComments = snapshot.docs;
+        _applyCommentFilters();
       },
       onError: (error) {
-        print('❌ [ERROR] Error en stream de comentarios: $error');
+        AppLogger.error('MissingPersonDetailsScreen', '❌ [ERROR] Error en stream de comentarios: $error');
       },
     );
+  }
+
+  Future<void> _confirmReportComment({
+    required String commentId,
+    required String authorUserId,
+    required String authorUserName,
+    required String commentText,
+  }) async {
+    final sem = context.semantic;
+    const reasons = [
+      'Acoso, insulto o difamación',
+      'Información falsa o maliciosa',
+      'Spam o estafa',
+      'Contenido grave / Seguridad infantil (CSAE)',
+    ];
+    String selectedReason = reasons.first;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: sem.surfaceCard,
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
+          title: Row(
+            children: [
+              Icon(Icons.flag_rounded, color: sem.emergencyCrimson),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Reportar Comentario',
+                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Selecciona el motivo del reporte. El mensaje se ocultará de tu vista y será revisado por moderación.',
+                style: TextStyle(fontSize: 12.5, color: sem.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              ...reasons.map(
+                (r) => RadioListTile<String>(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: r,
+                  groupValue: selectedReason,
+                  title: Text(r, style: const TextStyle(fontSize: 13)),
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => selectedReason = v);
+                  },
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: sem.emergencyCrimson,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Enviar Reporte'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await UgcSafetyService.instance.reportComment(
+      caseId: widget.desaparecido.id ?? '',
+      commentId: commentId,
+      reportedUserId: authorUserId,
+      reportedUserName: authorUserName,
+      commentText: commentText,
+      reason: selectedReason,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Comentario reportado y ocultado de tu pantalla.'),
+          backgroundColor: sem.brandNavy,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _confirmBlockUser({
+    required String authorUserId,
+    required String authorUserName,
+  }) async {
+    final sem = context.semantic;
+    final cleanName = authorUserName.trim().isNotEmpty ? authorUserName.trim() : 'este usuario';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: sem.surfaceCard,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
+        title: Row(
+          children: [
+            Icon(Icons.block_rounded, color: sem.emergencyCrimson),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Text(
+                'Bloquear Usuario',
+                style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Dejarás de ver de forma inmediata todos los comentarios publicados por $cleanName en la aplicación.',
+          style: TextStyle(fontSize: 13, color: sem.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: sem.emergencyCrimson,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Bloquear'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    await UgcSafetyService.instance.blockUser(
+      authorUserId,
+      targetUserName: cleanName,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Usuario bloqueado. Sus comentarios ya no son visibles.'),
+          backgroundColor: sem.brandNavy,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   // Función para abrir el mapa interno de comisarías enfocado en la dependencia a cargo y trazar ruta
   Future<void> _openComisariaFinder() async {
     final query = _comisariaInfo?.nombreOficial ??
-        _obtenerNombreComisariaTerritorialFallback();
+        CaseComisariaCard.resolveTerritorialFallback(widget.desaparecido);
 
     Navigator.push(
       context,
@@ -1146,7 +1517,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   // Función para abrir el Directorio Nacional de Comisarías PNP
   void _openAgendaPolicial() {
     final query = _comisariaInfo?.nombreOficial ??
-        _obtenerNombreComisariaTerritorialFallback();
+        CaseComisariaCard.resolveTerritorialFallback(widget.desaparecido);
 
     Navigator.push(
       context,
@@ -1187,16 +1558,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (ctx) {
+        final sem = ctx.semantic;
+        return AlertDialog(
+        backgroundColor: sem.surfaceCard,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
         title: Row(
-          children: const [
-            Icon(Icons.local_police_rounded, color: Color(0xFF0F172A)),
-            SizedBox(width: 8),
+          children: [
+            Icon(Icons.local_police_rounded, color: sem.brandNavy),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Contacto de Auxilio',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: sem.textPrimary),
               ),
             ),
           ],
@@ -1206,14 +1580,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _comisariaInfo?.nombreOficial ?? _obtenerNombreComisariaTerritorialFallback(),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+              _comisariaInfo?.nombreOficial ??
+                  CaseComisariaCard.resolveTerritorialFallback(widget.desaparecido),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: sem.textPrimary),
             ),
             const SizedBox(height: 6),
             if (_comisariaInfo != null && _comisariaInfo!.direccion.isNotEmpty) ...[
               Text(
                 '📍 Dirección: ${_comisariaInfo!.direccion}',
-                style: TextStyle(color: Colors.grey[700], fontSize: 12.5),
+                style: TextStyle(color: sem.textSecondary, fontSize: 12.5),
               ),
               const SizedBox(height: 8),
             ],
@@ -1222,7 +1597,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   ? '📞 Teléfono de guardia: ${_comisariaInfo!.telefono}'
                   : 'ℹ️ Esta dependencia no cuenta con teléfono directo registrado. Te recomendamos llamar a la Línea Gratuita 114 o a la Central 105.',
               style: TextStyle(
-                color: _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto ? Colors.green[800] : Colors.grey[800],
+                color: _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto
+                    ? sem.foundEmerald
+                    : sem.textSecondary,
                 fontSize: 12.5,
               ),
             ),
@@ -1237,7 +1614,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             ElevatedButton.icon(
               icon: const Icon(Icons.phone, size: 15),
               label: Text('Llamar ${_comisariaInfo!.telefono}'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: sem.foundEmerald, foregroundColor: Colors.white),
               onPressed: () {
                 Navigator.pop(ctx);
                 launchUrl(Uri.parse('tel:${_comisariaInfo!.telefonoLimpio}'));
@@ -1247,14 +1624,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             ElevatedButton.icon(
               icon: const Icon(Icons.emergency, size: 15),
               label: const Text('Llamar Línea 114'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+              style: AppButtonStyles.dangerButtonStyle,
               onPressed: () {
                 Navigator.pop(ctx);
                 _callPNP114();
               },
             ),
         ],
-      ),
+      );
+      },
     );
   }
 
@@ -1271,7 +1649,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         _showErrorMessage('No se pudo iniciar la llamada');
       }
     } catch (e) {
-      print('Error al llamar al 114: $e');
+      AppLogger.error('MissingPersonDetailsScreen', 'Error al llamar al 114: $e');
       _showErrorMessage('Error al intentar llamar al 114');
     }
   }
@@ -1340,8 +1718,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     });
 
     try {
-      // 1. Resolver identidad del ciudadano (autenticado con Google o perfil de registro cívico)
-      final user = FirebaseAuth.instance.currentUser;
+      // 1. Resolver identidad del ciudadano garantizando autenticación Firebase (anónima si aplica)
+      final user = await SessionService.ensureFirebaseAuth();
       final prefs = await SharedPreferences.getInstance();
 
       String citizenUid = user?.uid ?? prefs.getString('citizen_uid') ?? '';
@@ -1390,10 +1768,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           'telefono': localPhone,
           'celular': localPhone,
         };
-        // Auto-crear en background silencioso si hay ID
-        try {
-          FirebaseFirestore.instance.collection('ciudadanos').doc(citizenUid).set(userData, SetOptions(merge: true));
-        } catch (_) {}
+        // Auto-crear en background silencioso si hay usuario Firebase autenticado
+        if (user != null) {
+          try {
+            FirebaseFirestore.instance.collection('ciudadanos').doc(user.uid).set(userData, SetOptions(merge: true));
+          } catch (_) {}
+        }
       }
       String phoneNumber = 'Sin número';
       if (userData['telefono'] != null && userData['telefono'].toString().trim().isNotEmpty) {
@@ -1427,16 +1807,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         if (mounted) {
           await showDialog(
             context: context,
-            builder: (ctx) => AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            builder: (ctx) {
+              final dlgSem = ctx.semantic;
+              return AlertDialog(
+              backgroundColor: dlgSem.surfaceCard,
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.modalRadius),
               title: Row(
-                children: const [
-                  Icon(Icons.shield_outlined, color: Color(0xFFDC2626), size: 24),
-                  SizedBox(width: 8),
+                children: [
+                  Icon(Icons.shield_outlined, color: dlgSem.emergencyCrimson, size: 24),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Comentario no admitido',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: dlgSem.textPrimary),
                     ),
                   ),
                 ],
@@ -1451,22 +1834,20 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       fontSize: 14,
                       height: 1.4,
                       fontWeight: FontWeight.w600,
-                      color: Theme.of(ctx).brightness == Brightness.dark
-                          ? Colors.white
-                          : const Color(0xFF334155),
+                      color: dlgSem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFECACA)),
+                      color: dlgSem.emergencyCrimson.withValues(alpha: 0.08),
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: dlgSem.emergencyCrimson.withValues(alpha: 0.35)),
                     ),
-                    child: const Text(
-                      'Norma Comunitaria: No se permiten insultos, palabras soeces ni ofensas hacia la víctima o familias.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF991B1B)),
+                    child: Text(
+                      'Norma Comunitaria: No se permiten insultos, revictimización, especulaciones ofensivas ni juicios morales hacia la persona desaparecida o sus familiares.',
+                      style: TextStyle(fontSize: 12, color: dlgSem.emergencyCrimson),
                     ),
                   ),
                 ],
@@ -1480,13 +1861,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   ),
                 ),
               ],
-            ),
+            );
+            },
           );
         }
         return;
       }
 
       // 5. Verificación de advertencia legal única (Art. 368 Código Penal)
+      if (!mounted) return;
       final acceptedLegal = await LegalDisclaimerDialog.checkAndShow(
         context,
         phoneNumber: phoneNumber,
@@ -1509,7 +1892,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         'unidad_a_cargo': widget.desaparecido.unidadACargo ?? 'Línea 114 de Ayuda',
       };
 
-      await FirebaseFirestore.instance
+      final commentRef = await FirebaseFirestore.instance
           .collection('desaparecidos')
           .doc(widget.desaparecido.id)
           .collection('comments')
@@ -1519,24 +1902,31 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             onTimeout: () => throw Exception('Timeout al guardar comentario'),
           );
 
+      if (widget.desaparecido.id != null) {
+        AppEventBus().fire(PistaAportadaEvent(
+          caseId: widget.desaparecido.id!,
+          pistaId: commentRef.id,
+        ));
+      }
+
       _commentController.clear();
       _hasCommentInput = false;
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Row(
-              children: const [
-                Icon(Icons.auto_awesome_rounded, color: Color(0xFF10B981), size: 20),
+            content: const Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, color: AppColors.goldLight, size: 20),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text('Comentario verificado por IA y publicado.'),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF0F172A),
+            backgroundColor: context.semantic.brandNavy,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
           ),
         );
 
@@ -1609,14 +1999,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     return Container(
       height: double.infinity,
       width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [const Color(0xFF1E293B), const Color(0xFF334155)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+      decoration: const BoxDecoration(
+        gradient: AppColors.policeHeroGradient,
       ),
       child: Center(
         child: Padding(
@@ -1630,12 +2014,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isNotaAlerta
-                      ? const Color(0xFFDC2626).withValues(alpha: 0.2)
+                      ? AppColors.errorColor.withValues(alpha: 0.2)
                       : primaryColor.withValues(alpha: 0.2),
                   border: Border.all(
                     color: isNotaAlerta
-                        ? const Color(0xFFDC2626).withValues(alpha: 0.6)
-                        : primaryColor.withValues(alpha: 0.6),
+                        ? AppColors.errorColor.withValues(alpha: 0.65)
+                        : AppColors.goldSoftBorder,
                     width: 2.5,
                   ),
                 ),
@@ -1644,7 +2028,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ? const Icon(
                           Icons.article_rounded,
                           size: 34,
-                          color: Color(0xFFFCA5A5),
+                          color: AppColors.goldLight,
                         )
                       : Text(
                           inicial,
@@ -1661,6 +2045,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 isNotaAlerta ? 'AFICHE DE ALERTA' : '$nombre $apellidos',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -1674,9 +2059,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.tileRadius,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.15),
+                    color: AppColors.goldSoftBorder,
                   ),
                 ),
                 child: Row(
@@ -1685,7 +2070,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     Icon(
                       Icons.shield_rounded,
                       size: 14,
-                      color: isNotaAlerta ? const Color(0xFFF87171) : Colors.amber,
+                      color: isNotaAlerta ? AppColors.errorColor : AppColors.accentColor,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -1733,7 +2118,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF090D1A) : const Color(0xFFF1F5F9),
+        backgroundColor: context.semantic.canvasBg,
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
@@ -1745,6 +2130,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               ? (strings.isQuechua ? 'Tarisqa Runa' : 'Persona Encontrada')
               : (strings.isQuechua ? 'Chinkasqa Runa' : 'Alerta de Búsqueda'),
           style: const TextStyle(
+            fontFamily: AppTheme.displayFontFamily,
             fontWeight: FontWeight.w900,
             color: Colors.white,
             fontSize: 18,
@@ -1756,7 +2142,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           decoration: BoxDecoration(
             gradient: isFound
                 ? const LinearGradient(
-                    colors: [Color(0xFF047857), Color(0xFF10B981)],
+                    colors: [AppColors.sidebarTop, AppColors.successColor],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
@@ -1769,7 +2155,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               icon: Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.share_rounded, color: Colors.white, size: 18),
@@ -1840,7 +2226,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 }
 
   // ========================================================
-  // 1. HERO FOTOGRÁFICO COMPACTO CON SELECTOR RÁPIDO
+  // 1. HERO FOTOGRÁFICO INTELIGENTE (ROSTRO HD + AFICHE OFICIAL PNP)
   // ========================================================
   Widget _buildCompactPhotoHero(
     bool isFound,
@@ -1850,69 +2236,91 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     final bool hasFoto = widget.desaparecido.fotoUrl != null &&
         widget.desaparecido.fotoUrl!.trim().isNotEmpty;
     final String? fichaRaw = widget.desaparecido.imagenFichaUrl?.trim();
-    final bool hasFicha = fichaRaw != null &&
+    final bool isNotaAlertaReal = fichaRaw != null &&
         fichaRaw.isNotEmpty &&
-        fichaRaw != widget.desaparecido.fotoUrl &&
+        fichaRaw != widget.desaparecido.fotoUrl?.trim() &&
         !fichaRaw.contains('/archivos/sistema_denuncias/imagenes/') &&
         !fichaRaw.contains('/archivos/fotos_desaparecidos/');
+    final bool hasFicha = isNotaAlertaReal;
+    final String? hdPortraitFallback = (!hasFicha &&
+            fichaRaw != null &&
+            fichaRaw.contains('/archivos/sistema_denuncias/imagenes/'))
+        ? fichaRaw
+        : null;
 
     if (!hasFoto && !hasFicha) {
       return Container(
-        height: 220,
+        height: 330,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withOpacity(0.12)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         ),
         clipBehavior: Clip.antiAlias,
-        child: _buildAficheMockupSlide(isDark, primaryColor),
+        child: _buildDynamicAficheSlide(isFound, isDark, primaryColor),
       );
     }
 
-    final int slideCount = 2; // Siempre permite alternar entre Rostro y Afiche (Oficial o Mockup 3D)
+    // Configuración dinámica e inteligente de pestañas (NUNCA mostrar "Sin Foto")
+    final String tab0Label = hasFoto
+        ? 'Fotografía'
+        : (hasFicha ? 'Ficha de Referencia' : 'Información de Búsqueda');
+    final IconData tab0Icon = hasFoto
+        ? Icons.face_rounded
+        : (hasFicha ? Icons.assignment_turned_in_rounded : Icons.info_outline_rounded);
 
+    final String tab1Label = hasFoto
+        ? (hasFicha
+            ? (widget.desaparecido.isAlertaAmber ? 'Afiche AMBER' : 'Ficha Pública')
+            : 'Afiche Digital QR')
+        : 'Afiche Digital QR';
+    final IconData tab1Icon = (hasFoto && hasFicha)
+        ? (widget.desaparecido.isAlertaAmber ? Icons.campaign_rounded : Icons.assignment_rounded)
+        : Icons.qr_code_2_rounded;
+
+    final bool showingZoomableMedia =
+        (_currentPage == 0 && (hasFoto || hasFicha)) || (_currentPage == 1 && hasFicha);
+
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1. Selector Superior de Pestañas (Totalmente fuera de la imagen, no tapa nada)
-        if (slideCount > 1)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildImagePillTab(
-                    index: 0,
-                    icon: hasFoto ? Icons.face_rounded : Icons.person_off_rounded,
-                    label: hasFoto ? 'Fotografía' : 'Sin Foto',
-                    isSelected: _currentPage == 0,
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _buildImagePillTab(
-                    index: 1,
-                    icon: widget.desaparecido.isAlertaAmber ? Icons.campaign_rounded : Icons.assignment_rounded,
-                    label: widget.desaparecido.isAlertaAmber ? 'Afiche AMBER PNP' : 'Afiche de Alerta',
-                    isSelected: _currentPage == 1,
-                    isDark: isDark,
-                  ),
-                ),
-              ],
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: sem.surfaceSubtle,
+            borderRadius: AppRadii.tileRadius,
+            border: Border.all(
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
           ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildImagePillTab(
+                  index: 0,
+                  icon: tab0Icon,
+                  label: tab0Label,
+                  isSelected: _currentPage == 0,
+                  isDark: isDark,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: _buildImagePillTab(
+                  index: 1,
+                  icon: tab1Icon,
+                  label: tab1Label,
+                  isSelected: _currentPage == 1,
+                  isDark: isDark,
+                ),
+              ),
+            ],
+          ),
+        ),
 
-        // 2. Contenedor de Imagen 100% LIMPIO (Tap en cualquier parte agranda, Swipe horizontal alterna)
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _openCurrentSlideFullScreen,
@@ -1928,68 +2336,69 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           child: Container(
             height: 330,
             decoration: BoxDecoration(
-              color: _currentPage == 1 ? Colors.white : const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(20),
+              color: _currentPage == 1 && hasFicha ? Colors.white : AppColors.sidebarTop,
+              borderRadius: AppRadii.heroRadius,
               border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.18) : const Color(0xFFCBD5E1),
-                width: 1.5,
+                color: sem.borderHairline,
+                width: AppBorders.hairline,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.12),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              boxShadow: AppShadows.card(isDark: isDark),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(19),
+              borderRadius: AppRadii.heroRadius,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Slide Activo Dinámico (Garantiza que la foto NO se superponga ni filtre en Web cuando se selecciona Afiche)
+                  // Slide Activo Dinámico (Jamás muestra mockups con datos ajenos)
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: KeyedSubtree(
                       key: ValueKey<int>(_currentPage),
                       child: _currentPage == 0
                           ? (hasFoto
-                              ? _buildPhotoHeroSlide(widget.desaparecido.fotoUrl!, isDark, primaryColor)
-                              : _buildNoPhotoAvailableSlide(isDark))
-                          : (hasFicha
+                              ? _buildPhotoHeroSlide(
+                                  widget.desaparecido.fotoUrl!,
+                                  isDark,
+                                  primaryColor,
+                                  fallbackUrl: hdPortraitFallback,
+                                )
+                              : (hasFicha
+                                  ? _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor)
+                                  : _buildDynamicAficheSlide(isFound, isDark, primaryColor)))
+                          : ((hasFoto && hasFicha)
                               ? _buildFichaHeroSlide(widget.desaparecido.imagenFichaUrl!, isDark, primaryColor)
-                              : _buildAficheMockupSlide(isDark, primaryColor)),
+                              : _buildDynamicAficheSlide(isFound, isDark, primaryColor)),
                     ),
                   ),
 
-                  // Botón flotante inferior para indicar acción de agrandar
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.65),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white24, width: 0.8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.fullscreen_rounded, color: Colors.white, size: 14),
-                          SizedBox(width: 3),
-                          Text(
-                            'Toca para agrandar',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                  if (showingZoomableMedia)
+                    Positioned(
+                      bottom: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white24, width: 0.8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.fullscreen_rounded, color: Colors.white, size: 14),
+                            SizedBox(width: 3),
+                            Text(
+                              'Toca para agrandar',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -2000,12 +2409,31 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   }
 
   void _openCurrentSlideFullScreen() {
+    final bool hasFoto = widget.desaparecido.fotoUrl != null &&
+        widget.desaparecido.fotoUrl!.trim().isNotEmpty;
     final String? fichaRaw = widget.desaparecido.imagenFichaUrl?.trim();
     final bool hasFicha = fichaRaw != null &&
         fichaRaw.isNotEmpty &&
-        fichaRaw != widget.desaparecido.fotoUrl &&
+        fichaRaw != widget.desaparecido.fotoUrl?.trim() &&
         !fichaRaw.contains('/archivos/sistema_denuncias/imagenes/') &&
         !fichaRaw.contains('/archivos/fotos_desaparecidos/');
+
+    // Si no tiene foto de rostro pero sí tiene ficha policial, el slide 0 es la ficha
+    if (!hasFoto && hasFicha) {
+      if (_currentPage == 0) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FullScreenImageScreen(
+              imageUrl: widget.desaparecido.imagenFichaUrl!,
+            ),
+          ),
+        );
+      } else {
+        _shareDetails();
+      }
+      return;
+    }
 
     if (_currentPage == 1 && !hasFicha) {
       _shareDetails();
@@ -2017,7 +2445,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
     if (_currentPage == 0) {
       targetImg = widget.desaparecido.fotoUrl;
-      fallbackImg = widget.desaparecido.imagenFichaUrl;
+      fallbackImg = (fichaRaw != null && fichaRaw.isNotEmpty) ? fichaRaw : null;
     } else {
       targetImg = widget.desaparecido.imagenFichaUrl;
       fallbackImg = widget.desaparecido.fotoUrl;
@@ -2036,183 +2464,126 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     }
   }
 
-  /// Slide interactivo con mockup 3D de alta definición del afiche digital
-  Widget _buildAficheMockupSlide(bool isDark, MaterialColor primaryColor) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+  /// Slide dinámico personalizado con los datos REALES de esta persona desaparecida
+  /// (reemplaza por completo el antiguo mockup estático con nombres ajenos).
+  Widget _buildDynamicAficheSlide(
+    bool isFound,
+    bool isDark,
+    MaterialColor primaryColor,
+  ) {
+    return DynamicAficheCard(
+      desaparecido: widget.desaparecido,
+      locationLabel: _formatLocation(),
+      ageYears: widget.desaparecido.fechaNacimiento != null
+          ? _calcularEdad(widget.desaparecido.fechaNacimiento!)
+          : null,
       onTap: _shareDetails,
-      child: Container(
-        width: double.infinity,
-        height: double.infinity,
-        color: const Color(0xFF0F172A),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              AppAssets.mockupAficheDigital,
-              fit: BoxFit.cover,
-            ),
-            Positioned(
-              bottom: 10,
-              left: 10,
-              right: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    );
+  }
+
+  /// Tarjeta / Banner institucional para difusión rápida con enlace y QR real
+  Widget _buildAficheDigitalBanner(bool isDark) {
+    final fullName = '${widget.desaparecido.nombres} ${widget.desaparecido.apellidos}'.trim().toUpperCase();
+    return Container(
+      decoration: BoxDecoration(
+        gradient: AppColors.policeCardGradient,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _shareDetails,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.82),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white24, width: 0.8),
+                  color: AppColors.accentColor.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.buttonRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: const Icon(Icons.qr_code_2_rounded, color: AppColors.accentColor, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 14),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Afiche Digital Oficial 3D • Toca para compartir',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const Text(
+                      'DIFUSIÓN SOLIDARIA CON ENLACE Y QR',
+                      style: TextStyle(
+                        color: AppColors.accentColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Compartir alerta ciudadana de $fullName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Tarjeta / Banner interactivo del Afiche Digital Oficial 3D para difusión en redes
-  Widget _buildAficheDigitalBanner(bool isDark) {
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: _shareDetails,
-        child: Stack(
-          children: [
-            SizedBox(
-              height: 120,
-              width: double.infinity,
-              child: Image.asset(
-                AppAssets.mockupAficheDigital,
-                fit: BoxFit.cover,
-              ),
-            ),
-            Positioned.fill(
-              child: Container(
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.82),
-                    ],
-                  ),
+                  color: AppColors.accentColor,
+                  borderRadius: AppRadii.buttonRadius,
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Compartir',
+                      style: TextStyle(
+                        color: AppColors.obsidianNavy,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(width: 4),
+                    Icon(Icons.arrow_forward_ios_rounded, color: AppColors.obsidianNavy, size: 10),
+                  ],
                 ),
               ),
-            ),
-            Positioned(
-              bottom: 10,
-              left: 12,
-              right: 12,
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.qr_code_2_rounded, color: Colors.white, size: 14),
-                        SizedBox(width: 4),
-                        Text(
-                          'AFICHE 3D',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Afiche de Búsqueda con QR activo • Difusión urgente',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white54, width: 0.8),
-                    ),
-                    child: const Row(
-                      children: [
-                        Text(
-                          'Compartir',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 10),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPhotoHeroSlide(String photoUrl, bool isDark, MaterialColor primaryColor) {
+  Widget _buildPhotoHeroSlide(
+    String photoUrl,
+    bool isDark,
+    MaterialColor primaryColor, {
+    String? fallbackUrl,
+  }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _openCurrentSlideFullScreen,
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        color: const Color(0xFF0F172A),
+        color: AppColors.sidebarTop,
         child: AppCachedImage(
           imageUrl: photoUrl,
+          fallbackImageUrl: fallbackUrl,
           fit: BoxFit.cover,
           memCacheWidth: 1000,
           memCacheHeight: 1200,
@@ -2249,66 +2620,6 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     );
   }
 
-  Widget _buildNoPhotoAvailableSlide(bool isDark) {
-    return Container(
-      color: const Color(0xFF0F172A),
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.no_accounts_rounded,
-              size: 44,
-              color: Colors.white60,
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Fotografía no provista en la denuncia',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'El registro cuenta con datos descriptivos pero sin fotografía de rostro adjunta.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 11.5,
-            ),
-          ),
-          const SizedBox(height: 10),
-          ElevatedButton.icon(
-            onPressed: () {
-              setState(() {
-                _currentPage = 1;
-              });
-            },
-            icon: const Icon(Icons.assignment_turned_in_rounded, size: 14, color: Colors.white),
-            label: const Text(
-              'Ver Afiche de Alerta',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildImagePillTab({
     required int index,
     required IconData icon,
@@ -2316,29 +2627,22 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     required bool isSelected,
     required bool isDark,
   }) {
+    final sem = context.semantic;
     return InkWell(
       onTap: () {
         setState(() {
           _currentPage = index;
         });
       },
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: AppRadii.buttonRadius,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: AppDurations.fast,
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? const Color(0xFF0284C7) : const Color(0xFF0C4A6E))
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
+          color: isSelected ? sem.brandNavy : Colors.transparent,
+          borderRadius: AppRadii.buttonRadius,
+          border: isSelected
+              ? Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline)
               : null,
         ),
         child: Row(
@@ -2348,17 +2652,13 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             Icon(
               icon,
               size: 14,
-              color: isSelected
-                  ? Colors.white
-                  : (isDark ? Colors.white60 : const Color(0xFF475569)),
+              color: isSelected ? AppColors.goldLight : sem.textSecondary,
             ),
             const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
-                color: isSelected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                color: isSelected ? Colors.white : sem.textSecondary,
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
               ),
@@ -2377,6 +2677,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     MaterialColor primaryColor,
     AppStrings strings,
   ) {
+    final sem = context.semantic;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final String nombreCompleto =
         '${widget.desaparecido.nombres} ${widget.desaparecido.apellidos}'.trim();
     final String ubicacion = [
@@ -2393,30 +2695,26 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     final String senas = widget.desaparecido.detallesAdicionales?.trim() ?? '';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Badges de Estado Oficial PNP (DESAPARECIDO / ENCONTRADO y Fase Crítica)
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                 decoration: BoxDecoration(
-                  color: isFound ? const Color(0xFF10B981) : const Color(0xFFDC2626),
-                  borderRadius: BorderRadius.circular(20),
+                  color: isFound ? sem.foundEmerald : sem.emergencyCrimson,
+                  borderRadius: AppRadii.pillRadius,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2438,23 +2736,22 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               if (widget.desaparecido.fechaDesaparicion != null &&
                   DateTime.now().difference(widget.desaparecido.fechaDesaparicion!).inHours >= 0 &&
                   DateTime.now().difference(widget.desaparecido.fechaDesaparicion!).inHours < 72 &&
-                  !isFound) ...[
-                const SizedBox(width: 6),
+                  !isFound)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B),
-                    borderRadius: BorderRadius.circular(20),
+                    color: AppColors.accentColor,
+                    borderRadius: AppRadii.pillRadius,
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.timer_rounded, color: Colors.black, size: 12),
+                      Icon(Icons.timer_rounded, color: AppColors.obsidianNavy, size: 12),
                       SizedBox(width: 3),
                       Text(
                         '< 72H CRÍTICO',
                         style: TextStyle(
-                          color: Colors.black,
+                          color: AppColors.obsidianNavy,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2462,24 +2759,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     ],
                   ),
                 ),
-              ],
-              const SizedBox(width: 6),
-              // Distintivo Oficial: Alerta AMBER (D.L. 1428) o Nota de Alerta Policial
               if (widget.desaparecido.isAlertaAmber)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    gradient: AppColors.loginGoldButtonGradient,
+                    borderRadius: AppRadii.pillRadius,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2489,7 +2774,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       const Text(
                         'ALERTA AMBER (D.L. 1428)',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppColors.obsidianNavy,
                           fontSize: 9.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.4,
@@ -2502,9 +2787,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.6), width: 0.8),
+                    color: sem.brandNavy,
+                    borderRadius: AppRadii.pillRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder, width: 0.8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2512,7 +2797,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       Image.asset(AppAssets.badgeVerificadoOficial, width: 12, height: 12),
                       const SizedBox(width: 4),
                       Text(
-                        widget.desaparecido.isMenor ? 'NOTA DE ALERTA MENOR' : 'NOTA DE ALERTA POLICIAL',
+                        widget.desaparecido.isMenor ? 'ALERTA DE MENOR' : 'FICHA DE BÚSQUEDA',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 9.5,
@@ -2527,16 +2812,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           ),
           const SizedBox(height: 12),
 
-          // Banner de Emergencia Alerta AMBER oficial (D.L. 1428)
           if (widget.desaparecido.isAlertaAmber) ...[
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+                color: sem.execNoteBg,
+                borderRadius: AppRadii.tileRadius,
+                border: Border.all(color: sem.emergencyCrimson.withValues(alpha: 0.45), width: 1.2),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2545,11 +2829,11 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     children: [
                       Image.asset(AppAssets.badgeAmberAlert, width: 22, height: 22),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'DIFUSIÓN MASIVA DE EMERGENCIA (D.L. N° 1428)',
                           style: TextStyle(
-                            color: Color(0xFF92400E),
+                            color: sem.emergencyCrimson,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.5,
@@ -2559,10 +2843,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                     ],
                   ),
                   const SizedBox(height: 5),
-                  const Text(
-                    'Alerta oficial de máxima prioridad por desaparición de niña, niño, adolescente o mujer en riesgo inminente según el Sistema Nacional de Búsqueda PNP.',
+                  Text(
+                    'Alerta solidaria de máxima prioridad por desaparición de niña, niño, adolescente o mujer en riesgo (referencia D.L. N° 1428).',
                     style: TextStyle(
-                      color: Color(0xFF78350F),
+                      color: sem.textSecondary,
                       fontSize: 11,
                       height: 1.3,
                     ),
@@ -2572,17 +2856,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             ),
           ],
 
-          // Nombre y Edad
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Text(
                   nombreCompleto,
-                  style: const TextStyle(
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF0F172A),
+                    color: sem.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -2591,16 +2875,16 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    color: sem.surfaceSubtle,
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: sem.borderHairline),
                   ),
                   child: Text(
                     '${widget.desaparecido.edadCalculada} años',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 12.5,
-                      color: Color(0xFF334155),
+                      color: sem.textPrimary,
                     ),
                   ),
                 ),
@@ -2608,45 +2892,48 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           ),
           const SizedBox(height: 8),
 
-          // Pills Rápidas (Ubicación, Fecha, Comisaría)
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: [
               if (ubicacion.isNotEmpty)
-                _buildCompactPill(Icons.location_on_rounded, ubicacion, const Color(0xFF0284C7)),
+                _buildCompactPill(Icons.location_on_rounded, ubicacion, sem.actionPrimary),
               if (fechaStr.isNotEmpty)
-                _buildCompactPill(Icons.calendar_today_rounded, 'Desap: $fechaStr', const Color(0xFF64748B)),
+                _buildCompactPill(Icons.calendar_today_rounded, 'Desap: $fechaStr', sem.textSecondary),
               _buildCompactPill(
                 Icons.local_police_rounded,
-                _comisariaInfo?.nombreOficial ?? _obtenerNombreComisariaTerritorialFallback(),
-                const Color(0xFF0F766E),
+                _comisariaInfo?.nombreOficial ??
+                    CaseComisariaCard.resolveTerritorialFallback(widget.desaparecido),
+                sem.brandNavy,
               ),
             ],
           ),
 
-          // Señas Particulares y Vestimenta (Resaltadas y Compactas)
           if (senas.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                color: sem.execNoteBg,
+                borderRadius: AppRadii.tileRadius,
+                border: Border.all(color: sem.execNoteBorder),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.accessibility_new_rounded, size: 16, color: Color(0xFFD97706)),
+                  Icon(
+                    Icons.accessibility_new_rounded,
+                    size: 16,
+                    color: sem.eyebrowGold,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'SEÑAS / VESTIMENTA: $senas',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF92400E),
+                        color: sem.textPrimary,
                         height: 1.3,
                       ),
                       maxLines: 3,
@@ -2658,11 +2945,10 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
             ),
           ],
 
-          // Acordeón Plegable de Datos Policiales Oficiales
           const SizedBox(height: 8),
           InkWell(
             onTap: () => setState(() => _showDetailedInfo = !_showDetailedInfo),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadii.buttonRadius,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
@@ -2670,17 +2956,17 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   Icon(
                     _showDetailedInfo ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: const Color(0xFF2563EB),
+                    color: sem.actionPrimary,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     _showDetailedInfo
                         ? 'Ocultar datos de jurisdicción'
                         : '📋 Ver datos de comisaría y auxilio',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF2563EB),
+                      color: sem.actionPrimary,
                     ),
                   ),
                 ],
@@ -2689,7 +2975,13 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           ),
           if (_showDetailedInfo) ...[
             const SizedBox(height: 6),
-            _buildComisariaCard(primaryColor),
+            CaseComisariaCard(
+              desaparecido: widget.desaparecido,
+              comisariaInfo: _comisariaInfo,
+              isLoadingComisaria: _isLoadingComisaria,
+              onCallComisaria: _callComisariaDirecto,
+              onOpenDirectorio: _openAgendaPolicial,
+            ),
           ],
         ],
       ),
@@ -2700,9 +2992,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        color: color.withValues(alpha: 0.08),
+        borderRadius: AppRadii.buttonRadius,
+        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2730,9 +3022,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   // 3. BARRA DE ACCIÓN RÁPIDA (APORTE DE PISTAS + BOTONES)
   // ========================================================
   Widget _buildCompactActionStrip(AppStrings strings) {
+    final sem = context.semantic;
     return Row(
       children: [
-        // Botón Principal Destacado: Aportar Pista Confidencial
         Expanded(
           child: ElevatedButton.icon(
             onPressed: _showReportSightingModal,
@@ -2746,39 +3038,34 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 letterSpacing: 0.4,
               ),
             ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0F766E),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 2,
+            style: AppButtonStyles.primaryButtonStyle.copyWith(
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(vertical: 13),
+              ),
             ),
           ),
         ),
         const SizedBox(width: 8),
 
-        // Botón Rápido: Compartir en WhatsApp/Redes
         _buildCircleActionButton(
           icon: Icons.share_rounded,
-          color: const Color(0xFF0284C7),
+          color: sem.actionPrimary,
           tooltip: 'Compartir',
           onTap: _shareDetails,
         ),
         const SizedBox(width: 6),
 
-        // Botón Rápido: Llamar a la Comisaría a cargo
         _buildCircleActionButton(
           icon: Icons.phone_in_talk_rounded,
-          color: const Color(0xFF059669),
+          color: sem.foundEmerald,
           tooltip: 'Llamar a la Comisaría',
           onTap: _callComisariaDirecto,
         ),
         const SizedBox(width: 6),
 
-        // Botón Rápido: Ver Mapa de Comisarías
         _buildCircleActionButton(
           icon: Icons.map_rounded,
-          color: const Color(0xFF6366F1),
+          color: sem.brandNavy,
           tooltip: 'Ver en Mapa',
           onTap: _openComisariaFinder,
         ),
@@ -2792,27 +3079,23 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
     required String tooltip,
     required VoidCallback onTap,
   }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Tooltip(
       message: tooltip,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppRadii.tileRadius,
           child: Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withOpacity(0.3), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: sem.surfaceCard,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+              boxShadow: AppShadows.card(isDark: isDark),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
@@ -2825,35 +3108,29 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   // 4. FEED DE PISTAS Y COMENTARIOS COMUNITARIOS
   // ========================================================
   Widget _buildCompactCommentsSection(AppStrings strings) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header de la Sección
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0284C7), Color(0xFF4F46E5)],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: AppColors.policeCardGradient,
+                  borderRadius: AppRadii.buttonRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                 ),
-                child: const Icon(Icons.forum_rounded, color: Colors.white, size: 17),
+                child: const Icon(Icons.forum_rounded, color: AppColors.goldLight, size: 17),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2862,15 +3139,16 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   children: [
                     Text(
                       'Pistas y Colaboración (${_comments.length})',
-                      style: const TextStyle(
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0F172A),
+                        color: sem.textPrimary,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Escribe pistas sobre su paradero o mensajes de aliento',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 11.5, color: sem.textSecondary),
                     ),
                   ],
                 ),
@@ -2878,21 +3156,21 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF6EE7B7)),
+                  color: sem.foundEmerald.withValues(alpha: 0.12),
+                  borderRadius: AppRadii.badgeRadius,
+                  border: Border.all(color: sem.foundEmerald.withValues(alpha: 0.4)),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.bolt_rounded, size: 12, color: Color(0xFF059669)),
-                    SizedBox(width: 2),
+                    Icon(Icons.bolt_rounded, size: 12, color: sem.foundEmerald),
+                    const SizedBox(width: 2),
                     Text(
                       'En vivo',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF059669),
+                        color: sem.foundEmerald,
                       ),
                     ),
                   ],
@@ -2902,40 +3180,40 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           ),
           const SizedBox(height: 14),
 
-          // Lista de Comentarios o Empty State
           if (_comments.isEmpty)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: sem.surfaceSubtle,
+                borderRadius: AppRadii.tileRadius,
+                border: Border.all(color: sem.borderHairline),
               ),
               child: Center(
                 child: Column(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE2E8F0),
+                      decoration: BoxDecoration(
+                        color: sem.surfaceCard,
                         shape: BoxShape.circle,
+                        border: Border.all(color: sem.borderHairline),
                       ),
-                      child: const Icon(Icons.volunteer_activism_rounded, color: Color(0xFF64748B), size: 28),
+                      child: Icon(Icons.volunteer_activism_rounded, color: sem.textMuted, size: 28),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       '¡Sé el primero en aportar una pista!',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1E293B),
+                        color: sem.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Si viste a esta persona o tienes datos sobre su vestimenta, escribe abajo. Tu pista es confidencial y segura.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.35),
+                      style: TextStyle(fontSize: 12, color: sem.textSecondary, height: 1.35),
                     ),
                   ],
                 ),
@@ -2951,16 +3229,35 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                 final comment = _comments[index];
                 final data = comment.data() as Map<String, dynamic>;
 
+                final isOwn = currentUser != null && data['userId'] == currentUser.uid;
+                final authorUid = (data['userId'] ?? '').toString();
+                final authorName = (data['userName'] ?? 'Ciudadano').toString();
+                final text = (data['text'] ?? '').toString();
+
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: CommentBubble(
-                    text: data['text'] ?? '',
+                    text: text,
                     timestamp: data['timestamp'] as Timestamp?,
                     phoneNumber: data['phoneNumber'] ?? '',
-                    userId: data['userId'] ?? '',
-                    isCurrentUser: currentUser != null && data['userId'] == currentUser.uid,
+                    userId: authorUid,
+                    isCurrentUser: isOwn,
                     userName: data['userName'] as String?,
                     estadoModeracion: data['estado_moderacion'] as String?,
+                    onReportComment: isOwn
+                        ? null
+                        : () => _confirmReportComment(
+                              commentId: comment.id,
+                              authorUserId: authorUid,
+                              authorUserName: authorName,
+                              commentText: text,
+                            ),
+                    onBlockUser: (isOwn || authorUid.isEmpty)
+                        ? null
+                        : () => _confirmBlockUser(
+                              authorUserId: authorUid,
+                              authorUserName: authorName,
+                            ),
                   ),
                 );
               },
@@ -2974,31 +3271,26 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
   // 5. CAJA DE COMENTARIOS FLOTANTE FIJA
   // ========================================================
   Widget _buildCompactBottomCommentBar(BuildContext context, bool isDark) {
+    final sem = context.semantic;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadii.modal)),
+          child: AdaptiveBackdropFilter(
+            sigmaX: 14,
+            sigmaY: 14,
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A).withOpacity(0.94) : Colors.white.withOpacity(0.96),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                color: sem.topbarBg.withValues(alpha: 0.96),
                 border: Border(
                   top: BorderSide(
-                    color: isDark ? Colors.white.withOpacity(0.12) : const Color(0xFFE2E8F0),
-                    width: 1.2,
+                    color: sem.topbarBorder,
+                    width: AppBorders.hairline,
                   ),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 18,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
+                boxShadow: AppShadows.bottomBar(isDark: isDark),
               ),
               child: SafeArea(
                 top: false,
@@ -3006,9 +3298,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (SpectatorModeService.isSpectator)
-                      _buildSpectatorCommentBanner(context)
+                      const CaseSpectatorBanner()
                     else ...[
-                      // Chips de Respuesta Rápida
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
@@ -3024,25 +3315,14 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                       const SizedBox(height: 8),
 
-                      // Campo de Texto Compacto y Nítido
                       Container(
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          borderRadius: BorderRadius.circular(18),
+                          color: sem.surfaceCard,
+                          borderRadius: AppRadii.heroRadius,
                           border: Border.all(
-                            color: _hasCommentInput
-                                ? const Color(0xFF0284C7)
-                                : (isDark ? Colors.white.withOpacity(0.15) : const Color(0xFFCBD5E1)),
-                            width: _hasCommentInput ? 1.8 : 1.2,
+                            color: _hasCommentInput ? sem.inputFocusBorder : sem.inputBorder,
+                            width: _hasCommentInput ? AppBorders.focus : AppBorders.hairline,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _hasCommentInput
-                                  ? const Color(0xFF0284C7).withOpacity(0.12)
-                                  : Colors.black.withOpacity(0.02),
-                              blurRadius: 8,
-                            ),
-                          ],
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -3051,9 +3331,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                               padding: const EdgeInsets.only(left: 12, bottom: 11),
                               child: Icon(
                                 Icons.chat_bubble_outline_rounded,
-                                color: _hasCommentInput
-                                    ? const Color(0xFF0284C7)
-                                    : const Color(0xFF94A3B8),
+                                color: _hasCommentInput ? sem.actionPrimary : sem.textMuted,
                                 size: 19,
                               ),
                             ),
@@ -3061,23 +3339,23 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                               child: TextField(
                                 controller: _commentController,
                                 enabled: !_isSubmittingComment,
-                                cursorColor: const Color(0xFF0284C7),
+                                cursorColor: sem.actionPrimary,
                                 keyboardType: TextInputType.multiline,
                                 minLines: 1,
                                 maxLines: 3,
                                 style: TextStyle(
                                   fontSize: 14.5,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  color: sem.textPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 decoration: InputDecoration(
                                   hintText: _isSubmittingComment
                                       ? 'Revisando con IA y enviando...'
                                       : 'Escribe tu pista o mensaje colaborativo...',
-                                  hintStyle: const TextStyle(
-                                    color: Color(0xFF94A3B8),
+                                  hintStyle: TextStyle(
+                                    color: sem.textMuted,
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w400,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                   border: InputBorder.none,
                                   contentPadding: const EdgeInsets.symmetric(
@@ -3093,26 +3371,23 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                 },
                               ),
                             ),
-                            // Botón de Envío
                             Padding(
                               padding: const EdgeInsets.all(5),
                               child: InkWell(
                                 onTap: (_isSubmittingComment || !_hasCommentInput)
                                     ? null
                                     : _submitComment,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: AppRadii.tileRadius,
                                 child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
+                                  duration: AppDurations.fast,
                                   width: 38,
                                   height: 38,
                                   decoration: BoxDecoration(
-                                    gradient: _hasCommentInput
-                                        ? const LinearGradient(
-                                            colors: [Color(0xFF0284C7), Color(0xFF2563EB)],
-                                          )
+                                    color: _hasCommentInput ? sem.brandNavy : sem.surfaceSubtle,
+                                    borderRadius: AppRadii.tileRadius,
+                                    border: _hasCommentInput
+                                        ? Border.all(color: AppColors.goldSoftBorder)
                                         : null,
-                                    color: _hasCommentInput ? null : const Color(0xFFE2E8F0),
-                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Center(
                                     child: _isSubmittingComment
@@ -3126,7 +3401,7 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                           )
                                         : Icon(
                                             Icons.send_rounded,
-                                            color: _hasCommentInput ? Colors.white : const Color(0xFF94A3B8),
+                                            color: _hasCommentInput ? AppColors.goldLight : sem.textMuted,
                                             size: 18,
                                           ),
                                   ),
@@ -3138,26 +3413,25 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                       ),
                       const SizedBox(height: 6),
 
-                      // Pill de Moderación y Privacidad
                       Row(
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFBBF7D0)),
+                              color: sem.foundEmerald.withValues(alpha: 0.10),
+                              borderRadius: AppRadii.badgeRadius,
+                              border: Border.all(color: sem.foundEmerald.withValues(alpha: 0.35)),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.auto_awesome, color: Color(0xFF16A34A), size: 10),
-                                SizedBox(width: 3),
+                                Icon(Icons.auto_awesome, color: sem.foundEmerald, size: 10),
+                                const SizedBox(width: 3),
                                 Text(
                                   'Asistente IA Activo',
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: Color(0xFF15803D),
+                                    color: sem.foundEmerald,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -3165,14 +3439,15 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Tu privacidad: solo tu primer nombre es público',
+                              'Privacidad protegida • Identidad reservada',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w500,
+                                color: sem.textSecondary,
+                                fontWeight: FontWeight.w600,
                               ),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -3191,12 +3466,13 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
   // Widget helper para chips interactivos de colaboración rápida
   Widget _buildQuickChip(String label, String insertText) {
+    final sem = context.semantic;
     return Padding(
       padding: const EdgeInsets.only(right: 8, bottom: 6),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadii.pillRadius,
           onTap: () {
             if (_commentController.text.trim().isEmpty) {
               _commentController.text = insertText;
@@ -3213,414 +3489,20 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+              color: sem.surfaceSubtle,
+              borderRadius: AppRadii.pillRadius,
+              border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
             ),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: sem.textPrimary,
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  // Widget para invitar a iniciar sesión o llamar a Línea 114 cuando está en Modo Espectador
-  Widget _buildSpectatorCommentBanner(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withOpacity(0.18),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0284C7).withOpacity(0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.visibility_rounded,
-                  color: Color(0xFF38BDF8),
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '¿Tienes pistas o información de este caso?',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Estás en Modo Espectador. Inicia sesión para aportar pistas o llama gratis a la Línea 114.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => SpectatorModeService.promptLogin(context),
-                  icon: const Icon(Icons.login_rounded, size: 16, color: Colors.white),
-                  label: const Text(
-                    'Acceder con Google',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final uri = Uri.parse('tel:114');
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri);
-                  }
-                },
-                icon: const Icon(Icons.phone_in_talk_rounded, size: 16, color: Color(0xFF10B981)),
-                label: const Text(
-                  'Línea 114',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF10B981)),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF10B981), width: 1.2),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-
-
-  String _obtenerNombreComisariaTerritorialFallback() {
-    final dist = widget.desaparecido.distrito;
-    final prov = widget.desaparecido.provincia;
-    final String distFallback = (dist != null && dist.trim().isNotEmpty)
-        ? 'COMISARÍA ${dist.trim().toUpperCase()}'
-        : ((prov != null && prov.trim().isNotEmpty)
-            ? 'COMISARÍA ${prov.trim().toUpperCase()}'
-            : 'Comisaría de la Jurisdicción');
-
-    final String rawUnidad = widget.desaparecido.unidadACargo ?? '';
-    final String uUp = rawUnidad.toUpperCase();
-    final bool esInvalida = rawUnidad.trim().isEmpty ||
-        uUp.contains('POLICÍA NACIONAL') ||
-        uUp.contains('POLICIA NACIONAL') ||
-        uUp.contains('DIVOPUS') ||
-        uUp.contains('DIVPOL') ||
-        uUp.contains('DIRITPTIM') ||
-        uUp.contains('DIVINTRAP') ||
-        uUp.contains('DIRCTPTIM') ||
-        uUp.contains('DEPINCRI') ||
-        uUp.contains('DIVINCRI') ||
-        uUp.contains('SECINCRI') ||
-        uUp.contains('DIVBUS') ||
-        uUp.contains('DIRINCRI') ||
-        uUp.contains('FAMILIA') ||
-        uUp.contains('TRANSITO') ||
-        uUp.contains('TRÁNSITO') ||
-        uUp.contains('VIAL') ||
-        uUp.contains('EMERGENCIA') ||
-        uUp.contains('OPERACIONES') ||
-        (uUp.contains('ROBO') && !uUp.contains('ALGARROBOS'));
-
-    return esInvalida ? distFallback : rawUnidad;
-  }
-
-  // 🏛️ Tarjeta institucional de la Comisaría a Cargo resuelta dinámicamente
-  Widget _buildComisariaCard(Color primaryColor) {
-    final strings = AppStrings.of(context);
-    final String nombreComisaria = _comisariaInfo?.nombreOficial ??
-        _obtenerNombreComisariaTerritorialFallback();
-
-    final bool tieneTel = _comisariaInfo != null && _comisariaInfo!.tieneTelefonoDirecto;
-    final String telefonoMostrar = tieneTel
-        ? _comisariaInfo!.telefono
-        : 'Línea 114 / Central 105';
-
-    final String? direccion = (_comisariaInfo != null && _comisariaInfo!.direccion.trim().isNotEmpty)
-        ? _comisariaInfo!.direccion
-        : null;
-
-    return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header institucional
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFF0F172A),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.local_police_rounded,
-                  color: Color(0xFF38BDF8),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    strings.isQuechua ? 'POLISIYA WASI KAMACHIQ' : 'COMISARÍA O JURISDICCIÓN',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ),
-                if (_isLoadingComisaria)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white70,
-                    ),
-                  )
-                else if (tieneTel)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF059669),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.verified, size: 11, color: Colors.white),
-                        SizedBox(width: 3),
-                        Text(
-                          'Directorio',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  nombreComisaria,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                // Teléfono
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: tieneTel ? const Color(0xFFECFDF5) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.phone_rounded,
-                        size: 16,
-                        color: tieneTel ? const Color(0xFF059669) : const Color(0xFF64748B),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            strings.isQuechua
-                                ? 'Kamachiqpa Tupanan'
-                                : (tieneTel ? 'Teléfono Directo de Guardia' : 'Contacto de Emergencia'),
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            telefonoMostrar,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: tieneTel ? const Color(0xFF047857) : const Color(0xFF334155),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                // Dirección si está disponible
-                if (direccion != null) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.location_on_rounded,
-                          size: 16,
-                          color: Color(0xFF2563EB),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              strings.isQuechua ? 'Tiyanan Maymi Kasqan' : 'Dirección Física',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              direccion,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF334155),
-                                height: 1.25,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 12),
-                // Acciones rápidas de la comisaría
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.phone_in_talk_rounded, size: 14, color: Colors.white),
-                        label: Text(
-                          strings.isQuechua
-                              ? (tieneTel ? 'Kumisariyaman qayay' : '114-man qayay')
-                              : (tieneTel ? 'Llamar a Comisaría' : 'Llamar Línea 114'),
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: tieneTel ? const Color(0xFF059669) : const Color(0xFFDC2626),
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          elevation: 1,
-                        ),
-                        onPressed: _callComisariaDirecto,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.menu_book_rounded, size: 14, color: Color(0xFF2563EB)),
-                        label: Text(
-                          strings.isQuechua ? 'Willakuyninpi qhaway' : 'Ver en Directorio',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        onPressed: _openAgendaPolicial,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

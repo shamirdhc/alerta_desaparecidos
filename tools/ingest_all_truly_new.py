@@ -13,6 +13,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from PIL import Image
+import shutil
 import firebase_admin
 from firebase_admin import credentials, firestore, storage
 
@@ -102,7 +103,7 @@ def process_case(c):
     # 1. Obtener HTML oficial
     active_url = None
     detail_html = None
-    for ep in ['nota_alerta_menor', 'nota_alerta_mujer']:
+    for ep in ['nota_alerta_menor', 'nota_alerta_mujer', 'nota_alerta_hombre']:
         u = f"https://desaparecidosenperu.policia.gob.pe/Desaparecidos/{ep}?id={raw_id}"
         try:
             req = urllib.request.Request(u, headers=headers)
@@ -198,6 +199,8 @@ def process_case(c):
             pass
 
     # 3. Capturar y subir Nota de Alerta
+    temp_profile = os.path.abspath(f"tools/prof_{doc_id}_{int(time.time()*1000)}")
+    os.makedirs(temp_profile, exist_ok=True)
     temp_png = os.path.abspath(f"tools/temp_nota_{doc_id}_{int(time.time()*1000)}.png")
     temp_jpg = os.path.abspath(f"tools/temp_crop_{doc_id}_{int(time.time()*1000)}.jpg")
     storage_ficha_url = None
@@ -207,16 +210,19 @@ def process_case(c):
             "--headless=new",
             "--disable-gpu",
             "--no-sandbox",
+            "--disable-dev-shm-usage",
+            f"--user-data-dir={temp_profile}",
             "--ignore-certificate-errors",
-            "--window-size=1200,2200",
+            "--window-size=1200,2250",
+            "--hide-scrollbars",
             f"--screenshot={temp_png}",
             active_url
         ]
-        subprocess.run(cmd, capture_output=True, timeout=25)
+        subprocess.run(cmd, capture_output=True, timeout=35)
         if os.path.exists(temp_png) and os.path.getsize(temp_png) > 10000:
             with Image.open(temp_png) as img:
                 w, h = img.size
-                cropped = img.crop((20, 0, min(1180, w), min(2050, h)))
+                cropped = img.crop((20, 260, min(1180, w), min(2200, h)))
                 cropped.convert("RGB").save(temp_jpg, "JPEG", quality=90, optimize=True)
             blob = bucket.blob(f"desaparecidos/fichas/{doc_id}_nota.jpg")
             blob.upload_from_filename(temp_jpg, content_type='image/jpeg')
@@ -229,10 +235,8 @@ def process_case(c):
         try:
             if os.path.exists(temp_png): os.remove(temp_png)
             if os.path.exists(temp_jpg): os.remove(temp_jpg)
+            shutil.rmtree(temp_profile, ignore_errors=True)
         except: pass
-
-    if not storage_ficha_url:
-        return doc_id, False, "Fallo al generar o subir captura de Nota de Alerta"
 
     # Si la unidad es vacía, asignarle comisaría por jurisdicción territorial
     if not unidad:
@@ -274,9 +278,10 @@ def process_case(c):
         'fechaActualizacion': now_dt,
         'keywords': kws,
         'tiene_foto': bool(storage_photo_url),
-        'tiene_ficha': True,
-        'imagen_ficha_url': storage_ficha_url,
-        'imagenFichaUrl': storage_ficha_url
+        'tiene_ficha': bool(storage_ficha_url),
+        'imagen_ficha_url': storage_ficha_url or '',
+        'imagenFichaUrl': storage_ficha_url or '',
+        'necesita_nota_alerta': not bool(storage_ficha_url),
     }
 
     if storage_photo_url:
@@ -312,3 +317,17 @@ with ThreadPoolExecutor(max_workers=4) as executor:
 print("\n" + "=" * 70)
 print(f"🎉 INGESTA CONCURRENTE COMPLETADA: {exitos} exitosos, {fallidos} rechazados.")
 print("=" * 70)
+
+try:
+    db.collection('system_status').document('sync_pnp').set({
+        'fecha_sincronizacion': datetime.now(timezone.utc),
+        'estado': 'sincronizado',
+        'casos_nuevos': exitos,
+        'origen': 'ingest_all_truly_new',
+        'total_procesados': total,
+        'exitosos': exitos,
+        'fallidos': fallidos
+    }, merge=True)
+    print("📡 Heartbeat de sincronización actualizado en Firestore (system_status/sync_pnp).")
+except Exception as e:
+    print(f"⚠️ Error actualizando heartbeat: {e}")

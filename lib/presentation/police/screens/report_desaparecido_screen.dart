@@ -21,6 +21,11 @@ import '../../../services/gemini_extractor_service.dart';
 import '../../../injection.dart' as di;
 import '../../../common/constants/gemini_constants.dart';
 
+import '../../../common/styles/styles.dart';
+import '../../../core/performance/adaptive_performance_service.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
+import '../../common_widgets/executive_dashboard_components.dart';
 // Formatter para convertir texto a mayúsculas
 class UpperCaseTextFormatter extends TextInputFormatter {
   @override
@@ -35,18 +40,18 @@ class UpperCaseTextFormatter extends TextInputFormatter {
   }
 }
 
-// Paleta de colores vanguardista
+// Paleta unificada con el sistema de diseño institucional PNP
 class ReportScreenColors {
-  static const primaryNavy = Color(0xFF1A237E); // Azul marino institucional
-  static const primaryBlue = Color(0xFF3F51B5); // Azul institucional
-  static const accentBlue = Color(0xFF2196F3); // Azul de acento
-  static const lightBlue = Color(0xFFE3F2FD); // Azul claro
-  static const successGreen = Color(0xFF4CAF50); // Verde éxito
-  static const warningOrange = Color(0xFFFF9800); // Naranja advertencia
-  static const errorRed = Color(0xFFF44336); // Rojo error
-  static const surfaceWhite = Color(0xFFFAFAFA); // Blanco superficie
-  static const textDark = Color(0xFF212121); // Texto oscuro
-  static const textLight = Color(0xFF757575); // Texto claro
+  static const primaryNavy = AppColors.primaryColor;
+  static const primaryBlue = AppColors.kpiSteelBlue;
+  static const accentBlue = AppColors.accentColor;
+  static const lightBlue = AppColors.surfaceSubtle;
+  static const successGreen = AppColors.successColor;
+  static const warningOrange = AppColors.warningColor;
+  static const errorRed = AppColors.errorColor;
+  static const surfaceWhite = AppColors.backgroundColor;
+  static const textDark = AppColors.textColorPrimary;
+  static const textLight = AppColors.textColorSecondary;
 }
 
 // Diálogo para recortar imágenes
@@ -89,7 +94,7 @@ class _ImageCropperDialogState extends State<ImageCropperDialog> {
         Navigator.of(context).pop(pngBytes);
       }
     } catch (e) {
-      print('Error al recortar la imagen: $e');
+      AppLogger.error('ReportDesaparecidoScreen', 'Error al recortar la imagen: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -144,7 +149,7 @@ class _ImageCropperDialogState extends State<ImageCropperDialog> {
                     gridCornerColor: ReportScreenColors.primaryBlue,
                     gridThickWidth: 3,
                     gridThinWidth: 1,
-                    scrimColor: Colors.black.withOpacity(0.7),
+                    scrimColor: Colors.black.withValues(alpha: 0.7),
                     alwaysShowThirdLines: true,
                     minimumImageSize: 50,
                   ),
@@ -217,7 +222,7 @@ class _ImageCropperDialogState extends State<ImageCropperDialog> {
       icon: Icon(icon, color: Colors.white),
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: Colors.white.withOpacity(0.2),
+        backgroundColor: Colors.white.withValues(alpha: 0.2),
         padding: const EdgeInsets.all(8),
       ),
     );
@@ -236,7 +241,7 @@ class _ImageCropperDialogState extends State<ImageCropperDialog> {
           color:
               controller.aspectRatio == ratio
                   ? ReportScreenColors.primaryBlue
-                  : Colors.white.withOpacity(0.2),
+                  : Colors.white.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
@@ -353,7 +358,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     );
 
     _animationController.forward();
-    _pulseController.repeat(reverse: true);
+    AdaptivePerformanceService.repeatIfAmbient(_pulseController, reverse: true);
 
     _loadDepartamentos();
     _setupListeners();
@@ -396,9 +401,11 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   Future<void> _showImageSourceSelection(bool isFotoPersona) async {
     await showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1565C0),
+      backgroundColor: AppColors.sidebarTop,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.modal),
+        ),
       ),
       builder: (BuildContext context) {
         return SafeArea(
@@ -406,23 +413,27 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Container(
-                margin: const EdgeInsets.all(8),
+                margin: const EdgeInsets.all(AppSpacing.xs),
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(2),
+                  color: AppColors.goldSoftBorder,
+                  borderRadius: AppRadii.pillRadius,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               ListTile(
                 leading: Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.goldLight.withValues(alpha: 0.14),
+                    borderRadius: AppRadii.badgeRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder),
                   ),
-                  child: const Icon(Icons.photo_library, color: Colors.white),
+                  child: const Icon(
+                    Icons.photo_library,
+                    color: AppColors.goldLight,
+                  ),
                 ),
                 title: const Text(
                   'Seleccionar de Galería',
@@ -435,12 +446,16 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               ),
               ListTile(
                 leading: Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.goldLight.withValues(alpha: 0.14),
+                    borderRadius: AppRadii.badgeRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder),
                   ),
-                  child: const Icon(Icons.camera_alt, color: Colors.white),
+                  child: const Icon(
+                    Icons.camera_alt,
+                    color: AppColors.goldLight,
+                  ),
                 ),
                 title: const Text(
                   'Tomar Foto',
@@ -454,14 +469,15 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               if (!isFotoPersona)
                 ListTile(
                   leading: Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppSpacing.xs),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.goldLight.withValues(alpha: 0.14),
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: AppColors.goldSoftBorder),
                     ),
                     child: const Icon(
                       Icons.picture_as_pdf,
-                      color: Colors.white,
+                      color: AppColors.goldLight,
                     ),
                   ),
                   title: const Text(
@@ -473,7 +489,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                     _pickPdfAndConvertToImage();
                   },
                 ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         );
@@ -500,6 +516,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         try {
           // Leer bytes directamente sin depender de filesystem temporal
           final Uint8List imageData = await pickedFile.readAsBytes();
+          if (!mounted) return;
 
           final croppedData = await Navigator.of(context).push<Uint8List>(
             MaterialPageRoute(
@@ -562,7 +579,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           backgroundColor: Colors.red,
         ),
       );
-      print('Error al seleccionar o recortar la imagen: $e');
+      AppLogger.error('ReportDesaparecidoScreen', 'Error al seleccionar o recortar la imagen: $e');
     }
   }
 
@@ -617,7 +634,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         }
       }
     } catch (e) {
-      print('Error picking PDF and converting to image: $e');
+      AppLogger.error('ReportDesaparecidoScreen', 'Error picking PDF and converting to image: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -815,14 +832,16 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
       firstDate: DateTime(1910),
       lastDate: DateTime.now(),
       locale: const Locale('es', 'ES'),
-      builder: (context, child) {
+      builder: (dialogContext, child) {
+        final dialogTheme = Theme.of(dialogContext);
+        final sem = dialogContext.semantic;
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1565C0),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+          data: dialogTheme.copyWith(
+            colorScheme: dialogTheme.colorScheme.copyWith(
+              primary: AppColors.sidebarTop,
+              onPrimary: AppColors.goldLight,
+              surface: sem.surfaceCard,
+              onSurface: sem.textPrimary,
             ),
           ),
           child: child!,
@@ -848,14 +867,16 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
       firstDate: DateTime(1980),
       lastDate: DateTime.now(),
       locale: const Locale('es', 'ES'),
-      builder: (context, child) {
+      builder: (dialogContext, child) {
+        final dialogTheme = Theme.of(dialogContext);
+        final sem = dialogContext.semantic;
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1565C0),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+          data: dialogTheme.copyWith(
+            colorScheme: dialogTheme.colorScheme.copyWith(
+              primary: AppColors.sidebarTop,
+              onPrimary: AppColors.goldLight,
+              surface: sem.surfaceCard,
+              onSurface: sem.textPrimary,
             ),
           ),
           child: child!,
@@ -911,8 +932,8 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           children: [
             const Row(
               children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.amberAccent, size: 20),
-                SizedBox(width: 8),
+                Icon(Icons.warning_amber_rounded, color: AppColors.goldLight, size: 20),
+                SizedBox(width: AppSpacing.xs),
                 Text(
                   'Complete los campos obligatorios:',
                   style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
@@ -927,10 +948,10 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.sidebarTop,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
       ),
     );
   }
@@ -938,11 +959,11 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   Future<void> _guardarReporte() async {
     if (!_formKey.currentState!.validate() || !_isGuardarActivo) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+        SnackBar(
+          content: const Text(
             'Por favor, complete todos los campos requeridos y seleccione las imágenes.',
           ),
-          backgroundColor: Colors.orange,
+          backgroundColor: context.semantic.warningAmber,
         ),
       );
       return;
@@ -959,6 +980,22 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 (dep) => dep['id'] == selectedDepartamento,
               )['name']
               : null;
+
+      // Control anti-duplicados previo estilo SINTRAP-PNP
+      final probableMatches = await DuplicateCheckHelper.findFirestoreMatches(
+        nombres: _nombresController.text.trim(),
+        apellidos: _apellidosController.text.trim(),
+        dni: _dniController.text.trim(),
+        departamento: departamentoNombre?.toString(),
+      );
+      if (!mounted) return;
+      if (probableMatches.isNotEmpty) {
+        setState(() => _isLoading = false);
+        final continuar = await _mostrarDialogoDuplicados(probableMatches);
+        if (!continuar || !mounted) return;
+        setState(() => _isLoading = true);
+      }
+
       final provinciaNombre =
           selectedProvincia != null
               ? provincias.firstWhere(
@@ -1012,6 +1049,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         fotoBytes: _fotoBytes,
         fichaBytes: _imagenFichaBytes,
       );
+      if (!mounted) return;
 
       if (_viewModel.state == RequestState.Loaded) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1030,14 +1068,16 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al guardar: ${e.toString()}'),
-          duration: const Duration(seconds: 5),
-          backgroundColor: Colors.red,
-        ),
-      );
-      print('Error detallado: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar: ${e.toString()}'),
+            duration: const Duration(seconds: 5),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      AppLogger.error('ReportDesaparecidoScreen', 'Error detallado: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -1047,14 +1087,103 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     }
   }
 
-    void _showImageSourceDialog(bool isFotoPersona) {
+  Future<bool> _mostrarDialogoDuplicados(
+    List<DuplicateMatchCandidate> candidates,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        final sem = dialogCtx.semantic;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: sem.emergencyCrimson),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Posible registro duplicado',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Se detectaron expedientes existentes similares en el padrón nacional:',
+                  style: TextStyle(color: sem.textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                ...candidates.map(
+                  (c) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: sem.execNoteBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: sem.execNoteBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.fullName,
+                          style: TextStyle(
+                            color: sem.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${c.matchReason}${c.departamento.isNotEmpty ? ' • ${c.departamento}' : ''} • Estado: ${c.status}',
+                          style: TextStyle(
+                            color: sem.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              child: const Text('Revisar formulario'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryColor,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Registrar de todos modos'),
+            ),
+          ],
+        );
+      },
+    );
+    return result == true;
+  }
+
+  void _showImageSourceDialog(bool isFotoPersona) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1565C0),
+          backgroundColor: AppColors.sidebarTop,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadii.modalRadius,
+            side: const BorderSide(color: AppColors.goldSoftBorder),
           ),
           title: Text(
             isFotoPersona ? 'Foto de la Persona' : 'Subir Nota de Alerta PNP',
@@ -1072,7 +1201,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   icon: Icons.camera_alt_rounded,
                   title: 'Tomar Foto con Cámara',
                   onTap: () {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                     _pickImage(ImageSource.camera, isFotoPersona);
                   },
                 ),
@@ -1080,7 +1209,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   icon: Icons.photo_library_rounded,
                   title: 'Elegir de la Galería',
                   onTap: () {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                     _pickImage(ImageSource.gallery, isFotoPersona);
                   },
                 ),
@@ -1089,7 +1218,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   icon: Icons.camera_alt_rounded,
                   title: 'Tomar Foto de Nota de Alerta',
                   onTap: () {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                     _handleImageSelection(ImageSource.camera, false);
                   },
                 ),
@@ -1097,7 +1226,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   icon: Icons.photo_library_rounded,
                   title: 'Seleccionar Imagen de Galería',
                   onTap: () {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                     _handleImageSelection(ImageSource.gallery, false);
                   },
                 ),
@@ -1105,7 +1234,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   icon: Icons.picture_as_pdf_rounded,
                   title: 'Seleccionar Archivo PDF',
                   onTap: () async {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                     await _pickPdfAndConvertToImage();
                     _validateForm();
                   },
@@ -1124,20 +1253,20 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     required VoidCallback onTap,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.2)),
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: AppRadii.tileRadius,
+        border: Border.all(color: AppColors.goldSoftBorder),
       ),
       child: ListTile(
         leading: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpacing.xs),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            borderRadius: BorderRadius.circular(8),
+            color: AppColors.goldLight.withValues(alpha: 0.14),
+            borderRadius: AppRadii.badgeRadius,
           ),
-          child: Icon(icon, color: Colors.white),
+          child: Icon(icon, color: AppColors.goldLight),
         ),
         title: Text(title, style: const TextStyle(color: Colors.white)),
         onTap: onTap,
@@ -1163,6 +1292,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               }
             },
             child: Scaffold(
+              backgroundColor: context.semantic.canvasBg,
               appBar: AppBar(
                 title: const Text(
                   'Reportar Persona Desaparecida',
@@ -1171,9 +1301,9 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                backgroundColor: const Color(0xFF1565C0),
-                elevation: 4,
-                iconTheme: const IconThemeData(color: Colors.white),
+                backgroundColor: AppColors.sidebarTop,
+                elevation: 0,
+                iconTheme: const IconThemeData(color: AppColors.goldLight),
               ),
               body: Stack(
                 children: [
@@ -1203,6 +1333,37 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 child: Column(
                   children: [
                     _buildWelcomeHeader(),
+                    const SizedBox(height: 16),
+                    ReportFormProgressStepper(
+                      steps: [
+                        ReportStepStatus(
+                          number: '01',
+                          label: 'Identificación',
+                          isComplete: _isNombresValid &&
+                              _isApellidosValid &&
+                              _isDniValid &&
+                              _isFechaNacimientoValid,
+                        ),
+                        ReportStepStatus(
+                          number: '02',
+                          label: 'Rasgos y Contacto',
+                          isComplete: _isSexoValid && _isTelefonoValid,
+                        ),
+                        ReportStepStatus(
+                          number: '03',
+                          label: 'Hecho y Ubicación',
+                          isComplete: _isFechaDesaparicionValid &&
+                              _isDepartamentoValid &&
+                              _isProvinciaValid &&
+                              _isDistritoValid,
+                        ),
+                        ReportStepStatus(
+                          number: '04',
+                          label: 'Fotografías',
+                          isComplete: _isFotoValid && _isImagenFichaValid,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 18),
                     _buildAiAutoFillBanner(),
                     const SizedBox(height: 30),
@@ -1231,30 +1392,18 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
 
   Widget _buildAiAutoFillBanner() {
     final bool hasFicha = _imagenFichaBytes != null || _imagenFichaFile != null;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF1E1B4B), // Indigo profundo institucional
-            const Color(0xFF0F172A),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF6366F1).withValues(alpha: 0.6),
-          width: 1.5,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1262,23 +1411,19 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.4),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  gradient: AppColors.loginGoldButtonGradient,
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
-                child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
+                child: const Icon(
+                  Icons.auto_awesome,
+                  color: AppColors.obsidianNavy,
+                  size: 22,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1294,18 +1439,24 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                             letterSpacing: 0.6,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.xs),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFF10B981), width: 0.8),
+                            color: AppColors.successColor.withValues(alpha: 0.2),
+                            borderRadius: AppRadii.badgeRadius,
+                            border: Border.all(
+                              color: AppColors.successColor,
+                              width: AppBorders.hairline,
+                            ),
                           ),
                           child: const Text(
                             'IA ACTIVA',
                             style: TextStyle(
-                              color: Color(0xFF34D399),
+                              color: AppColors.goldLight,
                               fontSize: 9.5,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1313,13 +1464,13 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       hasFicha
                           ? 'Nota de Alerta cargada. Pulsa el botón para extraer los datos.'
                           : 'Sube la Nota de Alerta (PDF o Foto) y la IA llenará el formulario.',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.75),
+                        color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 12,
                       ),
                     ),
@@ -1328,34 +1479,26 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               icon: Icon(
                 hasFicha ? Icons.bolt_rounded : Icons.file_upload_outlined,
-                color: Colors.white,
                 size: 20,
               ),
               label: Text(
                 hasFicha
-                    ? '✨ Auto-completar Formulario con IA'
-                    : '📄 Subir Nota de Alerta y Auto-completar',
+                    ? 'Auto-completar Formulario con IA'
+                    : 'Subir Nota de Alerta y Auto-completar',
                 style: const TextStyle(
-                  color: Colors.white,
                   fontWeight: FontWeight.bold,
                   fontSize: 13.5,
                 ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: hasFicha ? const Color(0xFF4F46E5) : const Color(0xFF0284C7),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 4,
-                shadowColor: const Color(0xFF6366F1).withValues(alpha: 0.5),
-              ),
+              style: hasFicha
+                  ? AppButtonStyles.goldButtonStyle
+                  : AppButtonStyles.primaryButtonStyle,
               onPressed: _ejecutarEscaneoIa,
             ),
           ),
@@ -1532,23 +1675,24 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
       _validateForm();
 
       if (mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Row(
+            content: const Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
-                const SizedBox(width: 12),
+                Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
+                SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     '¡Formulario rellenado automáticamente con la Nota de Alerta!',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: sem.foundEmerald,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.heroRadius),
             duration: const Duration(seconds: 4),
           ),
         );
@@ -1556,6 +1700,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     } catch (e) {
       _cerrarDialogoCargandoIa();
       if (!mounted) return;
+      final sem = context.semantic;
       final errorMsg = e.toString()
           .replaceAll('Exception:', '')
           .replaceAll('GenerativeAIException:', '')
@@ -1575,9 +1720,9 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               ),
             ],
           ),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: sem.emergencyCrimson,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
           duration: const Duration(seconds: 4),
         ),
       );
@@ -1592,13 +1737,16 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
       context: context,
       barrierDismissible: true,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.sidebarTop,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+          borderRadius: AppRadii.modalRadius,
+          side: const BorderSide(
+            color: AppColors.goldSoftBorder,
+            width: AppBorders.hairline,
+          ),
         ),
         content: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1607,10 +1755,10 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 height: 50,
                 child: CircularProgressIndicator(
                   strokeWidth: 3.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
               const Text(
                 'Analizando Nota de Alerta...',
                 style: TextStyle(
@@ -1620,25 +1768,25 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'Extrayendo nombres, fechas, Ubigeo y rasgos policiales con Google Gemini IA...',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
+                  color: Colors.white.withValues(alpha: 0.75),
                   fontSize: 12.5,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               TextButton.icon(
                 onPressed: () {
                   _dialogoCargandoAbierto = false;
                   Navigator.of(dialogContext).pop();
                 },
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                icon: const Icon(Icons.close, color: Colors.white70, size: 16),
                 label: const Text(
                   'Cancelar / Continuar Manualmente',
-                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ),
             ],
@@ -1663,14 +1811,20 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     final controller = TextEditingController(text: GeminiConstants.apiKey);
     await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.sidebarTop,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.modalRadius,
+          side: const BorderSide(color: AppColors.goldSoftBorder),
+        ),
         title: const Row(
           children: [
-            Icon(Icons.key_rounded, color: Color(0xFF8B5CF6)),
-            SizedBox(width: 10),
-            Text('Clave API Google Gemini', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Icon(Icons.key_rounded, color: AppColors.goldLight),
+            SizedBox(width: AppSpacing.sm),
+            Text(
+              'Clave API Google Gemini',
+              style: TextStyle(color: Colors.white, fontSize: 16),
+            ),
           ],
         ),
         content: Column(
@@ -1681,7 +1835,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               'Ingresa tu clave gratuita obtenida en aistudio.google.com con tu cuenta de Google:',
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.md),
             TextField(
               controller: controller,
               style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -1689,26 +1843,33 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 hintText: 'Pega tu clave (AQ... o AIzaSy...)',
                 hintStyle: const TextStyle(color: Colors.white38),
                 filled: true,
-                fillColor: const Color(0xFF0F172A),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                fillColor: AppColors.obsidianNavy,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.tileRadius,
+                  borderSide: const BorderSide(color: AppColors.goldSoftBorder),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: AppRadii.tileRadius,
+                  borderSide: const BorderSide(color: AppColors.goldLight),
+                ),
               ),
             ),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar', style: TextStyle(color: Colors.white54)),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar', style: TextStyle(color: Colors.white70)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+            style: AppButtonStyles.goldButtonStyle,
             onPressed: () async {
               if (controller.text.trim().isNotEmpty) {
                 await GeminiExtractorService.saveApiKey(controller.text.trim());
-                if (context.mounted) Navigator.pop(context);
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
               }
             },
-            child: const Text('Guardar', style: TextStyle(color: Colors.white)),
+            child: const Text('Guardar'),
           ),
         ],
       ),
@@ -1716,52 +1877,22 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   }
 
   Widget _buildWelcomeHeader() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F8FF),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF2196F3), width: 1),
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1565C0).withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.shield, color: Color(0xFF1565C0), size: 32),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Sistema de Registro PNP',
-            style: TextStyle(
-              color: Color(0xFF1565C0),
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Complete la información del caso de desaparición',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: const Color(0xFF1565C0).withOpacity(0.8),
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
+    return ExecutiveHeroCard(
+      eyebrow: 'REGISTRO OPERATIVO PNP',
+      title: 'Sistema de Registro PNP',
+      subtitle:
+          'Complete la información verificada del caso en las 4 secciones del expediente.',
+      badgeLine: 'Control anti-duplicados y validación de ubicación activos',
     );
   }
 
   Widget _buildPersonalInfoSection() {
+    final sem = context.semantic;
     return _buildGlassSection(
       title: 'Información Personal',
       icon: Icons.person,
-      color: const Color(0xFF2196F3),
-      backgroundColor: const Color(0xFFF3F8FF),
+      color: AppColors.kpiSteelBlue,
+      backgroundColor: sem.surfaceCard,
       children: [
         _buildModernTextField(
           controller: _nombresController,
@@ -1772,7 +1903,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           formatter: [UpperCaseTextFormatter()],
           isValid: _isNombresValid,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         _buildModernTextField(
           controller: _apellidosController,
           label: 'Apellidos',
@@ -1782,7 +1913,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           formatter: [UpperCaseTextFormatter()],
           isValid: _isApellidosValid,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1802,7 +1933,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 isValid: _isDniValid,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               flex: 5,
               child: _buildModernDropdown(
@@ -1825,7 +1956,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         _buildModernTextField(
           controller: _telefonoContactoController,
           label: 'Teléfono de Contacto',
@@ -1839,7 +1970,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           ],
           isValid: _isTelefonoValid,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         Column(
           children: [
             Row(
@@ -1854,7 +1985,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                     isValid: _isFechaNacimientoValid,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: _buildDateField(
                     controller: _fechaDesaparicionController,
@@ -1866,7 +1997,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             _buildDateField(
               controller: _horaDesaparicionController,
               label: 'Hora de Desaparición',
@@ -1881,11 +2012,12 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   }
 
   Widget _buildLocationSection() {
+    final sem = context.semantic;
     return _buildGlassSection(
       title: 'Ubicación',
       icon: Icons.location_on,
-      color: const Color(0xFF9C27B0),
-      backgroundColor: const Color(0xFFF8F5FF),
+      color: sem.brandNavy,
+      backgroundColor: sem.surfaceCard,
       children: [
         _buildModernDropdown(
           value: selectedDepartamento,
@@ -1911,7 +2043,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           isValid: _isDepartamentoValid,
         ),
         if (provincias.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           _buildModernDropdown(
             value: selectedProvincia,
             label: 'Provincia',
@@ -1938,7 +2070,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           ),
         ],
         if (distritos.isNotEmpty) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           _buildModernDropdown(
             value: selectedDistrito,
             label: 'Distrito',
@@ -1957,7 +2089,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
             isValid: _isDistritoValid,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.md),
         _buildModernTextField(
           controller: _detallesAdicionalesController,
           label: 'Detalles Adicionales',
@@ -1972,48 +2104,49 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   }
 
   Widget _buildMediaSection() {
+    final sem = context.semantic;
     return _buildGlassSection(
       title: 'Archivos del Caso',
       icon: Icons.attach_file,
-      color: const Color(0xFF4CAF50),
-      backgroundColor: const Color(0xFFF1F8E9),
+      color: AppColors.goldBrass,
+      backgroundColor: sem.surfaceCard,
       children: [
         // Botón de ayuda para transferir archivos
         Container(
-          margin: const EdgeInsets.only(bottom: 16),
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
           child: Row(
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFF6B35).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    color: sem.execNoteBg,
+                    borderRadius: AppRadii.tileRadius,
                     border: Border.all(
-                      color: const Color(0xFFFF6B35),
-                      width: 1,
+                      color: sem.execNoteBorder,
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.xs),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFF6B35).withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(8),
+                          color: sem.goldAccent.withValues(alpha: 0.16),
+                          borderRadius: AppRadii.badgeRadius,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.help_outline,
-                          color: Color(0xFFFF6B35),
+                          color: sem.goldAccent,
                           size: 16,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
                         child: Text(
                           '¿Necesitas ayuda para transferir archivos del PC al móvil?',
                           style: TextStyle(
-                            color: Color(0xFFFF6B35),
+                            color: sem.textPrimary,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -2023,20 +2156,10 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               ElevatedButton(
                 onPressed: _navigateToFileTransferTutorials,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF6B35),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
+                style: AppButtonStyles.goldButtonStyle,
                 child: const Text(
                   'Ver Tutorial',
                   style: TextStyle(
@@ -2057,12 +2180,14 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                     (_fotoBytes == null && _fotoFile == null)
                         ? 'Foto de la Persona'
                         : 'Foto Seleccionada',
-                icon: (_fotoBytes == null && _fotoFile == null) ? Icons.camera_alt : Icons.check_circle,
+                icon: (_fotoBytes == null && _fotoFile == null)
+                    ? Icons.camera_alt
+                    : Icons.check_circle,
                 isSelected: _isFotoValid,
                 onPressed: () => _showImageSourceDialog(true),
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: _buildMediaButton(
                 label:
@@ -2090,12 +2215,18 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     required Color color,
     required Color backgroundColor,
   }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color, width: 1),
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
+        ),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2103,25 +2234,25 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: AppRadii.badgeRadius,
                 ),
                 child: Icon(icon, color: color, size: 16),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 title,
                 style: TextStyle(
-                  color: color,
+                  color: sem.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           ...children,
         ],
       ),
@@ -2129,6 +2260,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   }
 
   Widget _buildFieldLabel(String label, {bool isRequired = true, bool isValid = false}) {
+    final sem = context.semantic;
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 6),
       child: Row(
@@ -2140,19 +2272,19 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: isValid ? const Color(0xFF166534) : const Color(0xFF334155),
+                color: isValid ? sem.foundEmerald : sem.textSecondary,
                 letterSpacing: 0.1,
               ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (isRequired)
-            const Text(
+            Text(
               ' *',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFFDC2626),
+                color: sem.emergencyCrimson,
               ),
             ),
         ],
@@ -2172,6 +2304,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     bool isRequired = true,
     bool isValid = false,
   }) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -2179,19 +2312,14 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         _buildFieldLabel(label, isRequired: isRequired, isValid: isValid),
         Container(
           decoration: BoxDecoration(
-            color: isValid ? const Color(0xFFF0FDF4) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: isValid
+                ? sem.foundEmerald.withValues(alpha: 0.08)
+                : sem.inputFill,
+            borderRadius: AppRadii.tileRadius,
             border: Border.all(
-              color: isValid ? const Color(0xFF22C55E) : const Color(0xFF93C5FD),
-              width: isValid ? 1.5 : 1.0,
+              color: isValid ? sem.foundEmerald : sem.inputBorder,
+              width: isValid ? AppBorders.focus : AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
           ),
           child: TextFormField(
             controller: controller,
@@ -2199,34 +2327,34 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
             inputFormatters: formatter,
             keyboardType: keyboardType,
             maxLines: maxLines,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF0F172A),
+              color: sem.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: TextStyle(
                 fontSize: 13.5,
-                color: Colors.grey.shade400,
+                color: sem.textMuted,
                 fontWeight: FontWeight.normal,
               ),
               prefixIcon: Padding(
                 padding: const EdgeInsets.only(left: 10, right: 6),
                 child: Icon(
                   icon,
-                  color: isValid ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                  color: isValid ? sem.foundEmerald : sem.actionPrimary,
                   size: 19,
                 ),
               ),
               prefixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 38),
               border: InputBorder.none,
               contentPadding: EdgeInsets.symmetric(
-                horizontal: 12,
+                horizontal: AppSpacing.sm,
                 vertical: maxLines > 1 ? 14 : 12,
               ),
               isDense: true,
-              errorStyle: const TextStyle(color: Colors.deepOrange, fontSize: 11),
+              errorStyle: TextStyle(color: sem.emergencyCrimson, fontSize: 11),
             ),
             onChanged: (_) => _validateForm(),
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -2244,6 +2372,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     required void Function(T?) onChanged,
     bool isValid = false,
   }) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -2251,34 +2380,29 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         _buildFieldLabel(label, isRequired: true, isValid: isValid),
         Container(
           decoration: BoxDecoration(
-            color: isValid ? const Color(0xFFF0FDF4) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: isValid
+                ? sem.foundEmerald.withValues(alpha: 0.08)
+                : sem.inputFill,
+            borderRadius: AppRadii.tileRadius,
             border: Border.all(
-              color: isValid ? const Color(0xFF22C55E) : const Color(0xFF93C5FD),
-              width: isValid ? 1.5 : 1.0,
+              color: isValid ? sem.foundEmerald : sem.inputBorder,
+              width: isValid ? AppBorders.focus : AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
           ),
           child: DropdownButtonFormField<T>(
             value: value,
             items: items,
             onChanged: onChanged,
             isExpanded: true,
-            dropdownColor: Colors.white,
-            style: const TextStyle(
+            dropdownColor: sem.surfaceCard,
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF0F172A),
+              color: sem.textPrimary,
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.keyboard_arrow_down_rounded,
-              color: Color(0xFF64748B),
+              color: sem.textSecondary,
               size: 20,
             ),
             decoration: InputDecoration(
@@ -2286,7 +2410,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 padding: const EdgeInsets.only(left: 8, right: 4),
                 child: Icon(
                   icon,
-                  color: isValid ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                  color: isValid ? sem.foundEmerald : sem.actionPrimary,
                   size: 19,
                 ),
               ),
@@ -2294,7 +2418,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               isDense: true,
-              errorStyle: const TextStyle(color: Colors.deepOrange, fontSize: 11),
+              errorStyle: TextStyle(color: sem.emergencyCrimson, fontSize: 11),
             ),
             validator: (val) => val == null ? 'Seleccione ' : null,
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -2311,6 +2435,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     required VoidCallback onTap,
     bool isValid = false,
   }) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -2318,44 +2443,39 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
         _buildFieldLabel(label, isRequired: true, isValid: isValid),
         Container(
           decoration: BoxDecoration(
-            color: isValid ? const Color(0xFFF0FDF4) : Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            color: isValid
+                ? sem.foundEmerald.withValues(alpha: 0.08)
+                : sem.inputFill,
+            borderRadius: AppRadii.tileRadius,
             border: Border.all(
-              color: isValid ? const Color(0xFF22C55E) : const Color(0xFF93C5FD),
-              width: isValid ? 1.5 : 1.0,
+              color: isValid ? sem.foundEmerald : sem.inputBorder,
+              width: isValid ? AppBorders.focus : AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
           ),
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadii.tileRadius,
             child: IgnorePointer(
               child: TextFormField(
                 controller: controller,
                 readOnly: true,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
+                  color: sem.textPrimary,
                 ),
                 decoration: InputDecoration(
                   hintText: 'DD/MM/AAAA',
                   hintStyle: TextStyle(
                     fontSize: 13,
-                    color: Colors.grey.shade400,
+                    color: sem.textMuted,
                     fontWeight: FontWeight.normal,
                   ),
                   prefixIcon: Padding(
                     padding: const EdgeInsets.only(left: 8, right: 4),
                     child: Icon(
                       icon,
-                      color: isValid ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                      color: isValid ? sem.foundEmerald : sem.actionPrimary,
                       size: 18,
                     ),
                   ),
@@ -2364,7 +2484,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                     padding: const EdgeInsets.only(right: 8),
                     child: Icon(
                       Icons.calendar_today_rounded,
-                      color: isValid ? const Color(0xFF16A34A) : const Color(0xFF64748B),
+                      color: isValid ? sem.foundEmerald : sem.textSecondary,
                       size: 16,
                     ),
                   ),
@@ -2372,7 +2492,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
                   isDense: true,
-                  errorStyle: const TextStyle(color: Colors.deepOrange, fontSize: 11),
+                  errorStyle: TextStyle(color: sem.emergencyCrimson, fontSize: 11),
                 ),
                 validator: (val) => (val == null || val.isEmpty) ? 'Requerido' : null,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -2390,6 +2510,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
     required bool isSelected,
     required VoidCallback onPressed,
   }) {
+    final sem = context.semantic;
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
@@ -2398,44 +2519,34 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           child: Container(
             height: 80,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors:
-                    isSelected
-                        ? [Colors.green, Colors.green.withOpacity(0.8)]
-                        : [
-                          const Color(0xFF2196F3).withOpacity(0.1),
-                          const Color(0xFF2196F3).withOpacity(0.05),
-                        ],
-              ),
-              borderRadius: BorderRadius.circular(12),
+              color: isSelected ? sem.foundEmerald : sem.surfaceSubtle,
+              borderRadius: AppRadii.tileRadius,
               border: Border.all(
-                color: isSelected ? Colors.green : const Color(0xFF2196F3),
-                width: 2,
+                color: isSelected ? sem.foundEmerald : sem.actionPrimary,
+                width: AppBorders.focus,
               ),
             ),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: onPressed,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.tileRadius,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       icon,
-                      color:
-                          isSelected ? Colors.white : const Color(0xFF1565C0),
+                      color: isSelected ? Colors.white : sem.brandNavy,
                       size: 24,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       label,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color:
-                            isSelected ? Colors.white : const Color(0xFF1565C0),
+                        color: isSelected ? Colors.white : sem.brandNavy,
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -2449,6 +2560,8 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
   }
 
   Widget _buildSubmitButton() {
+    final sem = context.semantic;
+    final bool active = _isGuardarActivo && !_isLoading;
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
@@ -2456,28 +2569,20 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
           scale: _isGuardarActivo ? _pulseAnimation.value : 1.0,
           child: Container(
             width: double.infinity,
-            height: 60,
+            height: 56,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors:
-                    _isGuardarActivo && !_isLoading
-                        ? [Colors.green, Colors.green.withOpacity(0.8)]
-                        : [
-                          Colors.grey.withOpacity(0.3),
-                          Colors.grey.withOpacity(0.2),
-                        ],
+              gradient: active ? AppColors.policeHeroGradient : null,
+              color: active ? null : sem.surfaceSubtle,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(
+                color: active ? AppColors.goldSoftBorder : sem.borderHairline,
+                width: AppBorders.hairline,
               ),
-              borderRadius: BorderRadius.circular(15),
-              boxShadow:
-                  _isGuardarActivo
-                      ? [
-                        BoxShadow(
-                          color: Colors.green.withOpacity(0.3),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ]
-                      : null,
+              boxShadow: _isGuardarActivo
+                  ? AppShadows.hero(
+                      isDark: Theme.of(context).brightness == Brightness.dark,
+                    )
+                  : null,
             ),
             child: Material(
               color: Colors.transparent,
@@ -2485,7 +2590,7 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                 onTap: _isLoading
                     ? null
                     : (_isGuardarActivo ? _guardarReporte : _mostrarCamposFaltantes),
-                borderRadius: BorderRadius.circular(15),
+                borderRadius: AppRadii.heroRadius,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -2494,18 +2599,22 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
                         width: 24,
                         height: 24,
                         child: CircularProgressIndicator(
-                          color: Colors.white,
+                          color: AppColors.goldLight,
                           strokeWidth: 2,
                         ),
                       )
                     else
-                      const Icon(Icons.save, color: Colors.white, size: 20),
-                    const SizedBox(width: 12),
+                      Icon(
+                        Icons.save,
+                        color: active ? AppColors.goldLight : sem.textMuted,
+                        size: 20,
+                      ),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       _isLoading ? 'Guardando Caso...' : 'Registrar Caso',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
+                      style: TextStyle(
+                        color: active ? Colors.white : sem.textMuted,
+                        fontSize: 17,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -2521,20 +2630,26 @@ class _ReportDesaparecidoScreenState extends State<ReportDesaparecidoScreen>
 
   Widget _buildLoadingOverlay() {
     return Container(
-      color: Colors.black.withOpacity(0.7),
+      color: AppColors.obsidianNavy.withValues(alpha: 0.72),
       child: Center(
         child: Container(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           decoration: BoxDecoration(
-            color: const Color(0xFF1565C0).withOpacity(0.9),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
+            gradient: AppColors.policeHeroGradient,
+            borderRadius: AppRadii.modalRadius,
+            border: Border.all(
+              color: AppColors.goldSoftBorder,
+              width: AppBorders.hairline,
+            ),
           ),
           child: const Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
-              SizedBox(height: 20),
+              CircularProgressIndicator(
+                color: AppColors.goldLight,
+                strokeWidth: 3,
+              ),
+              SizedBox(height: AppSpacing.lg),
               Text(
                 'Procesando caso...',
                 style: TextStyle(

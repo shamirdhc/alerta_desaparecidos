@@ -6,6 +6,7 @@ import '../view_models/manage_found_view_model.dart';
 import '../../../domain/entities/desaparecido.dart';
 import 'found_details_screen.dart';
 import '../../../common/state_enum.dart';
+import '../../../common/styles/styles.dart';
 import '../../../helpers/share_helper.dart';
 import '../../common_widgets/theme_sun_moon_toggle.dart';
 import '../../citizen/screens/full_screen_image_screen.dart';
@@ -71,10 +72,11 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
   Widget build(BuildContext context) {
     final viewModel = Provider.of<ManageFoundViewModel>(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
 
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-    final textColor = isDark ? Colors.white : const Color(0xFF1E293B);
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final bgColor = sem.canvasBg;
+    final textColor = sem.textPrimary;
+    final subtitleColor = sem.textSecondary;
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -103,14 +105,18 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
   }
 
   Widget _buildModernAppBar(bool isDark, Color textColor, Color subtitleColor) {
+    final sem = context.semantic;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: sem.topbarBg,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-            width: 1,
+            color: sem.topbarBorder,
+            width: AppBorders.hairline,
           ),
         ),
       ),
@@ -122,19 +128,17 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                 onPressed: () => Navigator.pop(context),
                 icon: FaIcon(
                   FontAwesomeIcons.arrowLeft,
-                  color: isDark ? Colors.white : const Color(0xFF003366),
+                  color: sem.brandNavy,
                   size: 18,
                 ),
                 style: IconButton.styleFrom(
-                  backgroundColor: isDark
-                      ? const Color(0xFF334155)
-                      : const Color(0xFFF1F5F9),
+                  backgroundColor: sem.surfaceSubtle,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.tileRadius,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +153,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                       ),
                     ),
                     Text(
-                      'Casos resueltos y archivados oficialmente',
+                      'Casos resueltos y registrados en la plataforma',
                       style: TextStyle(
                         color: subtitleColor,
                         fontSize: 12,
@@ -160,7 +164,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                 ),
               ),
               const ThemeSunMoonToggle(),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               IconButton(
                 onPressed: () {
                   setState(() {
@@ -178,51 +182,49 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                   _isSearching
                       ? FontAwesomeIcons.xmark
                       : FontAwesomeIcons.magnifyingGlass,
-                  color: const Color(0xFF10B981),
+                  color: sem.foundEmerald,
                   size: 16,
                 ),
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981).withOpacity(0.12),
+                  backgroundColor: sem.foundEmerald.withValues(alpha: 0.12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.tileRadius,
                   ),
                 ),
               ),
             ],
           ),
           if (_isSearching) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.sm),
             Container(
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(14),
+                color: sem.inputFill,
+                borderRadius: AppRadii.inputRadius,
                 border: Border.all(
-                  color: const Color(0xFF10B981).withOpacity(0.4),
-                  width: 1.5,
+                  color: sem.foundEmerald.withValues(alpha: 0.45),
+                  width: AppBorders.focus,
                 ),
               ),
               child: TextField(
                 controller: _searchController,
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  color: sem.textPrimary,
                   fontSize: 14,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Buscar por nombre, apellidos o DNI...',
                   hintStyle: TextStyle(
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFF94A3B8),
+                    color: sem.textMuted,
                     fontSize: 14,
                   ),
                   border: InputBorder.none,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  prefixIcon: const Icon(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  prefixIcon: Icon(
                     Icons.search,
-                    color: Color(0xFF10B981),
+                    color: sem.foundEmerald,
                     size: 20,
                   ),
                   suffixIcon: _searchController.text.isNotEmpty
@@ -253,40 +255,40 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
         .length;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF064E3B), const Color(0xFF065F46)]
-              : [const Color(0xFF059669), const Color(0xFF10B981)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF10B981).withOpacity(0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(14),
+              color: AppColors.successColor.withValues(alpha: 0.18),
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(
+                color: AppColors.successColor.withValues(alpha: 0.45),
+              ),
             ),
             child: const FaIcon(
               FontAwesomeIcons.circleCheck,
-              color: Colors.white,
+              color: AppColors.goldLight,
               size: 28,
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,13 +303,18 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: AppSpacing.xs,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(12),
+                        color: AppColors.successColor.withValues(alpha: 0.22),
+                        borderRadius: AppRadii.badgeRadius,
+                        border: Border.all(
+                          color: AppColors.successColor.withValues(alpha: 0.5),
+                        ),
                       ),
                       child: const Text(
                         'LOCALIZADOS',
@@ -323,9 +330,9 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Casos resueltos con éxito ($conFichaCount con Ficha Oficial HD)',
+                  'Casos resueltos ($conFichaCount con Ficha HD)',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -339,9 +346,13 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
   }
 
   Widget _buildTacticalChipsBar(ManageFoundViewModel viewModel, bool isDark) {
+    final sem = context.semantic;
     return Container(
       height: 42,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
@@ -358,23 +369,23 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
             isDark: isDark,
             icon: FontAwesomeIcons.users,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           _buildFilterChip(
             label: 'Con Ficha HD',
             isSelected: viewModel.filterOnlyWithFicha,
             onTap: () => viewModel.toggleOnlyWithFicha(),
             isDark: isDark,
             icon: FontAwesomeIcons.fileImage,
-            badgeColor: const Color(0xFF0284C7),
+            badgeColor: sem.actionPrimary,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           _buildFilterChip(
             label: 'Menores de Edad',
             isSelected: viewModel.filterOnlyMinors,
             onTap: () => viewModel.toggleOnlyMinors(),
             isDark: isDark,
             icon: FontAwesomeIcons.child,
-            badgeColor: const Color(0xFFF59E0B),
+            badgeColor: sem.goldAccent,
           ),
         ],
       ),
@@ -389,24 +400,26 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
     required IconData icon,
     Color? badgeColor,
   }) {
-    final activeColor = badgeColor ?? const Color(0xFF10B981);
+    final sem = context.semantic;
+    final activeColor = badgeColor ?? sem.foundEmerald;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadii.pillRadius,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        duration: AppDurations.fast,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         decoration: BoxDecoration(
           color: isSelected
-              ? activeColor.withOpacity(0.18)
-              : (isDark ? const Color(0xFF1E293B) : Colors.white),
-          borderRadius: BorderRadius.circular(20),
+              ? activeColor.withValues(alpha: 0.16)
+              : sem.surfaceCard,
+          borderRadius: AppRadii.pillRadius,
           border: Border.all(
-            color: isSelected
-                ? activeColor
-                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-            width: isSelected ? 1.5 : 1,
+            color: isSelected ? activeColor : sem.borderHairline,
+            width: isSelected ? AppBorders.focus : AppBorders.hairline,
           ),
         ),
         child: Row(
@@ -415,17 +428,13 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
             FaIcon(
               icon,
               size: 13,
-              color: isSelected
-                  ? activeColor
-                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: isSelected ? activeColor : sem.textSecondary,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.xs),
             Text(
               label,
               style: TextStyle(
-                color: isSelected
-                    ? activeColor
-                    : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                color: isSelected ? activeColor : sem.textPrimary,
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
@@ -437,20 +446,21 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
   }
 
   Widget _buildFoundList(ManageFoundViewModel viewModel, bool isDark) {
+    final sem = context.semantic;
     if (viewModel.state == RequestState.Loading &&
         viewModel.encontrados.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(sem.foundEmerald),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text(
               'Cargando personas ubicadas...',
               style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF1E293B),
+                color: sem.textPrimary,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
@@ -464,49 +474,39 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
         viewModel.encontrados.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const FaIcon(
+              FaIcon(
                 FontAwesomeIcons.triangleExclamation,
-                color: Color(0xFFEF4444),
+                color: sem.emergencyCrimson,
                 size: 44,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'No se pudo cargar el listado',
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  color: sem.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 viewModel.message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
+                  color: sem.textSecondary,
                   fontSize: 13,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               ElevatedButton.icon(
                 onPressed: () => viewModel.refresh(),
                 icon: const Icon(Icons.refresh, size: 18),
                 label: const Text('Reintentar'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                style: AppButtonStyles.primaryButtonStyle,
               ),
             ],
           ),
@@ -519,39 +519,37 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
     if (displayList.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withOpacity(0.1),
+                  color: sem.foundEmerald.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const FaIcon(
+                child: FaIcon(
                   FontAwesomeIcons.userCheck,
-                  color: Color(0xFF10B981),
+                  color: sem.foundEmerald,
                   size: 48,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'No se encontraron personas ubicadas',
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                  color: sem.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 'Prueba ajustando los filtros tácticos o el término de búsqueda.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
+                  color: sem.textSecondary,
                   fontSize: 13,
                 ),
               ),
@@ -572,20 +570,25 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
         return false;
       },
       child: RefreshIndicator(
-        color: const Color(0xFF10B981),
+        color: sem.foundEmerald,
         onRefresh: () async => viewModel.refresh(),
         child: ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            80,
+          ),
           itemCount: displayList.length +
               (viewModel.hasMoreData && viewModel.isLoadingMore ? 1 : 0),
           itemBuilder: (context, index) {
             if (index >= displayList.length) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: CircularProgressIndicator(
                     valueColor:
-                        AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                        AlwaysStoppedAnimation<Color>(sem.foundEmerald),
                   ),
                 ),
               );
@@ -600,32 +603,27 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
   }
 
   Widget _buildFoundCard(Desaparecido encontrado, bool isDark) {
-    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final sem = context.semantic;
+    final cardBg = sem.surfaceCard;
+    final cardBorder = sem.borderHairline;
+    final textPrimary = sem.textPrimary;
+    final textSecondary = sem.textSecondary;
     final hasFicha = encontrado.imagenFichaUrl != null &&
         encontrado.imagenFichaUrl!.trim().isNotEmpty;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: cardBorder, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: cardBorder, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.heroRadius,
         onTap: () => _navigateToDetails(encontrado),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             children: [
               Row(
@@ -638,17 +636,15 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                         width: 76,
                         height: 96,
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(12),
+                          color: sem.surfaceSubtle,
+                          borderRadius: AppRadii.tileRadius,
                           border: Border.all(
-                            color: const Color(0xFF10B981).withOpacity(0.5),
-                            width: 1.5,
+                            color: sem.foundEmerald.withValues(alpha: 0.5),
+                            width: AppBorders.focus,
                           ),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10.5),
+                          borderRadius: AppRadii.inputRadius,
                           child: encontrado.fotoUrl != null &&
                                   encontrado.fotoUrl!.isNotEmpty
                               ? Image.network(
@@ -656,19 +652,19 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                                   fit: BoxFit.cover,
                                   cacheWidth: 300,
                                   errorBuilder: (context, error, stackTrace) {
-                                    return const Center(
+                                    return Center(
                                       child: FaIcon(
                                         FontAwesomeIcons.user,
-                                        color: Color(0xFF10B981),
+                                        color: sem.foundEmerald,
                                         size: 32,
                                       ),
                                     );
                                   },
                                 )
-                              : const Center(
+                              : Center(
                                   child: FaIcon(
                                     FontAwesomeIcons.user,
-                                    color: Color(0xFF10B981),
+                                    color: sem.foundEmerald,
                                     size: 32,
                                   ),
                                 ),
@@ -678,9 +674,9 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                         top: 4,
                         right: 4,
                         child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
+                          padding: const EdgeInsets.all(AppSpacing.xxs),
+                          decoration: BoxDecoration(
+                            color: sem.foundEmerald,
                             shape: BoxShape.circle,
                           ),
                           child: const FaIcon(
@@ -692,7 +688,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                       ),
                     ],
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppSpacing.md),
 
                   // Información central
                   Expanded(
@@ -703,15 +699,17 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
+                                horizontal: AppSpacing.xs,
+                                vertical: 3,
                               ),
-                              child: const Text(
+                              decoration: BoxDecoration(
+                                color: sem.foundEmerald.withValues(alpha: 0.14),
+                                borderRadius: AppRadii.badgeRadius,
+                              ),
+                              child: Text(
                                 'UBICADO',
                                 style: TextStyle(
-                                  color: Color(0xFF10B981),
+                                  color: sem.foundEmerald,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.6,
@@ -742,7 +740,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xxs),
 
                         if (encontrado.dni != null &&
                             encontrado.dni!.isNotEmpty)
@@ -756,7 +754,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                           _buildDetailRow(
                             FontAwesomeIcons.calendarCheck,
                             'Ubicado: ${DateFormat('dd/MM/yyyy').format(encontrado.fechaEncontrado!)}',
-                            const Color(0xFF10B981),
+                            sem.foundEmerald,
                           ),
 
                         if (encontrado.departamento != null &&
@@ -773,9 +771,7 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                   const SizedBox(width: 6),
                   FaIcon(
                     FontAwesomeIcons.chevronRight,
-                    color: isDark
-                        ? const Color(0xFF64748B)
-                        : const Color(0xFFCBD5E1),
+                    color: sem.textMuted,
                     size: 14,
                   ),
                 ],
@@ -784,10 +780,10 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
               // Barra de acciones inferiores tácticas (Ficha HD + Compartir)
               const SizedBox(height: 10),
               Divider(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                color: sem.borderHairline,
                 height: 1,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
 
               Row(
                 children: [
@@ -804,26 +800,26 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                             ),
                           );
                         },
-                        icon: const FaIcon(
+                        icon: FaIcon(
                           FontAwesomeIcons.fileImage,
                           size: 13,
-                          color: Color(0xFF0284C7),
+                          color: sem.actionPrimary,
                         ),
-                        label: const Text(
+                        label: Text(
                           'Ver Ficha HD',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF0284C7),
+                            color: sem.actionPrimary,
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                           side: BorderSide(
-                            color: const Color(0xFF0284C7).withOpacity(0.4),
+                            color: sem.actionPrimary.withValues(alpha: 0.4),
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: AppRadii.badgeRadius,
                           ),
                         ),
                       ),
@@ -839,20 +835,20 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                         ),
                       ),
                     ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.xs),
 
                   IconButton(
                     onPressed: () => _shareFoundCase(context, encontrado),
-                    icon: const FaIcon(
+                    icon: FaIcon(
                       FontAwesomeIcons.shareNodes,
                       size: 14,
-                      color: Color(0xFF10B981),
+                      color: sem.foundEmerald,
                     ),
                     tooltip: 'Compartir reporte de caso resuelto',
                     style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981).withOpacity(0.12),
+                      backgroundColor: sem.foundEmerald.withValues(alpha: 0.12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadii.badgeRadius,
                       ),
                     ),
                   ),
@@ -894,9 +890,13 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
       onPressed: () {
         Provider.of<ManageFoundViewModel>(context, listen: false).refresh();
       },
-      backgroundColor: const Color(0xFF10B981),
-      foregroundColor: Colors.white,
+      backgroundColor: AppColors.sidebarTop,
+      foregroundColor: AppColors.goldLight,
       elevation: 3,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.heroRadius,
+        side: const BorderSide(color: AppColors.goldSoftBorder),
+      ),
       icon: const FaIcon(FontAwesomeIcons.arrowsRotate, size: 15),
       label: const Text(
         'Actualizar',

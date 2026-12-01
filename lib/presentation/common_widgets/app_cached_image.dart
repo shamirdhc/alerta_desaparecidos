@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/styles.dart';
+import '../../../core/performance/adaptive_performance_service.dart';
 import 'platform_image/platform_image.dart';
 
 /// Widget de carga de imágenes de red de ultra alto rendimiento.
@@ -50,6 +51,7 @@ class AppCachedImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final perf = context.perf;
 
     final primaryUrl = _isValidUrl(imageUrl) ? imageUrl!.trim() : null;
     final fallbackUrl = _isValidUrl(fallbackImageUrl) ? fallbackImageUrl!.trim() : null;
@@ -62,6 +64,11 @@ class AppCachedImage extends StatelessWidget {
       );
     }
 
+    final scaledWidth = perf.scaleMemCacheDimension(memCacheWidth);
+    final scaledHeight = memCacheHeight != null
+        ? perf.scaleMemCacheDimension(memCacheHeight!)
+        : null;
+
     Widget image = buildPlatformCachedImage(
       imageUrl: targetUrl,
       fallbackImageUrl: (targetUrl == primaryUrl) ? fallbackUrl : null,
@@ -69,8 +76,9 @@ class AppCachedImage extends StatelessWidget {
       height: height,
       fit: fit,
       borderRadius: borderRadius,
-      memCacheWidth: memCacheWidth,
-      memCacheHeight: memCacheHeight,
+      memCacheWidth: scaledWidth,
+      memCacheHeight: scaledHeight,
+      filterQuality: perf.imageFilterQuality,
       placeholder: placeholder ?? _buildDefaultLoading(isDark),
       errorWidget: errorWidget ?? _buildDefaultPlaceholder(isDark),
     );
@@ -92,7 +100,7 @@ class AppCachedImage extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+      color: isDark ? AppColors.surfaceDark : AppColors.surfaceSubtle,
       child: Center(
         child: SizedBox(
           width: 24,
@@ -100,7 +108,7 @@ class AppCachedImage extends StatelessWidget {
           child: CircularProgressIndicator(
             strokeWidth: 2.0,
             valueColor: AlwaysStoppedAnimation<Color>(
-              isDark ? const Color(0xFF38BDF8) : AppColors.primaryColor,
+              isDark ? AppColors.goldLight : AppColors.primaryColor,
             ),
           ),
         ),
@@ -112,11 +120,11 @@ class AppCachedImage extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+      color: isDark ? AppColors.surfaceDark : AppColors.canvasSubtleRefined,
       child: Center(
         child: Icon(
           Icons.person_outline_rounded,
-          color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+          color: isDark ? AppColors.sidebarMutedFg : AppColors.textColorMuted,
           size: 42,
         ),
       ),

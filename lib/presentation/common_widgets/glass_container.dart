@@ -1,6 +1,46 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_tokens.dart';
+import '../../core/performance/adaptive_performance_service.dart';
+
+/// Aplica `BackdropFilter` únicamente cuando la GPU del dispositivo soporta desenfoque fluido.
+class AdaptiveBackdropFilter extends StatelessWidget {
+  final double sigmaX;
+  final double sigmaY;
+  final Widget child;
+  final Color? lowTierFallbackColor;
+
+  const AdaptiveBackdropFilter({
+    super.key,
+    required this.sigmaX,
+    required this.sigmaY,
+    required this.child,
+    this.lowTierFallbackColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final perf = context.perf;
+    if (!perf.enableBlur || sigmaX <= 0 || sigmaY <= 0) {
+      if (lowTierFallbackColor != null) {
+        return DecoratedBox(
+          decoration: BoxDecoration(color: lowTierFallbackColor),
+          child: child,
+        );
+      }
+      return child;
+    }
+    return BackdropFilter(
+      filter: ImageFilter.blur(
+        sigmaX: sigmaX * perf.blurScale,
+        sigmaY: sigmaY * perf.blurScale,
+      ),
+      child: child,
+    );
+  }
+}
 
 /// 🪟 GlassContainer: Contenedor con efecto de cristal esmerilado (Glassmorphism)
 /// de alto rendimiento, optimizado para GPU (CanvasKit & Native Flutter)
@@ -18,6 +58,7 @@ class GlassContainer extends StatelessWidget {
   final List<BoxShadow>? customShadow;
   final VoidCallback? onTap;
   final bool showSpecularBorder;
+  final bool enableBlur;
 
   const GlassContainer({
     super.key,
@@ -27,67 +68,60 @@ class GlassContainer extends StatelessWidget {
     this.padding,
     this.margin,
     this.borderRadius,
-    this.blur = 14.0,
+    this.blur = 12.0,
     this.customColor,
     this.customBorder,
     this.customShadow,
     this.onTap,
     this.showSpecularBorder = true,
+    this.enableBlur = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
+    final perf = context.perf;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final radius = borderRadius ?? BorderRadius.circular(22);
+    final radius = borderRadius ?? AppRadii.heroRadius;
+    final bool shouldBlur = enableBlur && perf.enableBlur;
 
-    // Paleta translúcida adaptativa de alta pureza
-    final defaultBgColor = isDark
-        ? const Color(0xFF0F172A).withValues(alpha: 0.78)
-        : Colors.white.withValues(alpha: 0.88);
+    // Superficies limpias y nítidas (estilo SINTRAP): borde fino 1px sin BackdropFilter costoso en feeds
+    final defaultBgColor = shouldBlur
+        ? sem.surfaceCard.withValues(alpha: isDark ? 0.86 : 0.92)
+        : sem.surfaceCard;
 
     final defaultBorder = customBorder ??
         Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.16)
-              : Colors.white.withValues(alpha: 0.75),
-          width: 1.2,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         );
 
     final defaultShadow = customShadow ??
-        [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.40)
-                : const Color(0xFF0F172A).withValues(alpha: 0.08),
-            blurRadius: 24,
-            spreadRadius: 0,
-            offset: const Offset(0, 10),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.60),
-              blurRadius: 10,
-              spreadRadius: -2,
-              offset: const Offset(0, -2),
-            ),
-        ];
+        (perf.enableHeavyShadows ? AppShadows.card(isDark: isDark) : const <BoxShadow>[]);
+
+    Widget innerCard = Container(
+      width: width,
+      height: height,
+      padding: padding ?? const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: customColor ?? defaultBgColor,
+        borderRadius: radius,
+        border: showSpecularBorder ? defaultBorder : null,
+      ),
+      child: child,
+    );
 
     Widget content = ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          width: width,
-          height: height,
-          padding: padding ?? const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: customColor ?? defaultBgColor,
-            borderRadius: radius,
-            border: defaultBorder,
-          ),
-          child: child,
-        ),
-      ),
+      child: shouldBlur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: blur * perf.blurScale,
+                sigmaY: blur * perf.blurScale,
+              ),
+              child: innerCard,
+            )
+          : innerCard,
     );
 
     if (onTap != null) {

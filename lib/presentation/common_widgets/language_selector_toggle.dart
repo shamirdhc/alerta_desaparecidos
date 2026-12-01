@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_tokens.dart';
 import '../../services/language_service.dart';
 import 'scale_on_tap.dart';
 
@@ -9,6 +11,7 @@ class LanguageSelectorToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return Consumer<LanguageService>(
       builder: (context, langService, _) {
         final isQuechua = langService.isQuechua;
@@ -19,7 +22,10 @@ class LanguageSelectorToggle extends StatelessWidget {
               ? 'Kutiy Castellano simiman (Cambiar a Español)'
               : 'Cambiar a Runasimi (Quechua)',
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxs,
+              vertical: AppSpacing.xs,
+            ),
             child: ScaleOnTap(
               onTap: () {
                 HapticFeedback.lightImpact();
@@ -29,46 +35,32 @@ class LanguageSelectorToggle extends StatelessWidget {
                 height: 38,
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: isDark
-                      ? const Color(0xFF1E293B).withValues(alpha: 0.9)
-                      : const Color(0xFFF1F5F9),
+                  borderRadius: AppRadii.pillRadius,
+                  color: sem.surfaceSubtle,
                   border: Border.all(
-                    color: isQuechua
-                        ? const Color(0xFF10B981)
-                        : (isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.5)
-                            : const Color(0xFF0284C7).withValues(alpha: 0.5)),
-                    width: 1.4,
+                    color: isDark
+                        ? sem.goldAccent.withValues(alpha: 0.45)
+                        : sem.borderHairline,
+                    width: AppBorders.hairline,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isQuechua
-                          ? const Color(0xFF10B981).withValues(alpha: 0.25)
-                          : const Color(0xFF00E5FF).withValues(alpha: 0.20),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  boxShadow: AppShadows.card(isDark: isDark),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Opción ES
                     _buildPill(
+                      sem: sem,
                       label: 'ES',
                       flag: '🇵🇪',
                       isSelected: !isQuechua,
-                      activeColor: const Color(0xFF0284C7),
                       isDark: isDark,
                     ),
                     const SizedBox(width: 2),
-                    // Opción QU
                     _buildPill(
+                      sem: sem,
                       label: 'QU',
                       flag: '🌾',
                       isSelected: isQuechua,
-                      activeColor: const Color(0xFF10B981),
                       isDark: isDark,
                     ),
                   ],
@@ -82,28 +74,28 @@ class LanguageSelectorToggle extends StatelessWidget {
   }
 
   Widget _buildPill({
+    required AppSemanticTheme sem,
     required String label,
     required String flag,
     required bool isSelected,
-    required Color activeColor,
     required bool isDark,
   }) {
+    final activeColor = sem.bottomNavActivePill;
+    final activeFg = sem.bottomNavActiveFg;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      duration: AppDurations.normal,
+      curve: AppDurations.easeStandard,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 4),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.pillRadius,
         color: isSelected ? activeColor : Colors.transparent,
-        boxShadow: isSelected
-            ? [
-                BoxShadow(
-                  color: activeColor.withValues(alpha: 0.4),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1),
-                ),
-              ]
+        border: isSelected
+            ? Border.all(
+                color: sem.goldAccent.withValues(alpha: 0.45),
+                width: AppBorders.hairline,
+              )
             : null,
+        boxShadow: isSelected ? AppShadows.sidebarActivePill() : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -114,10 +106,8 @@ class LanguageSelectorToggle extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              color: isSelected
-                  ? Colors.white
-                  : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+              fontWeight: FontWeight.w700,
+              color: isSelected ? activeFg : sem.textSecondary,
               letterSpacing: 0.4,
             ),
           ),

@@ -1,7 +1,22 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/security/local_data_cipher.dart';
+import 'mi_familia_demo_data.dart';
 
+/// ============================================================================
+/// 👨‍👩‍👧‍👦 MI FAMILIA SERVICE: CARNETS PREVENTIVOS Y FICHAS DE BÚSQUEDA RÁPIDA
+/// ============================================================================
+/// Módulo preventivo diseñado para almacenar en el dispositivo de forma cifrada y local
+/// los perfiles y carnets de emergencia de familiares vulnerables:
+/// - Niños y niñas en edad escolar.
+/// - Adultos mayores con condiciones de riesgo (ej. Alzheimer, demencia senil).
+/// - Personas con discapacidad o condición médica especial (ej. Autismo/TEA).
+///
+/// Capacidades del Módulo:
+/// 1. Generación de Afiche Oficial en PDF con código QR de contacto instantáneo.
+/// 2. Exportación e impresión directa para pegar en comisarías y lugares públicos.
+/// 3. Precarga de perfiles ilustrativos (demostrativos) para capacitar a la ciudadanía.
 class FamiliarProfile {
   final String id;
   final String nombreCompleto;
@@ -10,6 +25,7 @@ class FamiliarProfile {
   final String dni; // Documento Nacional de Identidad
   final String? fotoBase64;
   final DateTime fechaActualizacionFoto;
+  final bool isDemo;
   
   // Rasgos físicos seleccionables y rápidos
   final String estatura; // Ej: 1.20 m, 1.65 m
@@ -50,6 +66,7 @@ class FamiliarProfile {
     this.estiloCarnet = 'auto',
     this.ropaDelDia = '',
     DateTime? fechaActualizacionRopa,
+    this.isDemo = false,
   })  : fechaActualizacionFoto = fechaActualizacionFoto ?? DateTime.now(),
         fechaActualizacionRopa = fechaActualizacionRopa ?? DateTime.now();
 
@@ -91,6 +108,7 @@ class FamiliarProfile {
         'estiloCarnet': estiloCarnet,
         'ropaDelDia': ropaDelDia,
         'fechaActualizacionRopa': fechaActualizacionRopa.toIso8601String(),
+        'isDemo': isDemo,
       };
 
   factory FamiliarProfile.fromMap(Map<String, dynamic> map) {
@@ -118,6 +136,7 @@ class FamiliarProfile {
       fechaActualizacionRopa: map['fechaActualizacionRopa'] != null
           ? DateTime.tryParse(map['fechaActualizacionRopa']) ?? DateTime.now()
           : DateTime.now(),
+      isDemo: map['isDemo'] == true,
     );
   }
 
@@ -140,6 +159,7 @@ class FamiliarProfile {
     String? estiloCarnet,
     String? ropaDelDia,
     DateTime? fechaActualizacionRopa,
+    bool? isDemo,
   }) {
     return FamiliarProfile(
       id: id,
@@ -161,6 +181,7 @@ class FamiliarProfile {
       estiloCarnet: estiloCarnet ?? this.estiloCarnet,
       ropaDelDia: ropaDelDia ?? this.ropaDelDia,
       fechaActualizacionRopa: fechaActualizacionRopa ?? this.fechaActualizacionRopa,
+      isDemo: isDemo ?? this.isDemo,
     );
   }
 
@@ -178,27 +199,54 @@ class FamiliarProfile {
 
 class MiFamiliaService extends ChangeNotifier {
   static const String _storageKey = 'mi_familia_segura_profiles_v3';
+  static const String _encryptedStorageKey = 'mi_familia_segura_profiles_v4_enc';
   List<FamiliarProfile> _familiares = [];
+  List<FamiliarProfile> _demoProfiles = [];
   bool _isLoaded = false;
 
+  /// Lista de familiares reales registrados por el usuario
   List<FamiliarProfile> get familiares => List.unmodifiable(_familiares);
+
+  /// Lista de perfiles ilustrativos de demostración (Niño escolar, Niña, Adulto Mayor)
+  List<FamiliarProfile> get demoProfiles => List.unmodifiable(_demoProfiles);
+
   bool get isLoaded => _isLoaded;
 
   MiFamiliaService() {
+    _demoProfiles = MiFamiliaDemoData.getDemoProfiles();
     loadFamiliares();
   }
 
   Future<void> loadFamiliares() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      var jsonStr = prefs.getString(_storageKey);
+      final encStr = prefs.getString(_encryptedStorageKey);
+      String? jsonStr;
+      bool needsMigrationToEncrypted = false;
+
+      if (encStr != null && encStr.isNotEmpty) {
+        jsonStr = await LocalDataCipher.decryptPayload(encStr, prefsOverride: prefs);
+      }
+
       if (jsonStr == null || jsonStr.isEmpty) {
-        jsonStr = prefs.getString('mi_familia_segura_profiles_v2') ?? prefs.getString('mi_familia_segura_profiles_v1');
+        final legacy = prefs.getString(_storageKey) ??
+            prefs.getString('mi_familia_segura_profiles_v2') ??
+            prefs.getString('mi_familia_segura_profiles_v1');
+        if (legacy != null && legacy.isNotEmpty) {
+          jsonStr = await LocalDataCipher.decryptPayload(legacy, prefsOverride: prefs);
+          needsMigrationToEncrypted = jsonStr != null && jsonStr.isNotEmpty;
+        }
       }
 
       if (jsonStr != null && jsonStr.isNotEmpty) {
         final List<dynamic> decoded = jsonDecode(jsonStr);
-        _familiares = decoded.map((m) => FamiliarProfile.fromMap(m)).toList();
+        final allLoaded = decoded.map((m) => FamiliarProfile.fromMap(m)).toList();
+        // Filtramos estrictamente solo los registros reales
+        final realOnly = allLoaded.where((f) => !f.isDemo && !f.id.startsWith('demo_')).toList();
+        _familiares = realOnly;
+        if (needsMigrationToEncrypted || allLoaded.length != realOnly.length) {
+          await _persist();
+        }
       } else {
         _familiares = [];
       }
@@ -206,12 +254,32 @@ class MiFamiliaService extends ChangeNotifier {
       debugPrint('Error cargando familiares: $e');
       _familiares = [];
     } finally {
+      if (_demoProfiles.isEmpty || _demoProfiles.any((d) => d.fotoBase64 == null)) {
+        _demoProfiles = await MiFamiliaDemoData.getDemoProfilesAsync();
+      }
       _isLoaded = true;
       notifyListeners();
     }
   }
 
+  /// Restablece los perfiles demostrativos precargados (Niño, Niña, Adulto Mayor)
+  Future<void> restoreDemoProfiles() async {
+    _demoProfiles = await MiFamiliaDemoData.getDemoProfilesAsync();
+    notifyListeners();
+  }
+
   Future<void> saveFamiliar(FamiliarProfile profile) async {
+    if (profile.isDemo || profile.id.startsWith('demo_')) {
+      final idx = _demoProfiles.indexWhere((f) => f.id == profile.id);
+      if (idx >= 0) {
+        _demoProfiles[idx] = profile;
+      } else {
+        _demoProfiles.add(profile);
+      }
+      notifyListeners();
+      return;
+    }
+
     final index = _familiares.indexWhere((f) => f.id == profile.id);
     if (index >= 0) {
       _familiares[index] = profile;
@@ -223,6 +291,16 @@ class MiFamiliaService extends ChangeNotifier {
   }
 
   Future<void> updateFoto(String id, String fotoBase64) async {
+    final demoIdx = _demoProfiles.indexWhere((f) => f.id == id);
+    if (demoIdx >= 0) {
+      _demoProfiles[demoIdx] = _demoProfiles[demoIdx].copyWith(
+        fotoBase64: fotoBase64,
+        fechaActualizacionFoto: DateTime.now(),
+      );
+      notifyListeners();
+      return;
+    }
+
     final index = _familiares.indexWhere((f) => f.id == id);
     if (index >= 0) {
       _familiares[index] = _familiares[index].copyWith(
@@ -235,6 +313,16 @@ class MiFamiliaService extends ChangeNotifier {
   }
 
   Future<void> updateRopaDelDia(String id, String ropa) async {
+    final demoIdx = _demoProfiles.indexWhere((f) => f.id == id);
+    if (demoIdx >= 0) {
+      _demoProfiles[demoIdx] = _demoProfiles[demoIdx].copyWith(
+        ropaDelDia: ropa,
+        fechaActualizacionRopa: DateTime.now(),
+      );
+      notifyListeners();
+      return;
+    }
+
     final index = _familiares.indexWhere((f) => f.id == id);
     if (index >= 0) {
       _familiares[index] = _familiares[index].copyWith(
@@ -247,16 +335,39 @@ class MiFamiliaService extends ChangeNotifier {
   }
 
   Future<void> deleteFamiliar(String id) async {
+    _demoProfiles.removeWhere((f) => f.id == id);
     _familiares.removeWhere((f) => f.id == id);
     await _persist();
     notifyListeners();
+  }
+
+  /// Borra todas las fichas locales de Mi Familia Segura al eliminar la cuenta del usuario.
+  static Future<void> clearAllLocalData() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait([
+        prefs.remove(_encryptedStorageKey),
+        prefs.remove(_storageKey),
+        prefs.remove('mi_familia_segura_profiles_v2'),
+        prefs.remove('mi_familia_segura_profiles_v1'),
+      ]);
+    } catch (e) {
+      debugPrint('Error limpiando datos locales de Mi Familia: $e');
+    }
   }
 
   Future<void> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final jsonStr = jsonEncode(_familiares.map((f) => f.toMap()).toList());
-      await prefs.setString(_storageKey, jsonStr);
+      final encrypted = await LocalDataCipher.encryptPayload(jsonStr, prefsOverride: prefs);
+      await prefs.setString(_encryptedStorageKey, encrypted);
+      // Purgar claves antiguas en texto plano tras migrar a almacenamiento cifrado
+      await Future.wait([
+        prefs.remove(_storageKey),
+        prefs.remove('mi_familia_segura_profiles_v2'),
+        prefs.remove('mi_familia_segura_profiles_v1'),
+      ]);
     } catch (e) {
       debugPrint('Error guardando familiares: $e');
     }

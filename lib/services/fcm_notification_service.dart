@@ -1,14 +1,23 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'session_service.dart';
-import 'notification_history_service.dart';
-import 'notification_counter_service.dart';
-import '../main.dart' show navigatorKey;
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../common/styles/styles.dart';
+import '../core/utils/app_logger.dart';
 import '../helpers/web_notification_helper.dart';
+import '../main.dart' show navigatorKey;
+import 'notification_counter_service.dart';
+import 'notification_history_service.dart';
+import 'notification_preferences_service.dart';
+import 'session_service.dart';
 
 class FCMNotificationService {
   static final FCMNotificationService _instance =
@@ -16,7 +25,20 @@ class FCMNotificationService {
   factory FCMNotificationService() => _instance;
   FCMNotificationService._internal();
 
-  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  static const String _subscribedTopicsKey = 'fcm_subscribed_topics_v1';
+  static const String _webVapidKey =
+      String.fromEnvironment('FIREBASE_WEB_VAPID_KEY');
+  static const int _maxRecentDedupKeys = 120;
+
+  FirebaseMessaging? get _firebaseMessagingNullable {
+    try {
+      if (Firebase.apps.isEmpty) return null;
+      return FirebaseMessaging.instance;
+    } catch (_) {
+      return null;
+    }
+  }
+
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -25,315 +47,639 @@ class FCMNotificationService {
   String? _currentUserId;
   Function(String)? _onPoliceNotificationTapped;
   Function(String)? _onCitizenNotificationTapped;
-  
-  // Servicios de historial y contador
+
   NotificationHistoryService? _historyService;
   NotificationCounterService? _counterService;
   bool _servicesInitialized = false;
+  bool _coreInitialized = false;
+  bool _handlersAttached = false;
+  bool _tokenRefreshAttached = false;
 
-  // Inicializar FCM con callbacks diferenciados
-  Future<void> initialize({
-    Function(String)? onPoliceNotificationTapped,
-    Function(String)? onCitizenNotificationTapped,
-  }) async {
-    try {
-      print('🚀 [FCM] Inicializando Firebase Cloud Messaging...');
-      
-      _onPoliceNotificationTapped = onPoliceNotificationTapped;
-      _onCitizenNotificationTapped = onCitizenNotificationTapped;
-      
-      // Inicializar servicios de historial y contador
-      await _initializeNotificationServices();
-      
-      // Solicitar permisos
-      await _requestPermissions();
-      
-      // Configurar notificaciones locales
-      await _initializeLocalNotifications();
-      
-      // Obtener token FCM
-      await _getAndSaveToken();
-      
-      // Configurar listeners
-      _setupMessageHandlers();
-      
-      print('✅ [FCM] Firebase Cloud Messaging inicializado exitosamente');
-    } catch (e) {
-      print('❌ [FCM] Error al inicializar FCM: $e');
+  final List<String> _recentDedupOrder = <String>[];
+  final Set<String> _recentDedupKeys = <String>{};
+
+  bool hasRecentlyProcessedKey(String key) => _recentDedupKeys.contains(key);
+
+  void markKeyProcessed(String key) {
+    final clean = key.trim();
+    if (clean.isEmpty || _recentDedupKeys.contains(clean)) return;
+    _recentDedupKeys.add(clean);
+    _recentDedupOrder.add(clean);
+    if (_recentDedupOrder.length > _maxRecentDedupKeys) {
+      final oldest = _recentDedupOrder.removeAt(0);
+      _recentDedupKeys.remove(oldest);
     }
   }
 
-  // Inicializar servicios de notificaciones
+  /// Inicializa FCM con permiso diferido por defecto para cumplir las mejores
+  /// prácticas de Android 13–16 y Play Store.
+  Future<void> initialize({
+    Function(String)? onPoliceNotificationTapped,
+    Function(String)? onCitizenNotificationTapped,
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    try {
+      AppLogger.debug(
+        'FcmNotificationService',
+        '🚀 [FCM] Inicializando Firebase Cloud Messaging...',
+      );
+
+      _onPoliceNotificationTapped = onPoliceNotificationTapped;
+      _onCitizenNotificationTapped = onCitizenNotificationTapped;
+
+      await NotificationPreferencesService.instance.ensureLoaded();
+      await _initializeNotificationServices();
+
+      if (!_coreInitialized) {
+        await _initializeLocalNotifications();
+        _setupMessageHandlers();
+        _coreInitialized = true;
+      }
+
+      if (requestPermissionIfNeeded) {
+        await requestPermissionAndActivate();
+      } else {
+        final status = await getCurrentPermissionStatus();
+        final prefs = await SharedPreferences.getInstance();
+        final onboardingDone = prefs.getBool('user_onboarding_completed') ?? false;
+        if (status == AuthorizationStatus.authorized ||
+            status == AuthorizationStatus.provisional ||
+            (onboardingDone && !kIsWeb && status != AuthorizationStatus.denied)) {
+          await syncCurrentSessionAndPreferences(ensureToken: true);
+        }
+      }
+
+      AppLogger.debug(
+        'FcmNotificationService',
+        '✅ [FCM] Firebase Cloud Messaging inicializado',
+      );
+    } catch (e) {
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al inicializar FCM: $e',
+      );
+    }
+  }
+
+  Future<AuthorizationStatus> getCurrentPermissionStatus() async {
+    try {
+      final messaging = _firebaseMessagingNullable;
+      if (messaging == null) return AuthorizationStatus.notDetermined;
+      final settings = await messaging.getNotificationSettings();
+      return settings.authorizationStatus;
+    } catch (_) {
+      return AuthorizationStatus.notDetermined;
+    }
+  }
+
+  /// Solicita permiso al sistema operativo cuando el usuario elige activarlo
+  /// explícitamente y registra token, preferencias y suscripciones por Topic.
+  Future<AuthorizationStatus> requestPermissionAndActivate() async {
+    try {
+      final messaging = _firebaseMessagingNullable;
+      if (messaging == null) return AuthorizationStatus.notDetermined;
+      final settings = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
+
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          final androidPlugin = _localNotifications
+              .resolvePlatformSpecificImplementation<
+                  AndroidFlutterLocalNotificationsPlugin>();
+          await androidPlugin?.requestNotificationsPermission();
+        } catch (_) {}
+      }
+
+      final granted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+
+      await NotificationPreferencesService.instance.updatePreferences(
+        notificationsEnabled: granted,
+        prePromptCompleted: true,
+      );
+
+      AppLogger.debug(
+        'FcmNotificationService',
+        '🔐 [FCM] Permisos de notificación: ${settings.authorizationStatus}',
+      );
+
+      if (granted) {
+        await syncCurrentSessionAndPreferences(ensureToken: true);
+      } else {
+        await _syncTopics(
+          const <String>{},
+        );
+      }
+      return settings.authorizationStatus;
+    } catch (e) {
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error solicitando permisos: $e',
+      );
+      return AuthorizationStatus.denied;
+    }
+  }
+
   Future<void> _initializeNotificationServices() async {
     try {
-      // Obtener información del usuario actual
       final session = await SessionService.getUserSession();
       if (session != null) {
         _currentUserRole = session['userRole'];
         _currentUserId = session['userId'];
-        
-        // Solo inicializar servicios para policías
+
         if (_currentUserRole == 'police') {
-          print('👮 [FCM] Inicializando servicios para policía...');
-          
-          // Inicializar servicio de historial
           _historyService = NotificationHistoryService();
           await _historyService!.initialize();
-          print('📚 [FCM] Servicio de historial inicializado');
-          
-          // Inicializar servicio de contador
           _counterService = NotificationCounterService();
           await _counterService!.initialize();
-          print('📊 [FCM] Servicio de contador inicializado');
-          
           _servicesInitialized = true;
-        } else {
-          print('👤 [FCM] Usuario ciudadano - servicios de historial no requeridos');
         }
       }
     } catch (e) {
-      print('❌ [FCM] Error al inicializar servicios de notificaciones: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al inicializar servicios de historial: $e',
+      );
       _servicesInitialized = false;
     }
   }
 
-  // Solicitar permisos de notificación
-  Future<void> _requestPermissions() async {
-    final settings = await _firebaseMessaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
-    
-    print('🔐 [FCM] Permisos de notificación: ${settings.authorizationStatus}');
-  }
-
-  // Configurar notificaciones locales
   Future<void> _initializeLocalNotifications() async {
-    if (kIsWeb) {
-      print('🌐 [FCM] Notificaciones locales omitidas en Web');
-      return;
-    }
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+    if (kIsWeb) return;
+
+    const androidSettings = AndroidInitializationSettings(
+      '@drawable/ic_stat_alerta',
     );
-    
+    const iosSettings = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+
     const initSettings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
     );
-    
+
     await _localNotifications.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        if (response.payload != null) {
-          // Usar la nueva lógica de navegación diferenciada
-          _handleNotificationTapFromPayload(response.payload!);
-        }
+        final caseId = _extractCaseIdFromPayload(response.payload);
+        if (caseId.isEmpty) return;
+        _handleNotificationTapFromPayload(
+          caseId,
+          actionId: response.actionId,
+        );
       },
     );
 
-    // Crear canales mejorados para Android
-    const urgentChannel = AndroidNotificationChannel(
-      'police_notifications',
-      '🚨 Notificaciones Policiales Urgentes',
-      description: 'Notificaciones críticas para personal policial sobre casos activos',
+    const amberChannel = AndroidNotificationChannel(
+      'amber_critical_alerts',
+      '🚨 Alertas AMBER Críticas',
+      description:
+          'Avisos prioritarios de menores y casos urgentes de alto riesgo',
       importance: Importance.max,
       playSound: true,
       enableVibration: true,
       enableLights: true,
-      ledColor: Color(0xFFD32F2F),
+      ledColor: AppColors.errorColor,
+      showBadge: true,
+    );
+
+    const missingPersonChannel = AndroidNotificationChannel(
+      'missing_person_alerts',
+      '🆘 Alertas de Personas Desaparecidas',
+      description:
+          'Nuevos casos de búsqueda ciudadana según tu departamento o alcance elegido',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+      enableLights: true,
+      ledColor: AppColors.goldAmber,
+      showBadge: true,
+    );
+
+    const foundChannel = AndroidNotificationChannel(
+      'case_found_updates',
+      '💚 Personas Encontradas',
+      description:
+          'Actualizaciones positivas sobre personas localizadas o casos resueltos',
+      importance: Importance.defaultImportance,
+      playSound: true,
+      enableVibration: true,
+      showBadge: true,
+    );
+
+    const urgentModerationChannel = AndroidNotificationChannel(
+      'police_notifications',
+      '📋 Pistas y Moderación Urgente',
+      description:
+          'Alertas de nuevas pistas ciudadanas y aportes en revisión para gestores',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+      enableLights: true,
+      ledColor: AppColors.errorColor,
       showBadge: true,
     );
 
     const generalChannel = AndroidNotificationChannel(
       'police_general',
-      '📋 Notificaciones Policiales Generales',
-      description: 'Notificaciones generales para personal policial',
-      importance: Importance.high,
+      '📌 Avisos Generales',
+      description: 'Resumen de alertas y comunicaciones generales de la app',
+      importance: Importance.defaultImportance,
       playSound: true,
       enableVibration: true,
       showBadge: true,
     );
 
-    // Nuevo canal para alertas de personas desaparecidas
-    const missingPersonChannel = AndroidNotificationChannel(
-      'missing_person_alerts',
-      '🆘 Alertas de Personas Desaparecidas',
-      description: 'Notificaciones sobre nuevas personas desaparecidas para todos los usuarios',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-      enableLights: true,
-      ledColor: Color(0xFFFF6B35),
-      showBadge: true,
-    );
+    final androidPlugin = _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
 
-    final androidPlugin =
-        _localNotifications
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    
-    await androidPlugin?.createNotificationChannel(urgentChannel);
-    await androidPlugin?.createNotificationChannel(generalChannel);
+    await androidPlugin?.createNotificationChannel(amberChannel);
     await androidPlugin?.createNotificationChannel(missingPersonChannel);
+    await androidPlugin?.createNotificationChannel(foundChannel);
+    await androidPlugin?.createNotificationChannel(urgentModerationChannel);
+    await androidPlugin?.createNotificationChannel(generalChannel);
   }
 
-  // Obtener y guardar token FCM
-  Future<void> _getAndSaveToken() async {
+  /// Sincroniza el token FCM, las preferencias granulares y los Topics suscritos
+  /// para la sesión actual (llamar tras login, onboarding o cambio de perfil/ajustes).
+  Future<void> syncCurrentSessionAndPreferences({
+    bool ensureToken = true,
+  }) async {
     try {
-      _currentToken = await _firebaseMessaging.getToken();
-      print('📱 [FCM] Token obtenido: ${_currentToken?.substring(0, 20)}...');
-      
-      // Guardar token en Firestore según el rol del usuario
-      await _saveTokenToFirestore();
-      
-      // Escuchar cambios de token
-      _firebaseMessaging.onTokenRefresh.listen((newToken) {
-        print('🔄 [FCM] Token actualizado');
-        _currentToken = newToken;
-        _saveTokenToFirestore();
-      });
-      
+      final prefsService = NotificationPreferencesService.instance;
+      await prefsService.ensureLoaded();
+
+      final status = await getCurrentPermissionStatus();
+      final isAllowed =
+          status == AuthorizationStatus.authorized ||
+          status == AuthorizationStatus.provisional;
+
+      if (ensureToken && isAllowed) {
+        await _getAndSaveToken();
+      } else {
+        await _saveTokenToFirestore();
+      }
+
+      final session = await SessionService.getUserSession();
+      final userDept = session?['departamento']?.toString();
+      final desiredTopics = isAllowed
+          ? prefsService.computeDesiredTopics(department: userDept)
+          : const <String>{};
+      await _syncTopics(desiredTopics);
     } catch (e) {
-      print('❌ [FCM] Error al obtener token: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error sincronizando sesión y preferencias: $e',
+      );
     }
   }
 
-  // Guardar token en Firestore
+  Future<void> _getAndSaveToken() async {
+    try {
+      final messaging = _firebaseMessagingNullable;
+      if (messaging == null) return;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        // En iOS conviene esperar brevemente a que APNs registre el dispositivo.
+        await messaging.getAPNSToken().catchError((_) => null);
+      }
+
+      _currentToken = kIsWeb && _webVapidKey.isNotEmpty
+          ? await messaging.getToken(vapidKey: _webVapidKey)
+          : await messaging.getToken();
+
+      if (_currentToken != null) {
+        AppLogger.debug(
+          'FcmNotificationService',
+          '📱 [FCM] Token obtenido (${_currentToken!.length} chars)',
+        );
+      }
+
+      await _saveTokenToFirestore();
+
+      if (!_tokenRefreshAttached) {
+        _tokenRefreshAttached = true;
+        messaging.onTokenRefresh.listen((newToken) {
+          AppLogger.debug('FcmNotificationService', '🔄 [FCM] Token actualizado');
+          _currentToken = newToken;
+          _saveTokenToFirestore();
+        });
+      }
+    } catch (e) {
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al obtener token: $e',
+      );
+    }
+  }
+
   Future<void> _saveTokenToFirestore() async {
     try {
       final session = await SessionService.getUserSession();
-      if (session == null || _currentToken == null) return;
+      if (session == null) return;
 
-      _currentUserRole = session['userRole'];
-      _currentUserId = session['userId'];
+      _currentUserRole = session['userRole']?.toString();
+      _currentUserId = session['userId']?.toString();
 
-      final tokenData = {
-        'fcmToken': _currentToken,
-        if (kIsWeb) 'fcmTokenWeb': _currentToken,
-        'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-        'lastTokenUpdate': FieldValue.serverTimestamp(),
+      final prefsService = NotificationPreferencesService.instance;
+      await prefsService.ensureLoaded();
+      final prefFields = prefsService.toFirestoreFields();
+      final department = (session['departamento'] ?? '').toString().trim();
+
+      final updateData = <String, dynamic>{
+        ...prefFields,
+        if (_currentToken != null) ...{
+          'fcmToken': _currentToken,
+          if (kIsWeb) 'fcmTokenWeb': _currentToken,
+          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          'lastTokenUpdate': FieldValue.serverTimestamp(),
+        },
       };
 
       if (_currentUserRole == 'police') {
-        // Guardar token en la colección 'policias'
+        final policeDocId =
+            FirebaseAuth.instance.currentUser?.uid ?? _currentUserId;
+        if (policeDocId == null || policeDocId.isEmpty || _currentToken == null) {
+          return;
+        }
         await FirebaseFirestore.instance
             .collection('policias')
-            .doc(_currentUserId)
-            .set(tokenData, SetOptions(merge: true));
-        print('✅ [FCM] Token guardado para policía: $_currentUserId (${kIsWeb ? "Web" : "Móvil"})');
-      } else if (_currentUserRole == 'citizen') {
-        // Guardar token en la colección 'ciudadanos'
+            .doc(policeDocId)
+            .set({
+              'fcmToken': _currentToken,
+              if (kIsWeb) 'fcmTokenWeb': _currentToken,
+              'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+              'lastTokenUpdate': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+      } else {
+        final authUser = FirebaseAuth.instance.currentUser;
+        if (authUser == null) return;
+        final targetDocId = authUser.uid;
+        if (_currentToken == null && !prefsService.notificationsEnabled) {
+          // Persistir estado silenciado aunque aún no haya token
+        }
+        if (department.isNotEmpty) {
+          updateData['departamento'] = department.toUpperCase();
+        }
         await FirebaseFirestore.instance
             .collection('ciudadanos')
-            .doc(_currentUserId)
-            .set(tokenData, SetOptions(merge: true));
-        print('✅ [FCM] Token guardado para ciudadano: $_currentUserId (${kIsWeb ? "Web" : "Móvil"})');
+            .doc(targetDocId)
+            .set(
+              <String, dynamic>{
+                'uid': targetDocId,
+                ...updateData,
+              },
+              SetOptions(merge: true),
+            );
       }
     } catch (e) {
-      print('❌ [FCM] Error al guardar token: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al guardar token/preferencias: $e',
+      );
     }
   }
 
-  // Configurar manejadores de mensajes
+  Future<void> _syncTopics(Set<String> desiredTopics) async {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+
+    try {
+      final messaging = _firebaseMessagingNullable;
+      if (messaging == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      final previous = (prefs.getStringList(_subscribedTopicsKey) ?? const [])
+          .toSet();
+
+      final toUnsubscribe = previous.difference(desiredTopics);
+      final toSubscribe = desiredTopics.difference(previous);
+
+      for (final topic in toUnsubscribe) {
+        try {
+          await messaging.unsubscribeFromTopic(topic);
+        } catch (e) {
+          AppLogger.warn(
+            'FcmNotificationService',
+            '⚠️ Error desuscribiendo topic $topic: $e',
+          );
+        }
+      }
+
+      for (final topic in toSubscribe) {
+        try {
+          await messaging.subscribeToTopic(topic);
+        } catch (e) {
+          AppLogger.warn(
+            'FcmNotificationService',
+            '⚠️ Error suscribiendo topic $topic: $e',
+          );
+        }
+      }
+
+      await prefs.setStringList(
+        _subscribedTopicsKey,
+        desiredTopics.toList()..sort(),
+      );
+    } catch (e) {
+      AppLogger.warn(
+        'FcmNotificationService',
+        '⚠️ [FCM] Error sincronizando topics: $e',
+      );
+    }
+  }
+
   void _setupMessageHandlers() {
-    // Mensaje recibido cuando la app está en primer plano
+    if (_handlersAttached) return;
+    final messaging = _firebaseMessagingNullable;
+    if (messaging == null) return;
+    _handlersAttached = true;
+
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('📨 [FCM] Mensaje recibido en primer plano: ${message.notification?.title}');
+      AppLogger.debug(
+        'FcmNotificationService',
+        '📨 [FCM] Mensaje en primer plano: ${message.notification?.title ?? message.data['title']}',
+      );
       _showLocalNotification(message);
     });
 
-    // Mensaje tocado cuando la app está en segundo plano
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('👆 [FCM] Notificación tocada desde segundo plano');
+      AppLogger.debug(
+        'FcmNotificationService',
+        '👆 [FCM] Notificación tocada desde segundo plano',
+      );
       _handleNotificationTap(message);
     });
 
-    // Verificar si la app se abrió desde una notificación
-    FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
+    messaging.getInitialMessage().then((RemoteMessage? message) {
       if (message != null) {
-        print('🚀 [FCM] App abierta desde notificación');
+        AppLogger.debug(
+          'FcmNotificationService',
+          '🚀 [FCM] App abierta desde estado terminado por notificación',
+        );
         _handleNotificationTap(message);
       }
     });
   }
 
-  // Manejar toque de notificación desde payload
-  void _handleNotificationTapFromPayload(String missingPersonId) {
-    print('👆 [FCM] Procesando toque de notificación desde payload - Rol: $_currentUserRole');
-
-    // Navegación diferenciada según el rol del usuario
-    if (_currentUserRole == 'police') {
-      // POLICÍAS → Gestión de comentarios
-      print('👮 [FCM] Navegando policía a gestión de comentarios');
-      if (_onPoliceNotificationTapped != null) {
-        _onPoliceNotificationTapped!(missingPersonId);
-      }
-    } else {
-      // CIUDADANOS → Detalles de persona desaparecida
-      print('👤 [FCM] Navegando ciudadano a detalles de persona desaparecida');
-      if (_onCitizenNotificationTapped != null) {
-        _onCitizenNotificationTapped!(missingPersonId);
-      }
+  String _extractCaseIdFromPayload(String? rawPayload) {
+    final clean = (rawPayload ?? '').trim();
+    if (clean.isEmpty) return '';
+    if (clean.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(clean);
+        if (decoded is Map<String, dynamic>) {
+          return (decoded['caseId'] ??
+                  decoded['missingPersonId'] ??
+                  decoded['desaparecidoId'] ??
+                  '')
+              .toString()
+              .trim();
+        }
+      } catch (_) {}
     }
+    return clean;
   }
 
-  // Manejar toque de notificación con navegación diferenciada
-  void _handleNotificationTap(RemoteMessage message) {
-    final data = message.data;
-    final notificationType = data['type'] ?? 'unknown';
-    final missingPersonId = data['missingPersonId'] ?? data['desaparecidoId'];
-    
-    if (missingPersonId == null) {
-      print('❌ [FCM] No se encontró ID de persona desaparecida en la notificación');
+  void _handleNotificationTapFromPayload(
+    String missingPersonId, {
+    String? actionId,
+    String? notificationType,
+  }) {
+    final cleanId = missingPersonId.trim();
+    if (cleanId.isEmpty) return;
+
+    AppLogger.debug(
+      'FcmNotificationService',
+      '👆 [FCM] Tap notificación ($cleanId, action=$actionId, rol=$_currentUserRole)',
+    );
+
+    if (_currentUserRole == 'police' && notificationType == 'comment') {
+      _onPoliceNotificationTapped?.call(cleanId);
       return;
     }
 
-    print('👆 [FCM] Procesando toque de notificación - Tipo: $notificationType, Rol: $_currentUserRole');
+    if (_currentUserRole == 'police' && notificationType == null) {
+      _onPoliceNotificationTapped?.call(cleanId);
+      return;
+    }
 
-    // Usar la función común para manejar la navegación
-    _handleNotificationTapFromPayload(missingPersonId);
+    _onCitizenNotificationTapped?.call(cleanId);
   }
 
-  // Mostrar notificación local mejorada
+  void _handleNotificationTap(RemoteMessage message) {
+    final data = message.data;
+    final notificationType = (data['type'] ?? '').toString().trim();
+    final missingPersonId =
+        (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
+            .toString()
+            .trim();
+
+    if (missingPersonId.isEmpty) {
+      AppLogger.warn(
+        'FcmNotificationService',
+        '⚠️ [FCM] Notificación sin ID de caso navegable (type=$notificationType)',
+      );
+      return;
+    }
+
+    _handleNotificationTapFromPayload(
+      missingPersonId,
+      notificationType: notificationType.isEmpty ? null : notificationType,
+    );
+  }
+
   Future<void> _showLocalNotification(RemoteMessage message) async {
     final notification = message.notification;
     final data = message.data;
-    final notificationType = data['type'] ?? 'unknown';
-    final missingPersonId = data['missingPersonId'] ?? data['desaparecidoId'] ?? '';
-    final title = notification?.title ?? data['title'] ?? '🚨 ALERTA PNP';
-    final body = notification?.body ?? data['body'] ?? 'Nueva información o pista registrada.';
-    final nombreCompleto = data['nombreCompleto'] ?? data['desaparecidoNombre'] ?? 'Caso PNP';
-    final departamento = data['departamento'] ?? '';
+    if (notification == null && data.isEmpty) return;
+
+    final notificationType = (data['type'] ?? 'generic').toString().trim();
+    final missingPersonId =
+        (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
+            .toString()
+            .trim();
+    final commentId = (data['commentId'] ?? '').toString().trim();
+
+    final dedupKey = commentId.isNotEmpty
+        ? 'comment_$commentId'
+        : (message.messageId ??
+              '${notificationType}_${missingPersonId}_${notification?.title ?? data['title'] ?? ''}');
+    if (hasRecentlyProcessedKey(dedupKey)) {
+      AppLogger.debug(
+        'FcmNotificationService',
+        '⏭️ [FCM] Mensaje duplicado omitido ($dedupKey)',
+      );
+      return;
+    }
+
+    final isAmber =
+        notificationType == 'amber_alert' ||
+        (data['tipo_alerta'] ?? '').toString().toUpperCase() == 'AMBER' ||
+        (data['isAmber'] ?? '').toString().toLowerCase() == 'true';
+
+    final session = await SessionService.getUserSession();
+    final userDept = session?['departamento']?.toString();
+    final caseDept = (data['departamento'] ?? '').toString();
+
+    final prefsService = NotificationPreferencesService.instance;
+    await prefsService.ensureLoaded();
+    if (!prefsService.shouldPresentForegroundAlert(
+      type: notificationType,
+      caseDepartment: caseDept,
+      userDepartment: userDept,
+      isAmber: isAmber,
+      isPolice: _currentUserRole == 'police',
+    )) {
+      AppLogger.debug(
+        'FcmNotificationService',
+        '🔕 [FCM] Alerta filtrada según preferencias ($notificationType / $caseDept)',
+      );
+      return;
+    }
+
+    markKeyProcessed(dedupKey);
+
+    final title = notification?.title ?? data['title'] ?? '🚨 ALERTA DESAPARECIDOS';
+    final body =
+        notification?.body ??
+        data['body'] ??
+        'Nueva información o alerta ciudadana registrada.';
+    final nombreCompleto =
+        data['nombreCompleto'] ?? data['desaparecidoNombre'] ?? 'Alerta de Búsqueda';
 
     if (kIsWeb) {
-      print('🌐 [FCM] Procesando notificación en Web: $title');
-
-      // 1. Guardar en historial policial y actualizar badge si aplica
-      if (_currentUserRole == 'police') {
+      if (_currentUserRole == 'police' && notificationType == 'comment') {
         await _saveNotificationToHistory(
           desaparecidoId: missingPersonId,
           desaparecidoNombre: nombreCompleto,
           title: title,
           body: body,
-          departamento: departamento,
-          commentId: data['commentId'],
+          departamento: caseDept,
+          commentId: commentId,
         );
       }
 
-      // 2. Disparar notificación nativa del navegador / escritorio
       WebNotificationHelper.showDesktopNotification(
         title: title,
         body: body,
-        iconUrl: data['photoUrl'] ?? data['imageUrl'] ?? notification?.android?.imageUrl ?? '/icons/Icon-192.png',
+        iconUrl: data['photoUrl'] ??
+            data['imageUrl'] ??
+            notification?.android?.imageUrl ??
+            '/icons/Icon-192.png',
         caseId: missingPersonId,
       );
 
-      // 3. Mostrar banner flotante interactivo dentro de la interfaz web
       _showInAppWebBanner(
         title: title,
         body: body,
@@ -342,10 +688,9 @@ class FCMNotificationService {
       return;
     }
 
-    if (notification == null) return;
-
-    if (notificationType == 'new_missing_person') {
-      await _showMissingPersonNotification(message);
+    if (notificationType == 'new_missing_person' ||
+        notificationType == 'amber_alert') {
+      await _showMissingPersonNotification(message, isAmber: isAmber);
     } else if (notificationType == 'comment') {
       await _showCommentNotification(message);
     } else {
@@ -353,7 +698,6 @@ class FCMNotificationService {
     }
   }
 
-  // Mostrar banner flotante de notificación en Web
   void _showInAppWebBanner({
     required String title,
     required String body,
@@ -366,26 +710,36 @@ class FCMNotificationService {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          duration: const Duration(seconds: 8),
+          duration: const Duration(seconds: 7),
           behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          backgroundColor: const Color(0xFF0D1B2A),
+          margin: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          backgroundColor: AppColors.sidebarTop,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFF38BDF8), width: 1.5),
+            borderRadius: AppRadii.heroRadius,
+            side: const BorderSide(
+              color: AppColors.goldSoftBorder,
+              width: AppBorders.hairline,
+            ),
           ),
           content: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF38BDF8).withOpacity(0.15),
+                  color: AppColors.goldLight.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.notifications_active, color: Color(0xFF38BDF8), size: 22),
+                child: const Icon(
+                  Icons.notifications_active,
+                  color: AppColors.goldLight,
+                  size: 22,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -404,7 +758,10 @@ class FCMNotificationService {
                     const SizedBox(height: 2),
                     Text(
                       body,
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                      style: const TextStyle(
+                        color: AppColors.sidebarMutedFg,
+                        fontSize: 11,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -412,19 +769,27 @@ class FCMNotificationService {
                 ),
               ),
               if (missingPersonId.isNotEmpty) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.xs),
                 ElevatedButton(
                   onPressed: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
                     _handleNotificationTapFromPayload(missingPersonId);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF38BDF8),
-                    foregroundColor: const Color(0xFF0F172A),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    backgroundColor: AppColors.goldBrass,
+                    foregroundColor: AppColors.obsidianNavy,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadii.badgeRadius,
+                    ),
                   ),
-                  child: const Text('VER', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  child: const Text(
+                    'VER',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
                 ),
               ],
             ],
@@ -432,12 +797,14 @@ class FCMNotificationService {
         ),
       );
     } catch (e) {
-      print('⚠️ Error mostrando banner web: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '⚠️ Error mostrando banner web: $e',
+      );
     }
   }
 
-  // Guardar notificación en historial (solo para policías)
-  Future<void> _saveNotificationToHistory({
+  Future<bool> _saveNotificationToHistory({
     required String desaparecidoId,
     required String desaparecidoNombre,
     required String title,
@@ -446,125 +813,135 @@ class FCMNotificationService {
     String? commentId,
   }) async {
     try {
-      // Solo guardar en historial si es policía y los servicios están inicializados
-      if (_currentUserRole == 'police' && _servicesInitialized && _historyService != null) {
-        await _historyService!.addNotification(
+      if (_currentUserRole == 'police' &&
+          _servicesInitialized &&
+          _historyService != null) {
+        final added = await _historyService!.addNotification(
           desaparecidoId: desaparecidoId,
           desaparecidoNombre: desaparecidoNombre,
           title: title,
           body: body,
           departamento: departamento,
-          commentId: commentId ?? DateTime.now().millisecondsSinceEpoch.toString(),
+          commentId:
+              (commentId != null && commentId.trim().isNotEmpty)
+                  ? commentId.trim()
+                  : '',
         );
-        
-        // Incrementar contador de notificaciones no leídas
-        if (_counterService != null && !_counterService!.isDisposed) {
+
+        if (added && _counterService != null && !_counterService!.isDisposed) {
           await _counterService!.incrementUnreadCount();
         }
-        
-        print('📝 [FCM] Notificación guardada en historial: $title');
+        return added;
       }
     } catch (e) {
-      print('❌ [FCM] Error al guardar notificación en historial: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al guardar notificación en historial: $e',
+      );
     }
+    return false;
   }
 
-  // Mostrar notificación de nueva persona desaparecida
-  Future<void> _showMissingPersonNotification(RemoteMessage message) async {
+  Future<Uint8List?> _downloadImageBytes(String? rawUrl) async {
+    final clean = (rawUrl ?? '').trim();
+    if (clean.isEmpty || !clean.startsWith('http')) return null;
+    try {
+      final response = await http
+          .get(Uri.parse(clean))
+          .timeout(const Duration(milliseconds: 2400));
+      if (response.statusCode == 200 &&
+          response.bodyBytes.isNotEmpty &&
+          response.bodyBytes.length <= 2 * 1024 * 1024) {
+        return response.bodyBytes;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _showMissingPersonNotification(
+    RemoteMessage message, {
+    required bool isAmber,
+  }) async {
     final data = message.data;
-    
     final nombreCompleto = data['nombreCompleto'] ?? 'Persona desaparecida';
-    final edad = data['edad'] ?? '';
-    final genero = data['genero'] ?? '';
-    final ubicacion = data['ubicacion'] ?? 'Ubicación no especificada';
-    final fechaDesaparicion = data['fechaDesaparicion'] ?? '';
-    final fechaRegistro = data['fechaRegistro'] ?? '';
-    final telefono = data['telefono'] ?? '';
-    final descripcion = data['descripcion'] ?? '';
-    final circunstancias = data['circunstancias'] ?? '';
-    final fechaNotificacion = data['fechaNotificacion'] ?? '';
-    final departamento = data['departamento'] ?? '';
-    final missingPersonId = data['missingPersonId'] ?? data['desaparecidoId'] ?? '';
+    final edad = (data['edad'] ?? '').toString().trim();
+    final genero = (data['genero'] ?? '').toString().trim();
+    final ubicacion = data['ubicacion'] ?? 'Ubicación en consulta';
+    final fechaDesaparicion = (data['fechaDesaparicion'] ?? '').toString().trim();
+    final descripcion = (data['descripcion'] ?? '').toString().trim();
+    final circunstancias = (data['circunstancias'] ?? '').toString().trim();
+    final fechaNotificacion = (data['fechaNotificacion'] ?? '').toString().trim();
+    final missingPersonId =
+        (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
+            .toString()
+            .trim();
 
-    // Crear título y cuerpo para la notificación
-    final title = '🆘 NUEVA PERSONA DESAPARECIDA';
-    final body = '👤 $nombreCompleto${edad.isNotEmpty ? ' ($edad años)' : ''}\n📍 $ubicacion\n⚠️ Tu ayuda es importante';
+    final title = isAmber
+        ? '🚨 ALERTA AMBER PRIORITARIA'
+        : '🆘 NUEVA PERSONA DESAPARECIDA';
+    final body =
+        '👤 $nombreCompleto${edad.isNotEmpty && edad != 'Edad no especificada' ? ' ($edad años)' : ''}\n📍 $ubicacion\n⚠️ Tu ayuda compartiendo es vital';
 
-    // Guardar en historial si es policía
-    await _saveNotificationToHistory(
-      desaparecidoId: missingPersonId,
-      desaparecidoNombre: nombreCompleto,
-      title: title,
-      body: body,
-      departamento: departamento,
-    );
-
-    // Crear texto expandido mejorado
     final bigText = '''
-🆘 NUEVA PERSONA DESAPARECIDA
+$title
 
 👤 NOMBRE: $nombreCompleto
-${edad.isNotEmpty ? '🎂 EDAD: $edad años' : ''}
-${genero.isNotEmpty ? '⚧ GÉNERO: $genero' : ''}
-📍 UBICACIÓN: $ubicacion
-${fechaDesaparicion.isNotEmpty ? '📅 FECHA DESAPARICIÓN: $fechaDesaparicion' : ''}
-${telefono.isNotEmpty ? '📞 CONTACTO: $telefono' : ''}
-${fechaRegistro.isNotEmpty ? '📋 REGISTRADO: $fechaRegistro' : ''}
+${edad.isNotEmpty && edad != 'Edad no especificada' ? '🎂 EDAD: $edad años\n' : ''}${genero.isNotEmpty ? '⚧ GÉNERO: $genero\n' : ''}📍 UBICACIÓN: $ubicacion
+${fechaDesaparicion.isNotEmpty ? '📅 FECHA: $fechaDesaparicion\n' : ''}${descripcion.isNotEmpty ? '\n📝 DETALLES: $descripcion\n' : ''}${circunstancias.isNotEmpty ? '⚠️ CIRCUNSTANCIAS: $circunstancias\n' : ''}
+🚨 Si tienes información verificable, aporta una pista en la app o llama gratis:
+📞 Línea Desaparecidos: 114 | Central Policial: 105
+${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
+'''
+        .trim();
 
-${descripcion.isNotEmpty ? '📝 DESCRIPCIÓN:\n$descripcion\n' : ''}
-${circunstancias.isNotEmpty ? '⚠️ CIRCUNSTANCIAS:\n$circunstancias\n' : ''}
+    final photoBytes = await _downloadImageBytes(
+      data['photoUrl'] ?? data['imageUrl'] ?? message.notification?.android?.imageUrl,
+    );
 
-🚨 Si tienes información sobre esta persona, contacta inmediatamente a las autoridades.
-
-📞 Línea de emergencia: 105
-📞 Policía Nacional: 911
-
-🕐 Notificación: $fechaNotificacion
-    ''';
+    final channelId = isAmber ? 'amber_critical_alerts' : 'missing_person_alerts';
+    final channelName = isAmber
+        ? '🚨 Alertas AMBER Críticas'
+        : '🆘 Alertas de Personas Desaparecidas';
 
     final androidDetails = AndroidNotificationDetails(
-      'missing_person_alerts',
-      '🆘 Alertas de Personas Desaparecidas',
-      channelDescription: 'Notificaciones sobre nuevas personas desaparecidas',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-      color: const Color(0xFFFF6B35),
-      colorized: true,
-      autoCancel: false,
-      ongoing: false,
+      channelId,
+      channelName,
+      channelDescription:
+          'Alertas de búsqueda ciudadana de personas desaparecidas',
+      importance: isAmber ? Importance.max : Importance.high,
+      priority: isAmber ? Priority.max : Priority.high,
+      icon: '@drawable/ic_stat_alerta',
+      largeIcon: photoBytes != null
+          ? ByteArrayAndroidBitmap(photoBytes)
+          : const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+      color: isAmber ? AppColors.errorColor : AppColors.goldAmber,
+      autoCancel: true,
       showWhen: true,
       when: DateTime.now().millisecondsSinceEpoch,
       enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 500, 250, 500, 250, 500]),
-      enableLights: true,
-      ledColor: const Color(0xFFFF6B35),
-      ledOnMs: 1000,
-      ledOffMs: 500,
-      ticker: '🆘 Nueva persona desaparecida: $nombreCompleto',
+      vibrationPattern: Int64List.fromList(
+        isAmber ? [0, 450, 200, 450, 200, 450] : [0, 350, 200, 350],
+      ),
+      ticker: '$title: $nombreCompleto',
       styleInformation: BigTextStyleInformation(
         bigText,
         htmlFormatBigText: false,
-        contentTitle: '🆘 NUEVA PERSONA DESAPARECIDA',
+        contentTitle: title,
         htmlFormatContentTitle: false,
-        summaryText: '📍 $ubicacion${edad.isNotEmpty ? ' • $edad años' : ''}',
+        summaryText: '📍 $ubicacion',
         htmlFormatSummaryText: false,
       ),
-      category: AndroidNotificationCategory.alarm,
+      category: AndroidNotificationCategory.recommendation,
       visibility: NotificationVisibility.public,
-      timeoutAfter: 3600000, // 1 hora
       actions: const [
         AndroidNotificationAction(
           'view_details',
-          '👁️ Ver Detalles',
-          icon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          '👁️ Ver Ficha',
           showsUserInterface: true,
         ),
         AndroidNotificationAction(
           'share_info',
-          '📤 Compartir',
-          icon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          '📢 Difundir',
           showsUserInterface: true,
         ),
       ],
@@ -575,120 +952,91 @@ ${circunstancias.isNotEmpty ? '⚠️ CIRCUNSTANCIAS:\n$circunstancias\n' : ''}
       presentBadge: true,
       presentSound: true,
       sound: 'default',
-      badgeNumber: 1,
-      subtitle: '🆘 Nueva Persona Desaparecida',
+      subtitle: 'Alerta de Búsqueda Ciudadana',
       threadIdentifier: 'missing_person_alerts',
       categoryIdentifier: 'MISSING_PERSON_CATEGORY',
       interruptionLevel: InterruptionLevel.timeSensitive,
     );
 
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
     await _localNotifications.show(
-      message.hashCode,
+      missingPersonId.isNotEmpty
+          ? missingPersonId.hashCode
+          : message.hashCode,
       title,
       body,
-      details,
-      payload: missingPersonId,
+      NotificationDetails(android: androidDetails, iOS: iosDetails),
+      payload: jsonEncode({
+        'caseId': missingPersonId,
+        'type': isAmber ? 'amber_alert' : 'new_missing_person',
+      }),
     );
   }
 
-  // Mostrar notificación de comentario
   Future<void> _showCommentNotification(RemoteMessage message) async {
     final notification = message.notification;
     final data = message.data;
-    
-    final nombreCompleto = data['nombreCompleto'] ?? 'Persona desaparecida';
-    final phoneNumber = data['phoneNumber'] ?? 'Número desconocido';
-    final comentarioCompleto = data['comentarioCompleto'] ?? notification?.body ?? '';
+
+    final nombreCompleto = data['nombreCompleto'] ?? 'Caso Activo';
+    final maskedPhone = data['maskedPhone'] ?? data['phoneNumber'] ?? 'Ciudadano';
+    final comentarioCompleto =
+        data['comentarioCompleto'] ?? notification?.body ?? 'Nueva pista registrada';
     final ubicacion = data['ubicacion'] ?? 'Ubicación no especificada';
-    final fechaHora = data['fechaHora'] ?? DateTime.now().toString();
     final departamento = data['departamento'] ?? '';
-    final edad = data['edad'] ?? '';
-    final genero = data['genero'] ?? '';
-    final missingPersonId = data['missingPersonId'] ?? data['desaparecidoId'] ?? '';
+    final missingPersonId =
+        (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
+            .toString()
+            .trim();
+    final commentId = (data['commentId'] ?? '').toString().trim();
 
-    // Crear título y cuerpo para la notificación
-    final title = '🚨 NUEVO COMENTARIO - CASO ACTIVO';
-    final body = '👤 $nombreCompleto\n📱 $phoneNumber\n💬 ${comentarioCompleto.length > 50 ? comentarioCompleto.substring(0, 50) + '...' : comentarioCompleto}';
+    final title = '💬 NUEVA PISTA / COMENTARIO';
+    final preview = comentarioCompleto.length > 70
+        ? '${comentarioCompleto.substring(0, 70)}...'
+        : comentarioCompleto;
+    final body = '👤 $nombreCompleto\n📱 $maskedPhone\n💬 $preview';
 
-    // Guardar en historial si es policía
     await _saveNotificationToHistory(
       desaparecidoId: missingPersonId,
       desaparecidoNombre: nombreCompleto,
       title: title,
       body: body,
       departamento: departamento,
-      commentId: data['commentId'],
+      commentId: commentId,
     );
 
-    // Crear texto expandido para BigText
     final bigText = '''
-📋 CASO: $nombreCompleto${edad.isNotEmpty ? ' ($edad años)' : ''}${genero.isNotEmpty ? ' - $genero' : ''}
-
-📱 CONTACTO: $phoneNumber
-
+📋 CASO: $nombreCompleto
+📱 REMITENTE: $maskedPhone
 📍 UBICACIÓN: $ubicacion
-
-💬 COMENTARIO COMPLETO:
-$comentarioCompleto
-
-🕐 FECHA Y HORA: $fechaHora
-
-🏢 DEPARTAMENTO: $departamento
-
-⚠️ Esta es una notificación urgente que requiere atención inmediata del personal policial.
-    ''';
+💬 APORTE: $comentarioCompleto
+'''
+        .trim();
 
     final androidDetails = AndroidNotificationDetails(
       'police_notifications',
-      '🚨 Notificaciones Policiales Urgentes',
-      channelDescription: 'Notificaciones críticas para personal policial sobre casos activos',
-      importance: Importance.max,
-      priority: Priority.max,
-      icon: '@mipmap/ic_launcher',
-      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-      color: const Color(0xFFD32F2F),
-      colorized: true,
-      autoCancel: false,
-      ongoing: false,
+      '📋 Pistas y Moderación Urgente',
+      channelDescription: 'Avisos de nuevas pistas ciudadanas para revisión',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: '@drawable/ic_stat_alerta',
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+      color: AppColors.errorColor,
+      autoCancel: true,
       showWhen: true,
       when: DateTime.now().millisecondsSinceEpoch,
-      usesChronometer: false,
-      chronometerCountDown: false,
-      showProgress: false,
-      enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 1000, 500, 1000, 500, 1000]),
-      enableLights: true,
-      ledColor: const Color(0xFFD32F2F),
-      ledOnMs: 1000,
-      ledOffMs: 500,
-      ticker: '🚨 Nuevo comentario en caso: $nombreCompleto',
       styleInformation: BigTextStyleInformation(
         bigText,
         htmlFormatBigText: false,
-        contentTitle: '🚨 NUEVO COMENTARIO - CASO ACTIVO',
+        contentTitle: title,
         htmlFormatContentTitle: false,
-        summaryText: '📱 $phoneNumber • 🏢 $departamento',
+        summaryText: '🏢 $departamento',
         htmlFormatSummaryText: false,
       ),
-      category: AndroidNotificationCategory.alarm,
+      category: AndroidNotificationCategory.social,
       visibility: NotificationVisibility.public,
-      timeoutAfter: 300000, // 5 minutos
       actions: const [
         AndroidNotificationAction(
           'view_case',
-          '👁️ Ver Caso',
-          icon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
-          showsUserInterface: true,
-        ),
-        AndroidNotificationAction(
-          'call_contact',
-          '📞 Llamar',
-          icon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          '👁️ Revisar Pista',
           showsUserInterface: true,
         ),
       ],
@@ -699,42 +1047,49 @@ $comentarioCompleto
       presentBadge: true,
       presentSound: true,
       sound: 'default',
-      badgeNumber: 1,
-      subtitle: '🚨 Caso Activo',
+      subtitle: 'Nueva Pista Ciudadana',
       threadIdentifier: 'police_notifications',
       categoryIdentifier: 'COMMENT_CATEGORY',
       interruptionLevel: InterruptionLevel.timeSensitive,
     );
 
-    final details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
     await _localNotifications.show(
-      message.hashCode,
+      commentId.isNotEmpty ? commentId.hashCode : message.hashCode,
       title,
       body,
-      details,
-      payload: missingPersonId,
+      NotificationDetails(android: androidDetails, iOS: iosDetails),
+      payload: jsonEncode({
+        'caseId': missingPersonId,
+        'type': 'comment',
+      }),
     );
 
-    // Mostrar notificación adicional de resumen si hay múltiples casos
     await _showSummaryNotificationIfNeeded();
   }
 
-  // Mostrar notificación genérica
   Future<void> _showGenericNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification == null) return;
+    final data = message.data;
+    final title = notification?.title ?? data['title'] ?? 'Alerta Desaparecidos Perú';
+    final body = notification?.body ?? data['body'] ?? '';
+    final missingPersonId =
+        (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
+            .toString()
+            .trim();
+    final isFound = data['type'] == 'case_found';
 
-    const androidDetails = AndroidNotificationDetails(
-      'police_general',
-      '📋 Notificaciones Generales',
-      channelDescription: 'Notificaciones generales',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+    final androidDetails = AndroidNotificationDetails(
+      isFound ? 'case_found_updates' : 'police_general',
+      isFound ? '💚 Personas Encontradas' : '📌 Avisos Generales',
+      channelDescription: isFound
+          ? 'Actualizaciones positivas de personas localizadas'
+          : 'Avisos generales de la aplicación',
+      importance: isFound ? Importance.defaultImportance : Importance.high,
+      priority: isFound ? Priority.defaultPriority : Priority.high,
+      icon: '@drawable/ic_stat_alerta',
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+      color: isFound ? AppColors.successColor : AppColors.goldAmber,
+      styleInformation: BigTextStyleInformation(body),
     );
 
     const iosDetails = DarwinNotificationDetails(
@@ -743,99 +1098,105 @@ $comentarioCompleto
       presentSound: true,
     );
 
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
-
     await _localNotifications.show(
-      message.hashCode,
-      notification.title ?? 'Notificación',
-      notification.body ?? '',
-      details,
-      payload:
-          message.data['missingPersonId'] ?? message.data['desaparecidoId'],
+      missingPersonId.isNotEmpty ? missingPersonId.hashCode : message.hashCode,
+      title,
+      body,
+      NotificationDetails(android: androidDetails, iOS: iosDetails),
+      payload: jsonEncode({
+        'caseId': missingPersonId,
+        'type': data['type'] ?? 'generic',
+      }),
     );
   }
 
-  // Mostrar notificación de resumen si hay múltiples casos activos
   Future<void> _showSummaryNotificationIfNeeded() async {
     try {
       final activeNotifications =
           await _localNotifications.getActiveNotifications();
-      final policeNotifications =
-          activeNotifications
-              .where((n) => n.channelId == 'police_notifications')
-              .toList();
+      final modNotifications = activeNotifications
+          .where((n) => n.channelId == 'police_notifications')
+          .toList();
 
-      if (policeNotifications.length >= 3) {
+      if (modNotifications.length >= 3) {
         final summaryDetails = AndroidNotificationDetails(
           'police_general',
-          '📋 Notificaciones Policiales Generales',
-          channelDescription: 'Resumen de notificaciones policiales',
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
-          color: const Color(0xFF1565C0),
-          colorized: true,
+          '📌 Avisos Generales',
+          channelDescription: 'Resumen de pistas activas',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          icon: '@drawable/ic_stat_alerta',
+          color: AppColors.sidebarTop,
           styleInformation: InboxStyleInformation(
-            [],
-            contentTitle: '📊 RESUMEN DE CASOS ACTIVOS',
-            summaryText: 'Tienes ${policeNotifications.length} casos que requieren atención',
+            const [],
+            contentTitle: '📊 RESUMEN DE PISTAS PENDIENTES',
+            summaryText:
+                'Tienes ${modNotifications.length} pistas nuevas por revisar',
           ),
           groupKey: 'police_notifications_group',
           setAsGroupSummary: true,
         );
 
         await _localNotifications.show(
-          999999, // ID fijo para el resumen
-          '📊 CASOS ACTIVOS',
-          'Tienes ${policeNotifications.length} casos que requieren atención inmediata',
+          999999,
+          '📊 PISTAS ACTIVAS',
+          'Tienes ${modNotifications.length} pistas pendientes de revisión',
           NotificationDetails(android: summaryDetails),
         );
       }
     } catch (e) {
-      print('⚠️ [FCM] Error al mostrar notificación de resumen: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '⚠️ [FCM] Error al mostrar resumen: $e',
+      );
     }
   }
 
-  // Actualizar rol de usuario
   Future<void> updateUserRole(String newRole, String userId) async {
     _currentUserRole = newRole;
     _currentUserId = userId;
-    
-    // Reinicializar servicios si cambió a policía
+
     if (newRole == 'police' && !_servicesInitialized) {
       await _initializeNotificationServices();
     }
-    
+
     if (newRole == 'police' || newRole == 'citizen') {
-      await _saveTokenToFirestore();
+      await syncCurrentSessionAndPreferences(ensureToken: true);
     } else {
-      // Si no es un rol válido, remover el token
       await _removeTokenFromFirestore();
     }
   }
 
-  // Remover token de Firestore
   Future<void> _removeTokenFromFirestore() async {
     try {
-      if (_currentUserId != null) {
-        final collection = _currentUserRole == 'police' ? 'policias' : 'ciudadanos';
+      if (_currentUserId != null && _currentUserId!.isNotEmpty) {
+        final collection =
+            _currentUserRole == 'police' ? 'policias' : 'ciudadanos';
         await FirebaseFirestore.instance
             .collection(collection)
             .doc(_currentUserId)
-            .update({
-          'fcmToken': FieldValue.delete(),
-        });
-        print('🗑️ [FCM] Token removido para usuario: $_currentUserId');
+            .update({'fcmToken': FieldValue.delete()});
       }
     } catch (e) {
-      print('❌ [FCM] Error al remover token: $e');
+      AppLogger.error(
+        'FcmNotificationService',
+        '❌ [FCM] Error al remover token: $e',
+      );
     }
   }
 
-  // Limpiar servicio
+  /// Limpia estado en memoria al cerrar sesión sin provocar login anónimo espurio.
+  Future<void> clearOnLogout({bool unsubscribeAllTopics = false}) async {
+    if (unsubscribeAllTopics) {
+      await _syncTopics(const <String>{});
+    }
+    _currentUserRole = null;
+    _currentUserId = null;
+    _historyService = null;
+    _counterService = null;
+    _servicesInitialized = false;
+  }
+
   void dispose() {
     _currentToken = null;
     _currentUserRole = null;
@@ -848,8 +1209,10 @@ $comentarioCompleto
   }
 }
 
-// Manejador de mensajes en segundo plano
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  print('📨 [FCM] Mensaje en segundo plano: ${message.notification?.title}');
+  AppLogger.debug(
+    'FcmNotificationService',
+    '📨 [FCM] Mensaje en segundo plano: ${message.notification?.title ?? message.messageId}',
+  );
 }

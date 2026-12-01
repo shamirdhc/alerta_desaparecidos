@@ -8,3 +8,9 @@ void platformShowDesktopNotification({
 }) {
   // No-op en Android/iOS nativo
 }
+
+void platformRegisterNotificationClickListener(
+  void Function(String caseId) onCaseClicked,
+) {
+  // No-op en Android/iOS nativo
+}

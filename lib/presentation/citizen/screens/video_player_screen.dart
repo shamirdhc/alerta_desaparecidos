@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import '../../../common/styles/styles.dart';
 import '../../../domain/models/educational_video_model.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
@@ -103,27 +104,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: AppColors.obsidianNavy,
         body: SafeArea(
           child: Stack(
             children: [
-              // Video Player
               Center(
                 child: _buildVideoContent(),
               ),
-              // Controls Overlay
               if (_showControls) _buildControlsOverlay(),
-              // Back Button - más compacto
               Positioned(
-                top: 16,
-                left: 16,
+                top: AppSpacing.md,
+                left: AppSpacing.md,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.5),
+                    color: AppColors.sidebarTop.withValues(alpha: 0.72),
                     shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.goldSoftBorder),
                   ),
                   child: IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
+                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.surfaceWhite, size: 22),
                     tooltip: 'Volver',
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
@@ -142,11 +141,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(color: Colors.orange),
-          SizedBox(height: 16),
+          CircularProgressIndicator(color: AppColors.goldLight),
+          SizedBox(height: AppSpacing.md),
           Text(
             'Cargando video...',
-            style: TextStyle(color: Colors.white, fontSize: 14),
+            style: TextStyle(color: AppColors.surfaceWhite, fontSize: 14),
           ),
         ],
       );
@@ -157,37 +156,36 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 50),
-          const SizedBox(height: 16),
+          const Icon(Icons.error_outline_rounded, color: AppColors.errorColor, size: 50),
+          const SizedBox(height: AppSpacing.md),
           const Text(
             'Error al cargar el video',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: AppColors.surfaceWhite,
+              fontFamily: AppTheme.displayFontFamily,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           if (_errorMessage != null) ...[
             const SizedBox(height: 6),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
               child: Text(
                 _errorMessage!,
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white60, fontSize: 11),
+                style: const TextStyle(color: AppColors.sidebarMutedFg, fontSize: 11),
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           ElevatedButton.icon(
-            onPressed: () {
-              _initializeVideo();
-            },
+            onPressed: _initializeVideo,
             icon: const Icon(Icons.refresh_rounded, size: 16),
             label: const Text('Reintentar', style: TextStyle(fontSize: 13)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00E5FF),
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            ),
+            style: AppButtonStyles.goldButtonStyle,
           ),
         ],
       );
@@ -214,7 +212,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             alignment: Alignment.center,
             children: [
               VideoPlayer(_controller!),
-              // Botón central de play cuando está pausado
               if (!isPlaying && !_isLoading)
                 GestureDetector(
                   onTap: () {
@@ -224,13 +221,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.55),
+                      color: AppColors.sidebarTop.withValues(alpha: 0.72),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF00E5FF), width: 1.5),
+                      border: Border.all(color: AppColors.goldLight, width: 1.5),
                     ),
                     child: const Icon(
                       Icons.play_arrow_rounded,
-                      color: Colors.white,
+                      color: AppColors.goldLight,
                       size: 44,
                     ),
                   ),
@@ -250,38 +247,38 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.black.withOpacity(0.3),
+              AppColors.obsidianNavy.withValues(alpha: 0.45),
               Colors.transparent,
-              Colors.black.withOpacity(0.3),
+              AppColors.obsidianNavy.withValues(alpha: 0.45),
             ],
           ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.max,
           children: [
-            // Top Info - más compacto
             Padding(
-              padding: const EdgeInsets.all(16), // Reducido de 20 a 16
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(height: 32), // Reducido de 40 a 32
+                  const SizedBox(height: AppSpacing.xxl),
                   Text(
                     widget.video.title,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18, // Reducido de 20 a 18
-                      fontWeight: FontWeight.bold,
+                      color: AppColors.surfaceWhite,
+                      fontFamily: AppTheme.displayFontFamily,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     widget.video.subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
-                      fontSize: 12, // Reducido de 14 a 12
+                    style: const TextStyle(
+                      color: AppColors.sidebarMutedFg,
+                      fontSize: 12,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -290,28 +287,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ),
             ),
             const Spacer(),
-            // Bottom Controls
             if (!_isLoading &&
                 !_hasError &&
                 _controller != null &&
                 _controller!.value.isInitialized)
               Padding(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Progress Bar
                     VideoProgressIndicator(
                       _controller!,
                       allowScrubbing: true,
-                      colors: const VideoProgressColors(
-                        playedColor: Color(0xFF00E5FF),
-                        bufferedColor: Colors.white24,
-                        backgroundColor: Colors.white12,
+                      colors: VideoProgressColors(
+                        playedColor: AppColors.goldLight,
+                        bufferedColor: AppColors.surfaceWhite.withValues(alpha: 0.25),
+                        backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.12),
                       ),
                     ),
                     const SizedBox(height: 10),
-                    // Control Buttons
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
@@ -321,7 +315,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                             _controller!.value.isPlaying
                                 ? Icons.pause_circle_filled_rounded
                                 : Icons.play_circle_filled_rounded,
-                            color: const Color(0xFF00E5FF),
+                            color: AppColors.goldLight,
                             size: 38,
                           ),
                           onPressed: () {
@@ -332,11 +326,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                             });
                           },
                         ),
-                        const SizedBox(width: 20),
+                        const SizedBox(width: AppSpacing.lg),
                         IconButton(
                           icon: const Icon(
                             Icons.replay_10_rounded,
-                            color: Colors.white,
+                            color: AppColors.surfaceWhite,
                             size: 28,
                           ),
                           onPressed: () {
@@ -349,11 +343,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                             );
                           },
                         ),
-                        const SizedBox(width: 20),
+                        const SizedBox(width: AppSpacing.lg),
                         IconButton(
                           icon: const Icon(
                             Icons.forward_10_rounded,
-                            color: Colors.white,
+                            color: AppColors.surfaceWhite,
                             size: 28,
                           ),
                           onPressed: () {

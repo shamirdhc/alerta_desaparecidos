@@ -204,10 +204,10 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colorPrimario.withOpacity(0.35), width: 1.5),
+            border: Border.all(color: colorPrimario.withValues(alpha: 0.35), width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.12),
+                color: Colors.black.withValues(alpha: 0.12),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
@@ -241,7 +241,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                         color: Colors.white,
                         border: Border.all(color: ringColor, width: 2),
                         boxShadow: [
-                          BoxShadow(color: ringColor.withOpacity(0.4), blurRadius: 6),
+                          BoxShadow(color: ringColor.withValues(alpha: 0.4), blurRadius: 6),
                         ],
                       ),
                       padding: const EdgeInsets.all(2),
@@ -504,7 +504,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: active ? accentColor.withOpacity(0.15) : Colors.transparent,
+          color: active ? accentColor.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: active ? accentColor : Colors.grey.shade400,
@@ -541,7 +541,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
           boxShadow: active
               ? [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -617,12 +617,12 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: (esFem ? const Color(0xFFF43F5E) : const Color(0xFF00E5FF)).withOpacity(0.35),
+              color: (esFem ? const Color(0xFFF43F5E) : const Color(0xFF00E5FF)).withValues(alpha: 0.35),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
             BoxShadow(
-              color: Colors.black.withOpacity(0.4),
+              color: Colors.black.withValues(alpha: 0.4),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -644,7 +644,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: esFem ? const Color(0xFFFDA4AF).withOpacity(0.4) : const Color(0xFF00E5FF).withOpacity(0.4),
+                    color: esFem ? const Color(0xFFFDA4AF).withValues(alpha: 0.4) : const Color(0xFF00E5FF).withValues(alpha: 0.4),
                     width: 1.5,
                   ),
                 ),
@@ -817,12 +817,12 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: (esFem ? const Color(0xFFF43F5E) : const Color(0xFF00E5FF)).withOpacity(0.35),
+              color: (esFem ? const Color(0xFFF43F5E) : const Color(0xFF00E5FF)).withValues(alpha: 0.35),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
             BoxShadow(
-              color: Colors.black.withOpacity(0.4),
+              color: Colors.black.withValues(alpha: 0.4),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -845,7 +845,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: esFem ? const Color(0xFFFDA4AF).withOpacity(0.4) : const Color(0xFF00E5FF).withOpacity(0.4),
+                    color: esFem ? const Color(0xFFFDA4AF).withValues(alpha: 0.4) : const Color(0xFF00E5FF).withValues(alpha: 0.4),
                     width: 1.5,
                   ),
                 ),
@@ -924,8 +924,8 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ringColor, width: 2),
         boxShadow: [
-          BoxShadow(color: ringColor.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4)),
-          BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(color: ringColor.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -936,7 +936,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
             decoration: BoxDecoration(
               color: pillBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(bottom: BorderSide(color: ringColor.withOpacity(0.4), width: 1)),
+              border: Border(bottom: BorderSide(color: ringColor.withValues(alpha: 0.4), width: 1)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -983,7 +983,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
                     shape: BoxShape.circle,
                     border: Border.all(color: ringColor, width: 2.5),
                     boxShadow: [
-                      BoxShadow(color: ringColor.withOpacity(0.4), blurRadius: 8),
+                      BoxShadow(color: ringColor.withValues(alpha: 0.4), blurRadius: 8),
                     ],
                   ),
                   padding: const EdgeInsets.all(2),
@@ -1080,7 +1080,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
             decoration: BoxDecoration(
               color: pillBg,
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
-              border: Border(top: BorderSide(color: ringColor.withOpacity(0.4), width: 0.8)),
+              border: Border(top: BorderSide(color: ringColor.withValues(alpha: 0.4), width: 0.8)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1117,8 +1117,8 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ringColor, width: 2),
         boxShadow: [
-          BoxShadow(color: ringColor.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4)),
-          BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(color: ringColor.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -1128,7 +1128,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
             decoration: BoxDecoration(
               color: pillBg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(bottom: BorderSide(color: ringColor.withOpacity(0.4), width: 1)),
+              border: Border(bottom: BorderSide(color: ringColor.withValues(alpha: 0.4), width: 1)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1210,7 +1210,7 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
             decoration: BoxDecoration(
               color: pillBg,
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
-              border: Border(top: BorderSide(color: ringColor.withOpacity(0.4), width: 0.8)),
+              border: Border(top: BorderSide(color: ringColor.withValues(alpha: 0.4), width: 0.8)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

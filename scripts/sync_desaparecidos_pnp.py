@@ -18,10 +18,11 @@ Mejoras de Ingeniería basadas en la Auditoría Exhaustiva del Portal PNP:
      El HTML de detalle de la PNP contiene un segundo `<main id="container-central" style="display:none">`
      oculto con fuente Impact que duplicaba tokens. Este motor recorta exclusivamente el
      contenedor oficial visible `#idContenedor`.
-  3. GENERADOR DUAL DE NOTA DE ALERTA (`_nota.jpg`) CON FALLBACK NATIVO PILLOW (0% CUARENTENA):
-     Si Chrome/Edge Headless demora o falla al capturar la Nota de Alerta, genera al instante
-     (0.05 s) la Ficha Oficial de Nota de Alerta en alta resolución (`1160x1650 px`) con Pillow
-     usando tipografía limpia Arial/Sans-Serif, eliminando por completo las caídas a cuarentena.
+  3. CAPTURA 100% OFICIAL DE NOTA DE ALERTA PNP (`_nota.jpg`, CERO AFICHES SINTÉTICOS):
+     Captura exclusivamente la Nota de Alerta oficial directamente desde
+     `desaparecidosenperu.policia.gob.pe` usando Chrome/Edge Headless sobre `#idContenedor`.
+     Si el navegador headless no está disponible o el portal oficial no responde aún, no
+     fabrica afiches sintéticos y marca el caso para reintento en el siguiente ciclo.
   4. MANEJO INTELIGENTE DE SILUETAS (`silueta.jpg`) Y AUTO-HEAL DE FOTOS:
      Si la PNP aún no publica foto de rostro (usa `silueta.jpg`), el caso NO se descarta: se
      guarda con `foto_url = ""` y su `imagen_ficha_url` oficial para que sea buscable por
@@ -43,6 +44,7 @@ import shutil
 import ssl
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -50,6 +52,21 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from scripts.nota_alerta_builder import (
+    choose_best_photo_candidate,
+    get_image_dimensions,
+    is_synthetic_pillow_nota_image,
+    is_valid_storage_nota_url,
+    validate_captured_nota_image,
+)
+
+_CACHE_LOCK = threading.Lock()
+_BROWSER_SEM = threading.Semaphore(2)
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -91,7 +108,7 @@ HISTORIAL_COLLECTION = "historial_encontrados"
 LOCAL_CACHE_PATH = os.path.join(ROOT_DIR, "tools", "pnp_ingested_records.json")
 PROGRESS_NOTAS_PATH = os.path.join(ROOT_DIR, "tools", "notas_progress_official.json")
 PROGRESS_V2_NOTAS_PATH = os.path.join(ROOT_DIR, "tools", "notas_progress_v2.json")
-VENTANA_DIAS_VIGENCIA = 240  # 8 meses exactos
+VENTANA_DIAS_VIGENCIA = 150  # 5 meses exactos (actualización v2.0)
 SILUETA_MD5 = "RLuivQYv8crC+UXaa6MAhA=="
 
 HEADERS = {
@@ -254,7 +271,8 @@ def infer_sexo(
     detalles: str = "",
     doc_id: str = "",
     dni: str = "",
-    url_route: str = ""
+    url_route: str = "",
+    sexo_oficial: str = "",
 ) -> str:
     if str(tipo) == "3":
         return "MASCULINO"
@@ -265,8 +283,9 @@ def infer_sexo(
         detalles=detalles,
         doc_id=doc_id,
         dni=dni,
-        category="MUJER" if str(tipo) == "2" else "",
-        url_route=url_route
+        category="",
+        url_route=url_route,
+        sexo_oficial=sexo_oficial,
     )
 
 
@@ -389,25 +408,28 @@ def load_known_fichas() -> Dict[str, str]:
                 with open(p, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     if isinstance(data, dict):
-                        fichas.update(data)
+                        for k, v in data.items():
+                            if is_valid_storage_nota_url(v):
+                                fichas[k] = v
             except Exception:
                 pass
     return fichas
 
 
 def save_known_ficha(doc_id: str, url: str) -> None:
-    if not doc_id or not url:
+    if not doc_id or not is_valid_storage_nota_url(url):
         return
-    try:
-        current: Dict[str, str] = {}
-        if os.path.exists(PROGRESS_NOTAS_PATH):
-            with open(PROGRESS_NOTAS_PATH, "r", encoding="utf-8") as f:
-                current = json.load(f)
-        current[doc_id] = url
-        with open(PROGRESS_NOTAS_PATH, "w", encoding="utf-8") as f:
-            json.dump(current, f, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    with _CACHE_LOCK:
+        try:
+            current: Dict[str, str] = {}
+            if os.path.exists(PROGRESS_NOTAS_PATH):
+                with open(PROGRESS_NOTAS_PATH, "r", encoding="utf-8") as f:
+                    current = json.load(f)
+            current[doc_id] = url
+            with open(PROGRESS_NOTAS_PATH, "w", encoding="utf-8") as f:
+                json.dump(current, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
 
 
 def isolate_visible_nota_container(raw_html: str) -> str:
@@ -572,77 +594,116 @@ def find_system_browser() -> Optional[str]:
 BROWSER_PATH = find_system_browser()
 
 
-def capture_and_upload_nota_alerta(detail_url: str, doc_id: str) -> Optional[str]:
+def _has_populated_pnp_nota_html(detail_url: str) -> Optional[bool]:
     """
-    Captura la Nota de Alerta oficial (1150 x 1720 px) directamente del portal PNP
-    vía Headless Browser, recorta el marco institucional íntegro (escudo, datos,
-    fotografía, señas y pie de página de emergencia) y la sube a Firebase Storage.
+    Verifica si la Nota de Alerta HTML oficial en el portal PNP tiene datos poblados
+    (APELLIDOS / NOMBRES) y no una plantilla vacía (p. ej. casos ya ubicados).
+    Retorna True si está poblada, False si está confirmada vacía, o None si hubo error de red.
     """
-    if not BROWSER_PATH or not detail_url:
+    if not detail_url or not detail_url.startswith("http"):
+        return False
+    try:
+        req = urllib.request.Request(detail_url, headers=HEADERS)
+        with PNP_OPENER.open(req, timeout=12) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        if "NOTA DE ALERTA" not in html:
+            return False
+        m_ape = re.search(r"APELLIDOS\s*:\s*</b>\s*<b[^>]*>([^<]*)</b>", html, re.IGNORECASE)
+        m_nom = re.search(r"NOMBRES\s*:\s*</b>\s*<b[^>]*>([^<]*)</b>", html, re.IGNORECASE)
+        has_ape = bool(m_ape and m_ape.group(1).strip())
+        has_nom = bool(m_nom and m_nom.group(1).strip())
+        return has_ape or has_nom
+    except Exception:
         return None
 
-    temp_png = os.path.abspath(f"tools/tmp_sync_{doc_id}.png")
-    temp_jpg = os.path.abspath(f"tools/tmp_sync_{doc_id}.jpg")
-    profile_dir = os.path.abspath(f"tools/prof_sync_{doc_id}")
-    os.makedirs(profile_dir, exist_ok=True)
+
+def capture_and_upload_nota_alerta(
+    detail_url: str,
+    doc_id: str,
+    fallback_case_data: Optional[Dict[str, Any]] = None,
+    photo_bytes: Optional[bytes] = None,
+) -> Optional[str]:
+    """
+    Captura ÚNICAMENTE la Nota de Alerta oficial directamente desde el portal PNP
+    (`desaparecidosenperu.policia.gob.pe`) vía navegador headless y la sube a Firebase Storage.
+    Nunca fabrica afiches sintéticos locales: si el navegador headless no está disponible
+    o el portal oficial falla, retorna None para reintentar en el próximo ciclo.
+    """
+    del fallback_case_data, photo_bytes  # Prohibido generar afiches sintéticos locales.
+    if not BROWSER_PATH or not detail_url or not HAS_PIL:
+        return None
+
+    has_data = _has_populated_pnp_nota_html(detail_url)
+    if has_data is False:
+        return None
+
+    uid_hex = uuid.uuid4().hex[:6]
+    temp_png = os.path.abspath(f"tools/tmp_sync_{doc_id}_{uid_hex}.png")
+    temp_jpg = os.path.abspath(f"tools/tmp_sync_{doc_id}_{uid_hex}.jpg")
+    profile_dir = os.path.abspath(f"tools/prof_sync_{doc_id}_{uid_hex}")
+    final_jpeg_bytes: Optional[bytes] = None
+
+    for attempt in range(1, 3):
+        os.makedirs(profile_dir, exist_ok=True)
+        try:
+            cmd = [
+                BROWSER_PATH,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-background-networking",
+                "--disable-sync",
+                "--disable-extensions",
+                f"--user-data-dir={profile_dir}",
+                "--ignore-certificate-errors",
+                "--window-size=1200,2200",
+                "--hide-scrollbars",
+                f"--screenshot={temp_png}",
+                detail_url,
+            ]
+            with _BROWSER_SEM:
+                subprocess.run(cmd, capture_output=True, timeout=35)
+
+            if os.path.exists(temp_png) and os.path.getsize(temp_png) >= 4000:
+                with Image.open(temp_png) as img:
+                    w, h = img.size
+                    left = 20
+                    top = 260
+                    right = min(1180, w)
+                    bottom = min(2160, h)
+                    cropped = img.crop((left, top, right, bottom)).convert("RGB")
+                    cropped.save(temp_jpg, "JPEG", quality=92, optimize=True)
+                with open(temp_jpg, "rb") as f:
+                    candidate_bytes = f.read()
+                if (
+                    validate_captured_nota_image(candidate_bytes)
+                    and not is_synthetic_pillow_nota_image(candidate_bytes)
+                ):
+                    final_jpeg_bytes = candidate_bytes
+                    break
+        except Exception as e:
+            if attempt >= 2:
+                print(f"      [AVISO] Browser headless falló para {doc_id} ({e}); pendiente para próximo ciclo.")
+        finally:
+            for tmp_file in (temp_png, temp_jpg):
+                if os.path.exists(tmp_file):
+                    try:
+                        os.remove(tmp_file)
+                    except Exception:
+                        pass
+            shutil.rmtree(profile_dir, ignore_errors=True)
+
+    if not final_jpeg_bytes:
+        return None
 
     try:
-        cmd = [
-            BROWSER_PATH,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-background-networking",
-            "--disable-sync",
-            "--disable-extensions",
-            f"--user-data-dir={profile_dir}",
-            "--ignore-certificate-errors",
-            "--window-size=1200,2000",
-            "--hide-scrollbars",
-            f"--screenshot={temp_png}",
-            detail_url,
-        ]
-        res = subprocess.run(cmd, capture_output=True, timeout=15)
-        if not os.path.exists(temp_png) or os.path.getsize(temp_png) < 2000:
-            return None
-
-        with Image.open(temp_png) as img:
-            w, h = img.size
-            # Recorte 100% íntegro de la Nota de Alerta oficial PNP (salta el menú navbar y=260)
-            # e incluye el escudo completo a la izquierda (x=25) y pie de página oficial
-            left = 25
-            top = 260
-            right = min(1175, w)
-            bottom = min(1980, h)
-            cropped = img.crop((left, top, right, bottom))
-            cropped.convert("RGB").save(temp_jpg, "JPEG", quality=92, optimize=True)
-
-        bucket = storage.bucket()
         blob_path = f"desaparecidos/fichas/{doc_id}_nota.jpg"
-        blob = bucket.blob(blob_path)
-        token = str(uuid.uuid4())
-        blob.metadata = {"firebaseStorageDownloadTokens": token}
-        with open(temp_jpg, "rb") as f:
-            blob.upload_from_file(f, content_type="image/jpeg")
-
-        encoded = urllib.parse.quote(blob_path, safe="")
-        return f"https://firebasestorage.googleapis.com/v0/b/{STORAGE_BUCKET}/o/{encoded}?alt=media&token={token}"
+        uploaded_url = upload_bytes_to_firebase_storage(final_jpeg_bytes, blob_path, "image/jpeg")
+        return uploaded_url if is_valid_storage_nota_url(uploaded_url) else None
     except Exception as e:
-        print(f"      [AVISO] No se pudo capturar nota oficial para {doc_id}: {e}")
+        print(f"      [AVISO] No se pudo subir nota oficial para {doc_id}: {e}")
         return None
-    finally:
-        if os.path.exists(temp_png):
-            try:
-                os.remove(temp_png)
-            except Exception:
-                pass
-        if os.path.exists(temp_jpg):
-            try:
-                os.remove(temp_jpg)
-            except Exception:
-                pass
-        shutil.rmtree(profile_dir, ignore_errors=True)
 
 
 def query_buscar_endpoint(tipo: str, nombre_prefix: str = "", sexo: str = "") -> List[Dict[str, Any]]:
@@ -746,7 +807,9 @@ def fetch_portal_cases(name_to_doc_id: Dict[str, str], mode: str = "daily") -> L
                     url_prefix = "/Desaparecidos/nota_alerta_mujer?id="
 
                 detail_url = f"{BASE_URL}{url_prefix}{raw_b64_dni}" if raw_b64_dni else ""
-                raw_photo = (item.get("IMAGEN") or item.get("RUTA_IMAGEN") or "").strip()
+                hd_photo_url = (item.get("IMAGEN") or "").strip()
+                thumb_photo_url = (item.get("RUTA_IMAGEN") or "").strip()
+                raw_photo = hd_photo_url or thumb_photo_url
 
                 # Si un caso ya estaba como 'encontrado' (Tipo 4), no sobreescribirlo con 'activo'
                 if doc_id in extracted and extracted[doc_id]["estado"] == "encontrado" and estado != "encontrado":
@@ -765,8 +828,9 @@ def fetch_portal_cases(name_to_doc_id: Dict[str, str], mode: str = "daily") -> L
                     "lugar_sumario": (item.get("LUGAR_DESAPARICION") or "").strip(),
                     "edad_sumario": str(item.get("EDAD_PERSONA") or "").strip(),
                     "vestimenta_sumario": (item.get("VESTIMENTA") or "").strip(),
-                    "raw_photo": (item.get("RUTA_IMAGEN") or raw_photo).strip(),
-                    "raw_ficha": (item.get("IMAGEN") or "").strip(),
+                    "raw_photo": raw_photo,
+                    "raw_photo_thumb": thumb_photo_url,
+                    "raw_ficha": "",
                     "detail_url": detail_url,
                     "sexo_oficial": item.get("SEXO_OFICIAL") or ("MASCULINO" if tipo == "3" else ""),
                 }
@@ -878,14 +942,28 @@ def prepare_single_case(
         detalles=detalles_adicionales,
         doc_id=doc_id,
         dni=denuncia,
-        url_route=case.get("detail_url", "")
+        url_route=case.get("detail_url", ""),
+        sexo_oficial=case.get("sexo_oficial", ""),
     )
     keywords = generate_keywords(nombres, apellidos, denuncia, lugar_full, dep, prov)
 
-    best_raw_photo = detail.get("hd_photo") or detail.get("card_photo") or case["raw_photo"]
+    candidate_photo_urls = [
+        detail.get("hd_photo", ""),
+        case.get("raw_photo", ""),
+        detail.get("card_photo", ""),
+        case.get("raw_photo_thumb", ""),
+    ]
+    resolved_detail_url = detail.get("resolved_detail_url") or case.get("detail_url") or ""
+
+    photo_bytes: Optional[bytes] = None
+    best_raw_photo = next((u for u in candidate_photo_urls if u), "")
     final_photo_url = photo_by_doc_id.get(doc_id, "")
     if not final_photo_url or "sistemas.policia.gob.pe" in final_photo_url:
-        photo_bytes = download_photo_bytes(best_raw_photo)
+        photo_bytes, chosen_url, photo_dims = choose_best_photo_candidate(
+            download_photo_bytes, candidate_photo_urls, min_preferred_width=200
+        )
+        if chosen_url:
+            best_raw_photo = chosen_url
         if photo_bytes:
             try:
                 final_photo_url = upload_bytes_to_firebase_storage(
@@ -894,23 +972,27 @@ def prepare_single_case(
             except Exception:
                 final_photo_url = best_raw_photo or ""
         else:
-            final_photo_url = best_raw_photo or ""
+            final_photo_url = ""
 
-    # Ficha / Nota de Alerta oficial
+    # Ficha / Nota de Alerta oficial (NUNCA escribir foto cruda ni HTML en imagen_ficha_url)
     ficha_url = known_fichas.get(doc_id) or (
         known_fichas.get(case.get("legacy_dni_doc_id")) if case.get("legacy_dni_doc_id") else None
     ) or ""
-    if not ficha_url and case.get("detail_url"):
+    if not is_valid_storage_nota_url(ficha_url, final_photo_url):
+        ficha_url = ""
+
+    if not ficha_url:
         try:
-            ficha_url = capture_and_upload_nota_alerta(case["detail_url"], doc_id) or ""
-            if ficha_url:
-                known_fichas[doc_id] = ficha_url
+            captured = capture_and_upload_nota_alerta(resolved_detail_url, doc_id) or ""
+            if is_valid_storage_nota_url(captured, final_photo_url):
+                ficha_url = captured
+                with _CACHE_LOCK:
+                    known_fichas[doc_id] = ficha_url
                 save_known_ficha(doc_id, ficha_url)
         except Exception:
-            pass
-    if not ficha_url:
-        ficha_url = case.get("raw_ficha") or case.get("detail_url") or best_raw_photo or ""
+            ficha_url = ""
 
+    valid_ficha = is_valid_storage_nota_url(ficha_url, final_photo_url)
     fecha_desap = parse_date_safe(detail.get("f_hecho") or case["f_desap_str"]) or now_utc
     fecha_nac = parse_date_safe(detail.get("f_nac")) if detail.get("f_nac") else None
     if fecha_nac and fecha_nac.year >= now_utc.year - 1 and edad and edad.isdigit() and int(edad) > 1:
@@ -930,14 +1012,15 @@ def prepare_single_case(
         "distrito": dist,
         "detalles_adicionales": detalles_adicionales[:600],
         "estado": estado,
-        "foto_url": final_photo_url or best_raw_photo,
-        "fotoUrl": final_photo_url or best_raw_photo,
-        "imagen_ficha_url": ficha_url or case.get("raw_ficha") or case.get("detail_url") or "",
-        "imagenFichaUrl": ficha_url or case.get("raw_ficha") or case.get("detail_url") or "",
+        "foto_url": final_photo_url,
+        "fotoUrl": final_photo_url,
+        "imagen_ficha_url": ficha_url if valid_ficha else "",
+        "imagenFichaUrl": ficha_url if valid_ficha else "",
         "foto_pnp_url": best_raw_photo,
-        "ficha_pnp_url": case.get("detail_url") or case.get("raw_ficha") or "",
-        "tiene_foto": bool(final_photo_url or best_raw_photo),
-        "tiene_ficha": bool(ficha_url or case.get("raw_ficha") or case.get("detail_url")),
+        "ficha_pnp_url": resolved_detail_url,
+        "tiene_foto": bool(final_photo_url),
+        "tiene_ficha": valid_ficha,
+        "necesita_nota_alerta": not valid_ficha,
         "fecha_desaparicion": fecha_desap,
         "fecha_expiracion": fecha_desap + datetime.timedelta(days=VENTANA_DIAS_VIGENCIA),
         "fecha_actualizacion": now_utc,
@@ -987,13 +1070,481 @@ def prepare_single_case(
         "legacy_id": case.get("legacy_dni_doc_id"),
         "final_photo_url": final_photo_url,
         "ficha_url": ficha_url,
+        "valid_ficha": valid_ficha,
+        "curr_hash": compute_case_hash(case),
     }
+
+
+def _reconstruct_b64_dni(doc_id: str, ficha_pnp_url: str = "") -> str:
+    if ficha_pnp_url and "id=" in ficha_pnp_url:
+        return ficha_pnp_url.split("id=")[-1].split("&")[0].strip()
+    if doc_id.startswith("pnp_"):
+        tail = doc_id[4:]
+        return re.sub(r"_+$", lambda m: "=" * len(m.group(0)), tail)
+    return ""
+
+
+def _remote_image_dims(url: str) -> Tuple[int, int]:
+    if not url or not url.startswith("http") or not HAS_PIL:
+        return (0, 0)
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+        with PNP_OPENER.open(req, timeout=12) as resp:
+            raw = resp.read()
+        return get_image_dimensions(raw)
+    except Exception:
+        return (0, 0)
+
+
+def _remote_content_length(url: str) -> int:
+    if not url or not url.startswith("http"):
+        return -1
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": HEADERS["User-Agent"]})
+        with PNP_OPENER.open(req, timeout=8) as resp:
+            cl = resp.headers.get("Content-Length")
+            return int(cl) if cl and cl.isdigit() else -1
+    except Exception:
+        return -1
+
+
+def remediate_incomplete_cases(
+    db: Any,
+    manifest_ref: Any = None,
+    limit: int = 250,
+) -> Dict[str, int]:
+    """
+    Auto-remediación de casos activos en Firestore sin Nota de Alerta válida en Storage,
+    con enlace crudo de sistemas.policia.gob.pe, o con foto degradada (<180px cuando existe HD 300x375).
+    """
+    start_ts = time.time()
+    print("[REMEDIATE] Auditando casos activos en Cloud Firestore...")
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    recent_cutoff = now_utc - datetime.timedelta(days=20)
+    active_docs = list(db.collection(CASOS_COLLECTION).where("estado", "==", "activo").stream())
+    print(f"            Total de casos activos leídos: {len(active_docs)}")
+
+    candidates: List[Tuple[str, Dict[str, Any], bool, bool]] = []
+    recent_checks: List[Tuple[str, Dict[str, Any]]] = []
+
+    for snap in active_docs:
+        data = snap.to_dict() or {}
+        doc_id = snap.id
+        foto_url = str(data.get("foto_url") or data.get("fotoUrl") or "").strip()
+        ficha_url = str(data.get("imagen_ficha_url") or data.get("imagenFichaUrl") or "").strip()
+
+        ficha_bad = (
+            not is_valid_storage_nota_url(ficha_url, foto_url)
+            or data.get("necesita_nota_alerta") is True
+        )
+        foto_bad = "sistemas.policia.gob.pe" in foto_url.lower()
+
+        f_crea = data.get("fecha_creacion")
+        if hasattr(f_crea, "tzinfo") and f_crea >= recent_cutoff and not (ficha_bad and foto_bad):
+            recent_checks.append((doc_id, data))
+        if ficha_bad or foto_bad:
+            candidates.append((doc_id, data, ficha_bad, foto_bad))
+
+    # Inspección rápida para casos recientes con Storage URLs (thumbs <10KB, notas corruptas <55KB o afiches sintéticos)
+    already_queued = {c[0] for c in candidates}
+    if recent_checks:
+        print(f"            Verificando calidad binaria/oficial de {len(recent_checks)} casos recientes...")
+        def _is_remote_synthetic_nota(url: str) -> bool:
+            if not url or not url.startswith("http") or not HAS_PIL:
+                return False
+            try:
+                head_req = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": HEADERS["User-Agent"], "Range": "bytes=0-16383"},
+                )
+                with PNP_OPENER.open(head_req, timeout=10) as resp:
+                    partial = resp.read()
+                w, h = get_image_dimensions(partial)
+                if w != 1160 or h != 1680:
+                    return False
+                full_req = urllib.request.Request(url, headers={"User-Agent": HEADERS["User-Agent"]})
+                with PNP_OPENER.open(full_req, timeout=12) as resp:
+                    return is_synthetic_pillow_nota_image(resp.read())
+            except Exception:
+                return False
+
+        def _check_recent(pair: Tuple[str, Dict[str, Any]]) -> Optional[Tuple[str, Dict[str, Any], bool, bool]]:
+            d_id, d = pair
+            if d_id in already_queued:
+                return None
+            ft = str(d.get("foto_url") or "").strip()
+            fc = str(d.get("imagen_ficha_url") or "").strip()
+            fc_len = _remote_content_length(fc) if fc else 0
+            ft_len = _remote_content_length(ft) if ft else 0
+            bad_fc = (fc_len != -1 and fc_len < 55000) or not fc or _is_remote_synthetic_nota(fc)
+            bad_ft = (ft_len != -1 and ft_len < 11000) or not ft
+            if bad_fc or bad_ft:
+                return (d_id, d, bad_fc, bad_ft)
+            return None
+
+        with ThreadPoolExecutor(max_workers=12) as head_pool:
+            for res_chk in head_pool.map(_check_recent, recent_checks):
+                if res_chk is not None:
+                    candidates.append(res_chk)
+                    already_queued.add(res_chk[0])
+
+    print(f"            Casos detectados para remediación/mejora HD: {len(candidates)} (límite: {limit})")
+    to_fix = candidates[:limit]
+    if not to_fix:
+        if manifest_ref is not None:
+            manifest_ref.set({"last_remediation_utc": now_utc}, merge=True)
+        return {"checked": len(active_docs), "repaired": 0, "photos_upgraded": 0}
+
+    known_fichas = load_known_fichas()
+    repaired_docs: List[Tuple[str, Dict[str, Any]]] = []
+    photos_upgraded = 0
+
+    def _repair_one(entry: Tuple[str, Dict[str, Any], bool, bool]) -> Optional[Tuple[str, Dict[str, Any], bool]]:
+        doc_id, data, fix_ficha, fix_foto = entry
+        ficha_pnp_url = str(data.get("ficha_pnp_url") or "").strip()
+        old_ficha = str(data.get("imagen_ficha_url") or "").strip()
+        old_foto = str(data.get("foto_url") or "").strip()
+        raw_b64_dni = _reconstruct_b64_dni(doc_id, ficha_pnp_url)
+
+        detail: Dict[str, str] = {}
+        try:
+            detail = enrich_from_detail_page(ficha_pnp_url, raw_b64_dni)
+        except Exception:
+            detail = {}
+
+        resolved_detail_url = detail.get("resolved_detail_url") or ficha_pnp_url
+        if not resolved_detail_url and raw_b64_dni:
+            resolved_detail_url = f"{BASE_URL}/Desaparecidos/nota_alerta_mujer?id={raw_b64_dni}"
+
+        photo_candidates = [
+            detail.get("hd_photo", ""),
+            old_ficha if "/archivos/sistema_denuncias/imagenes/" in old_ficha else "",
+            str(data.get("foto_pnp_url") or ""),
+            detail.get("card_photo", ""),
+        ]
+        photo_bytes, chosen_raw_photo, new_dims = choose_best_photo_candidate(
+            download_photo_bytes, photo_candidates, min_preferred_width=200
+        )
+
+        patch: Dict[str, Any] = {}
+        upgraded_photo = False
+
+        if photo_bytes:
+            need_photo_upload = fix_foto or not old_foto or "sistemas.policia.gob.pe" in old_foto
+            if not need_photo_upload and new_dims[0] >= 200:
+                old_dims = _remote_image_dims(old_foto)
+                if old_dims[0] == 0 or new_dims[0] > old_dims[0]:
+                    need_photo_upload = True
+            if need_photo_upload:
+                try:
+                    new_foto_url = upload_bytes_to_firebase_storage(
+                        photo_bytes, f"desaparecidos/fotos/{doc_id}.jpg", "image/jpeg"
+                    )
+                    patch["foto_url"] = new_foto_url
+                    patch["fotoUrl"] = new_foto_url
+                    patch["tiene_foto"] = True
+                    if chosen_raw_photo:
+                        patch["foto_pnp_url"] = chosen_raw_photo
+                    upgraded_photo = True
+                except Exception:
+                    pass
+        elif fix_foto and "sistemas.policia.gob.pe" in old_foto.lower():
+            patch["foto_url"] = ""
+            patch["fotoUrl"] = ""
+            patch["tiene_foto"] = False
+
+        effective_foto = patch.get("foto_url") or old_foto
+        if photo_bytes is None and effective_foto.startswith("http"):
+            try:
+                req = urllib.request.Request(effective_foto, headers={"User-Agent": HEADERS["User-Agent"]})
+                with PNP_OPENER.open(req, timeout=10) as resp:
+                    raw_fb = resp.read()
+                if len(raw_fb) > 800:
+                    photo_bytes = raw_fb
+            except Exception:
+                pass
+
+        if fix_ficha or not is_valid_storage_nota_url(old_ficha, effective_foto):
+            new_ficha_url = capture_and_upload_nota_alerta(resolved_detail_url, doc_id) or ""
+            if is_valid_storage_nota_url(new_ficha_url, effective_foto):
+                save_known_ficha(doc_id, new_ficha_url)
+                with _CACHE_LOCK:
+                    known_fichas[doc_id] = new_ficha_url
+                patch["imagen_ficha_url"] = new_ficha_url
+                patch["imagenFichaUrl"] = new_ficha_url
+                patch["tiene_ficha"] = True
+                patch["necesita_nota_alerta"] = False
+                if resolved_detail_url:
+                    patch["ficha_pnp_url"] = resolved_detail_url
+            elif old_ficha:
+                patch["imagen_ficha_url"] = ""
+                patch["imagenFichaUrl"] = ""
+                patch["tiene_ficha"] = False
+                patch["necesita_nota_alerta"] = True
+
+        if patch:
+            patch["fecha_actualizacion"] = now_utc
+            return (doc_id, patch, upgraded_photo)
+        return None
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = {executor.submit(_repair_one, item): item[0] for item in to_fix}
+        done = 0
+        for fut in as_completed(futures):
+            done += 1
+            res = fut.result()
+            if res is not None:
+                d_id, patch, upg_p = res
+                repaired_docs.append((d_id, patch))
+                if upg_p:
+                    photos_upgraded += 1
+                print(
+                    f"   [REMEDIATE {done}/{len(to_fix)}] {d_id} | "
+                    f"Nota={'OK' if patch.get('imagen_ficha_url') else '-'} | "
+                    f"FotoHD={'UPGRADED' if upg_p else 'OK'}",
+                    flush=True,
+                )
+
+    batch = db.batch()
+    ops = 0
+    for d_id, patch in repaired_docs:
+        batch.set(db.collection(CASOS_COLLECTION).document(d_id), patch, merge=True)
+        ops += 1
+        if ops >= 400:
+            batch.commit()
+            batch = db.batch()
+            ops = 0
+    if ops > 0:
+        batch.commit()
+
+    if manifest_ref is not None:
+        manifest_ref.set({"last_remediation_utc": now_utc}, merge=True)
+
+    elapsed = round(time.time() - start_ts, 1)
+    print(f"[REMEDIATE] Completado en {elapsed}s: {len(repaired_docs)} documentos corregidos ({photos_upgraded} fotos HD mejoradas).")
+    return {"checked": len(active_docs), "repaired": len(repaired_docs), "photos_upgraded": photos_upgraded}
+
+
+VENTANA_AMBER_DIAS = 3
+
+
+def fetch_portal_amber_ids() -> Dict[str, str]:
+    """
+    Escanea los endpoints oficiales de Alerta AMBER (D.L. 1428) del portal PNP
+    para detectar alertas de emergencia vigentes hoy en todo el país.
+    Retorna un diccionario {safe_doc_id: raw_b64_id_url_encoded}.
+    """
+    endpoints = (
+        f"{BASE_URL}/Desaparecidos/alerta_todo_emergencia",
+        f"{BASE_URL}/Desaparecidos/alerta_menores_emergencia",
+        f"{BASE_URL}/Desaparecidos/alerta_mujeres_emergencia",
+        f"{BASE_URL}/Desaparecidos/Index",
+    )
+    amber_ids: Dict[str, str] = {}
+    for ep in endpoints:
+        try:
+            req = urllib.request.Request(ep, headers={"User-Agent": HEADERS["User-Agent"]})
+            with PNP_OPENER.open(req, timeout=18) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+            for raw_id in re.findall(r"/Desaparecidos/alerta/([A-Za-z0-9%=\+_]+)", html):
+                unq = urllib.parse.unquote(raw_id)
+                safe_id = f"pnp_{unq.replace('?', '_').replace('&', '_').replace('=', '_').replace('%', '')}"
+                if safe_id not in amber_ids:
+                    amber_ids[safe_id] = raw_id
+        except Exception as e:
+            print(f"      [AMBER WARN] No se pudo leer {ep}: {e}")
+    return amber_ids
+
+
+def _as_utc_dt(val: Any) -> Optional[datetime.datetime]:
+    if hasattr(val, "timestamp"):
+        dt = datetime.datetime.fromtimestamp(val.timestamp(), tz=datetime.timezone.utc)
+        return dt
+    return None
+
+
+def reconcile_amber_alerts(
+    db: Any,
+    now_utc: datetime.datetime,
+    photo_by_doc_id: Dict[str, str],
+    known_fichas: Dict[str, str],
+) -> Tuple[int, int, int]:
+    """
+    Conciliación diaria y expiración estricta (3 días) de Alerta AMBER (D.L. 1428):
+      1. Descubre las alertas activas actuales en el portal PNP.
+      2. Si alguna no existe aún en Firestore, la ingesta completa de inmediato.
+      3. Promueve las activas vigentes marcando `amber_activada_en` y `amber_expira_en` (+3 días).
+      4. Expira / demotea automáticamente toda alerta AMBER si:
+         - Ya superó los 3 días de vigencia (`amber_expira_en <= now_utc` o > 3 días sin fecha).
+         - Ya fue marcada como `encontrado` (ubicada).
+         - Ya fue retirada del portal oficial AMBER de la PNP.
+    """
+    portal_amber = fetch_portal_amber_ids()
+    print(f"[AMBER] Portal oficial PNP reporta {len(portal_amber)} alertas de emergencia activas.")
+
+    existing_amber_snaps = list(
+        db.collection(CASOS_COLLECTION).where("tipo_alerta", "==", "AMBER").stream()
+    )
+    amber_docs_by_id: Dict[str, Dict[str, Any]] = {
+        s.id: (s.to_dict() or {}) for s in existing_amber_snaps
+    }
+
+    batch = db.batch()
+    ops = 0
+    promoted = 0
+    demoted = 0
+
+    def _commit_if_needed(force: bool = False) -> None:
+        nonlocal batch, ops
+        if ops >= 400 or (force and ops > 0):
+            batch.commit()
+            batch = db.batch()
+            ops = 0
+
+    # 1. Demotar alertas vencidas (> 3 días), ubicadas o retiradas del portal
+    for doc_id, data in amber_docs_by_id.items():
+        estado = str(data.get("estado") or "activo").strip().lower()
+        act_dt = _as_utc_dt(data.get("amber_activada_en"))
+        exp_dt = _as_utc_dt(data.get("amber_expira_en"))
+        desap_dt = _as_utc_dt(data.get("fecha_desaparicion"))
+
+        expired_by_ttl = False
+        if exp_dt is not None:
+            expired_by_ttl = now_utc >= exp_dt
+        elif act_dt is not None:
+            expired_by_ttl = (now_utc - act_dt) >= datetime.timedelta(days=VENTANA_AMBER_DIAS)
+        elif doc_id not in portal_amber and desap_dt is not None:
+            expired_by_ttl = (now_utc - desap_dt) >= datetime.timedelta(days=VENTANA_AMBER_DIAS)
+
+        should_demote = (
+            estado != "activo"
+            or expired_by_ttl
+            or (bool(portal_amber) and doc_id not in portal_amber)
+        )
+        if should_demote:
+            batch.set(
+                db.collection(CASOS_COLLECTION).document(doc_id),
+                {
+                    "tipo_alerta": "DESAPARECIDO",
+                    "fecha_actualizacion": now_utc,
+                },
+                merge=True,
+            )
+            ops += 1
+            demoted += 1
+            _commit_if_needed()
+
+    # 2. Promover o confirmar alertas AMBER activas del portal PNP (si están dentro de 3 días)
+    for doc_id, raw_id in portal_amber.items():
+        snap = db.collection(CASOS_COLLECTION).document(doc_id).get()
+        if not snap.exists:
+            raw_b64 = urllib.parse.unquote(raw_id)
+            synthetic_case = {
+                "id": doc_id,
+                "legacy_dni_doc_id": None,
+                "tipo": "2",
+                "estado": "activo",
+                "nombre_completo": "",
+                "raw_b64_dni": raw_b64,
+                "dni": decode_dni(raw_b64),
+                "f_desap_str": "",
+                "f_aparicion_str": "",
+                "lugar_sumario": "",
+                "edad_sumario": "",
+                "vestimenta_sumario": "",
+                "raw_photo": "",
+                "raw_photo_thumb": "",
+                "raw_ficha": "",
+                "detail_url": f"{BASE_URL}/Desaparecidos/alerta/{raw_id}",
+                "sexo_oficial": "",
+            }
+            prepared = prepare_single_case(synthetic_case, photo_by_doc_id, known_fichas, now_utc)
+            payload = prepared["payload"]
+            payload["tipo_alerta"] = "AMBER"
+            payload["amber_activada_en"] = now_utc
+            payload["amber_expira_en"] = now_utc + datetime.timedelta(days=VENTANA_AMBER_DIAS)
+            payload["portal_url"] = f"{BASE_URL}/Desaparecidos/alerta/{raw_id}"
+            batch.set(db.collection(CASOS_COLLECTION).document(doc_id), payload, merge=True)
+            ops += 1
+            promoted += 1
+            _commit_if_needed()
+            continue
+
+        data = snap.to_dict() or {}
+        if str(data.get("estado") or "activo").strip().lower() != "activo":
+            continue
+
+        act_dt = _as_utc_dt(data.get("amber_activada_en")) or now_utc
+        exp_dt = _as_utc_dt(data.get("amber_expira_en")) or (
+            act_dt + datetime.timedelta(days=VENTANA_AMBER_DIAS)
+        )
+        # Si ya cumplió su ciclo de 3 días, no re-promover aunque siga en caché del portal
+        if now_utc >= exp_dt:
+            if str(data.get("tipo_alerta") or "").upper() == "AMBER":
+                batch.set(
+                    db.collection(CASOS_COLLECTION).document(doc_id),
+                    {"tipo_alerta": "DESAPARECIDO", "fecha_actualizacion": now_utc},
+                    merge=True,
+                )
+                ops += 1
+                demoted += 1
+                _commit_if_needed()
+            continue
+
+        need_update = (
+            str(data.get("tipo_alerta") or "").upper() != "AMBER"
+            or data.get("amber_activada_en") is None
+            or data.get("amber_expira_en") is None
+        )
+        if need_update:
+            batch.set(
+                db.collection(CASOS_COLLECTION).document(doc_id),
+                {
+                    "tipo_alerta": "AMBER",
+                    "amber_activada_en": act_dt,
+                    "amber_expira_en": exp_dt,
+                    "portal_url": f"{BASE_URL}/Desaparecidos/alerta/{raw_id}",
+                    "fecha_actualizacion": now_utc,
+                },
+                merge=True,
+            )
+            ops += 1
+            promoted += 1
+            _commit_if_needed()
+
+    _commit_if_needed(force=True)
+    print(f"[AMBER] Conciliación lista: {promoted} promovidos/actualizados, {demoted} expirados/demoteados.")
+    return len(portal_amber), promoted, demoted
 
 
 def run_delta_sync(mode: str = "daily") -> None:
     start_ts = time.time()
-    print(f"[1/5] Inicializando conexión segura con Firestore (Motor Unificado v6.0, modo={mode})...")
+    print(f"[1/5] Inicializando conexión segura con Firestore (Motor Unificado v7.0, modo={mode})...")
     db = init_firestore()
+    manifest_ref = db.collection(MANIFEST_COLLECTION).document(MANIFEST_DOC_ID)
+    manifest_snap = manifest_ref.get()
+    manifest_data = manifest_snap.to_dict() if manifest_snap.exists else {}
+    previous_hashes: Dict[str, str] = manifest_data.get("cases_hashes", {}) if isinstance(manifest_data, dict) else {}
+
+    if mode == "remediate":
+        stats = remediate_incomplete_cases(db, manifest_ref=manifest_ref, limit=250)
+        db.collection("system_status").document("sync_pnp").set(
+            {
+                "ultima_sincronizacion": datetime.datetime.now(datetime.timezone.utc),
+                "fecha_hora": datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+                "estado": "al_dia",
+                "origen": "🛠️ Motor Unificado v7.0 (remediate)",
+                "duracion_segundos": round(time.time() - start_ts, 1),
+                "errores": 0,
+                "mensaje": (
+                    f"Auto-remediación completada: {stats['repaired']} fichas reparadas "
+                    f"({stats['photos_upgraded']} retratos HD mejorados) sobre {stats['checked']} activos."
+                ),
+            },
+            merge=True,
+        )
+        return
+
     name_to_doc_id, photo_by_doc_id = load_local_ingested_cache()
 
     print(f"[2/5] Consultando casos de los últimos 8 meses en {BASE_URL}/Desaparecidos/Buscar...")
@@ -1004,14 +1555,7 @@ def run_delta_sync(mode: str = "daily") -> None:
         print("[INFO] El portal PNP no devolvió registros. 0 escrituras.")
         return
 
-    print("[3/5] Leyendo manifiesto de control (1 sola lectura en Firestore)...")
-    manifest_ref = db.collection(MANIFEST_COLLECTION).document(MANIFEST_DOC_ID)
-    manifest_snap = manifest_ref.get()
-    previous_hashes: Dict[str, str] = {}
-    if manifest_snap.exists:
-        manifest_data = manifest_snap.to_dict() or {}
-        previous_hashes = manifest_data.get("cases_hashes", {})
-
+    print("[3/5] Evaluando manifiesto de control (1 sola lectura en Firestore)...")
     to_process: List[Dict[str, Any]] = []
     new_hashes: Dict[str, str] = dict(previous_hashes)
 
@@ -1020,20 +1564,24 @@ def run_delta_sync(mode: str = "daily") -> None:
         curr_hash = compute_case_hash(case)
         if previous_hashes.get(doc_id) != curr_hash:
             to_process.append(case)
-            new_hashes[doc_id] = curr_hash
 
     print(
         f"[4/5] Resultado Delta-Sync: {len(to_process)} casos nuevos o actualizados "
         f"(omitidos {len(portal_cases) - len(to_process)} sin cambios -> 0 escrituras)."
     )
 
+    known_fichas = load_known_fichas()
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
     if not to_process:
-        print("[OK] Base de datos 100% al día con la PNP. 0 escrituras consumidas.")
+        reconcile_amber_alerts(db, now_utc, photo_by_doc_id, known_fichas)
+        last_rem = manifest_data.get("last_remediation_utc") if isinstance(manifest_data, dict) else None
+        needs_audit = not (hasattr(last_rem, "tzinfo") and (now_utc - last_rem).total_seconds() < 28800)
+        if needs_audit:
+            remediate_incomplete_cases(db, manifest_ref=manifest_ref, limit=120)
+        print("[OK] Base de datos 100% al día con la PNP.")
         return
 
-    print(f"[5/5] Enriqueciendo #idContenedor, generando Notas de Alerta y sincronizando {len(to_process)} casos con hilos concurrentes...")
-    now_utc = datetime.datetime.now(datetime.timezone.utc)
-    known_fichas = load_known_fichas()
+    print(f"[5/5] Enriqueciendo #idContenedor, generando Notas de Alerta y sincronizando {len(to_process)} casos...")
 
     prepared_results: List[Dict[str, Any]] = []
     completed_count = 0
@@ -1046,9 +1594,11 @@ def run_delta_sync(mode: str = "daily") -> None:
             res = f.result()
             completed_count += 1
             prepared_results.append(res)
+            if res["valid_ficha"]:
+                new_hashes[res["doc_id"]] = res["curr_hash"]
             st_icon = "🟢 NUEVO" if res["estado"] == "activo" else "🔵 UBICADO"
             foto_tag = "📷 FOTO" if res["final_photo_url"] else "👤 SILUETA"
-            ficha_tag = "📄 FICHA" if res["ficha_url"] else "⚠️ SIN FICHA"
+            ficha_tag = "📄 FICHA" if res["valid_ficha"] else "⚠️ SIN FICHA"
             print(
                 f"   [{completed_count}/{len(to_process)}] {st_icon} {res['doc_id']} | "
                 f"{res['nombres']} {res['apellidos']} ({res['dep']}) | {foto_tag} | {ficha_tag}",
@@ -1117,7 +1667,7 @@ def run_delta_sync(mode: str = "daily") -> None:
             "ultima_sincronizacion": now_utc,
             "fecha_hora": now_fmt,
             "estado": "al_dia",
-            "origen": f"⚡ Motor Delta-Sync v6.0 ({mode})",
+            "origen": f"⚡ Motor Unificado v7.0 ({mode})",
             "duracion_segundos": duracion_seg,
             "casos_nuevos": len(nuevos_nombres),
             "desaparecidos_a_ubicados": len(ubicados_nombres),
@@ -1125,8 +1675,8 @@ def run_delta_sync(mode: str = "daily") -> None:
             "total_portal_escaneados": len(portal_cases),
             "errores": 0,
             "mensaje": (
-                f"Sincronización Delta-Sync v6.0 exitosa: +{len(nuevos_nombres)} casos activos procesados "
-                f"(ventana 8 meses) y {len(ubicados_nombres)} personas actualizadas a UBICADOS."
+                f"Sincronización Motor v7.0 exitosa: +{len(nuevos_nombres)} casos activos procesados "
+                f"y {len(ubicados_nombres)} personas actualizadas a UBICADOS."
             ),
         },
         merge=True,
@@ -1138,7 +1688,7 @@ def run_delta_sync(mode: str = "daily") -> None:
         {
             "timestamp": now_utc,
             "fecha_hora": now_fmt,
-            "origen": f"⚡ Motor Delta-Sync v6.0 ({mode})",
+            "origen": f"⚡ Motor Unificado v7.0 ({mode})",
             "estado": "exitoso",
             "casos_nuevos": len(nuevos_nombres),
             "desaparecidos_a_ubicados": len(ubicados_nombres),
@@ -1149,13 +1699,22 @@ def run_delta_sync(mode: str = "daily") -> None:
             "nombres_nuevos": nuevos_nombres[:30],
             "nombres_transicionados": ubicados_nombres[:30],
             "mensaje": (
-                f"Ciclo Delta-Sync v6.0 completado en {duracion_seg}s: +{len(nuevos_nombres)} casos nuevos/actualizados "
-                f"con ubicación, comisaría y Nota de Alerta, {len(ubicados_nombres)} ubicados conciliados."
+                f"Ciclo Motor v7.0 completado en {duracion_seg}s: +{len(nuevos_nombres)} casos nuevos/actualizados "
+                f"con retrato HD y Nota de Alerta Storage, {len(ubicados_nombres)} ubicados conciliados."
             ),
         },
     )
 
     batch.commit()
+
+    # Conciliación diaria y expiración 3 días de Alerta AMBER
+    reconcile_amber_alerts(db, now_utc, photo_by_doc_id, known_fichas)
+
+    # Auto-remediación automática si algún caso activo quedó pendiente
+    last_rem = manifest_data.get("last_remediation_utc") if isinstance(manifest_data, dict) else None
+    if not (hasattr(last_rem, "tzinfo") and (now_utc - last_rem).total_seconds() < 28800):
+        remediate_incomplete_cases(db, manifest_ref=manifest_ref, limit=120)
+
     print(
         f"[EXITO] Sincronización completada en {duracion_seg}s: "
         f"{len(nuevos_nombres)} activos y {len(ubicados_nombres)} ubicados actualizados en Firestore."
@@ -1163,7 +1722,10 @@ def run_delta_sync(mode: str = "daily") -> None:
 
 
 if __name__ == "__main__":
-    sync_mode = "backfill-8m" if "--mode=backfill-8m" in sys.argv else "daily"
+    sync_mode = "daily"
+    for arg in sys.argv[1:]:
+        if arg.startswith("--mode="):
+            sync_mode = arg.split("=", 1)[1].strip()
     try:
         run_delta_sync(mode=sync_mode)
     except Exception as err:

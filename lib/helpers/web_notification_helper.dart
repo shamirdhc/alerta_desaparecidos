@@ -17,4 +17,10 @@ class WebNotificationHelper {
       caseId: caseId,
     );
   }
+
+  static void registerNotificationClickListener(
+    void Function(String caseId) onCaseClicked,
+  ) {
+    platformRegisterNotificationClickListener(onCaseClicked);
+  }
 }

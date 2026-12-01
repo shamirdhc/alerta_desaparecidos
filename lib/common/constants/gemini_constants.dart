@@ -6,13 +6,14 @@ class GeminiConstants {
     defaultValue: '',
   );
 
-  /// Modelo de visión multimodal oficial optimizado por velocidad y precisión
-  static const String defaultModel = 'gemini-3.5-flash';
+  /// Modelo de visión multimodal oficial optimizado por velocidad (~1.5s) y precisión
+  static const String defaultModel = 'gemini-3.5-flash-lite';
 
   /// Modelos de respaldo en caso de alta demanda o saturación
   static const List<String> fallbackModels = [
-    'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
     'gemini-flash-lite-latest',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash',
   ];
 }

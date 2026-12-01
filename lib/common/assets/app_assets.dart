@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../styles/styles.dart';
 
 /// 🎨 BIBLIOTECA CENTRAL DE RECURSOS VISUALES (AppAssets)
 /// Red Ciudadana de Búsqueda de Personas Desaparecidas ("Alerta Perú")
@@ -52,6 +53,7 @@ class AppAssets {
   static const String mockupAficheDigital = 'assets/images/mockups/mockup_afiche_digital.png';
   static const String imageReencuentroFamiliar = 'assets/images/reencuentro_familiar_pnp.jpg';
   static const String imageComunidadEsperanza = 'assets/images/comunidad_esperanza_pnp.jpg';
+  static const String imageWelcomeHeroWeb = 'assets/images/welcome_hero_pnp_web.jpg';
 
   // ===========================================================================
   // 6. MINIATURAS CATEGORIZADAS (Thumbnails 400x300)
@@ -141,7 +143,7 @@ class AppAssets {
           // Capa de fondo base
           Positioned.fill(
             child: Container(
-              color: overlayColor ?? const Color(0xFF0F172A),
+              color: overlayColor ?? AppColors.obsidianNavy,
             ),
           ),
           // Capa de textura
@@ -175,7 +177,7 @@ class AppAssets {
   }) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -186,7 +188,7 @@ class AppAssets {
                 fit: BoxFit.contain,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             Text(
               title,
               style: const TextStyle(
@@ -197,13 +199,13 @@ class AppAssets {
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
                 subtitle,
                 style: const TextStyle(
-                  color: Color(0xFF94A3B8),
+                  color: AppColors.sidebarMutedFg,
                   fontSize: 14,
                   height: 1.4,
                 ),
@@ -211,19 +213,12 @@ class AppAssets {
               ),
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               ElevatedButton.icon(
                 onPressed: onAction,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(actionLabel),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0284C7),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                style: AppButtonStyles.primaryButtonStyle,
               ),
             ],
           ],

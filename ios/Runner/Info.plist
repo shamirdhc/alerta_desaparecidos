@@ -50,51 +50,36 @@
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	
-	<!-- 📸 PERMISOS DE CÁMARA -->
+	<!-- PERMISOS UTILIZADOS (estrictamente mínimos para App Store Review) -->
 	<key>NSCameraUsageDescription</key>
-	<string>Esta aplicación necesita acceso a la cámara para tomar fotos de personas desaparecidas y documentos de identificación.</string>
-	
-	<!-- 📷 PERMISOS DE GALERÍA -->
+	<string>Esta aplicación necesita acceso a la cámara para tomar fotografías en las fichas preventivas de Mi Familia Segura.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Esta aplicación necesita acceso a la galería para seleccionar fotos de personas desaparecidas.</string>
+	<string>Esta aplicación necesita acceso a tu fototeca para seleccionar una imagen en las fichas de búsqueda o carnets familiares.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Permite guardar el Afiche de Búsqueda y el Carnet Escudo SOS en tu dispositivo.</string>
-	
-	<!-- 📍 PERMISOS DE UBICACIÓN -->
+	<string>Permite guardar el Afiche de Búsqueda y el Carnet Escudo SOS en tu fototeca.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Esta aplicación necesita acceso a la ubicación para mostrar comisarías cercanas y registrar la ubicación de reportes.</string>
-	
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Esta aplicación necesita acceso a la ubicación para mostrar comisarías cercanas y registrar la ubicación de reportes.</string>
-	
-	<!-- 🔔 PERMISOS DE NOTIFICACIONES -->
-	<key>NSUserNotificationsUsageDescription</key>
-	<string>Esta aplicación envía notificaciones importantes sobre casos de personas desaparecidas.</string>
-	
-	<!-- 📞 PERMISOS DE TELÉFONO -->
-	<key>NSContactsUsageDescription</key>
-	<string>Esta aplicación puede necesitar acceso a contactos para facilitar la comunicación en casos de emergencia.</string>
-	
-	<!-- 🎤 PERMISOS DE MICRÓFONO (si se usa en el futuro) -->
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Esta aplicación puede necesitar acceso al micrófono para grabaciones de audio en reportes.</string>
-	
-	<!-- 📁 PERMISOS DE ARCHIVOS -->
-	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Esta aplicación necesita acceso a documentos para guardar y compartir reportes de personas desaparecidas.</string>
-	
-	<!-- 🔐 CONFIGURACIÓN DE AUTENTICACIÓN BIOMÉTRICA -->
+	<string>Esta aplicación utiliza tu ubicación mientras la usas para mostrar comisarías cercanas y detectar tu zona de alerta.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Esta aplicación usa Face ID para autenticación segura de usuarios policiales.</string>
-	
-	<!-- 🌐 CONFIGURACIÓN DE NETWORK (Seguridad HTTPS Estricta) -->
+	<string>Usa Face ID para proteger el acceso opcional de gestión en la aplicación.</string>
+
+	<!-- Cumplimiento de encriptación estándar App Store Connect -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+
+	<!-- Notificaciones push en segundo plano (FCM/APNs) -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+
+	<!-- CONFIGURACIÓN DE NETWORK (Seguridad HTTPS Estricta) -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 	</dict>
 
-	<!-- 🔗 ESQUEMAS PERMITIDOS PARA LLAMADAS, CORREOS Y ENLACES EXTERNOS -->
+	<!-- ESQUEMAS PERMITIDOS PARA LLAMADAS, CORREOS Y ENLACES EXTERNOS -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>
@@ -106,7 +91,7 @@
 		<string>iosamap</string>
 	</array>
 
-	<!-- Esquema de retorno para Firebase Auth / reCAPTCHA en iPhone -->
+	<!-- Esquema de retorno para Firebase Auth / Google Sign-In en iOS -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -118,6 +103,7 @@
 			<array>
 				<string>com.shamirdhc.alertaDesaparecidos</string>
 				<string>app-1-75698715605-ios-99a336d9f0e533db151b5c</string>
+				<string>com.googleusercontent.apps.75698715605-arode19l3iijdk8n33ala09go9295bts</string>
 			</array>
 		</dict>
 	</array>

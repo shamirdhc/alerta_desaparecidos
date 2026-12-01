@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import '../../services/session_service.dart';
 
 /// Servicio centralizado de captura y telemetría de errores y diagnósticos.
 /// Recoge fallos de forma segura, respetando la privacidad del usuario,
@@ -126,7 +127,8 @@ class ErrorTelemetryService {
         'status': 'pendiente', // pendiente, revisado, corregido
       };
 
-      // 4. Guardar en Firestore de forma asíncrona sin bloquear la app
+      // 4. Garantizar auth y guardar en Firestore de forma asíncrona sin bloquear la app
+      await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 3));
       await FirebaseFirestore.instance
           .collection(_collectionName)
           .add(errorDoc)

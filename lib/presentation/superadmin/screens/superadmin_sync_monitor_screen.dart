@@ -7,6 +7,9 @@ import 'package:intl/intl.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../common/styles/styles.dart';
+import '../../../core/performance/adaptive_performance_service.dart';
+import '../../../services/session_service.dart';
 
 /// Pantalla exclusiva para el SuperAdmin para monitorear en tiempo real
 /// cada ciclo de sincronización del portal PNP: casos nuevos, transiciones a ubicados,
@@ -32,8 +35,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
   Future<void> _checkSuperAdminRole() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      final email = (user?.email ?? '').trim().toLowerCase();
-      if (email == 'shamirdhc2022@gmail.com') {
+      if (await SessionService.isSuperAdminUser(user)) {
         if (mounted) setState(() { _isSuperAdmin = true; _isCheckingAuth = false; });
         return;
       }
@@ -58,58 +60,79 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
   Widget build(BuildContext context) {
     if (_isCheckingAuth) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0B132B),
-        body: Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
+        backgroundColor: AppColors.obsidianNavy,
+        body: Center(child: CircularProgressIndicator(color: AppColors.goldLight)),
       );
     }
 
     if (!_isSuperAdmin) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0B132B),
+        backgroundColor: AppColors.obsidianNavy,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF1C2541),
+          backgroundColor: AppColors.sidebarTop,
+          foregroundColor: Colors.white,
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent, size: 20),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.goldLight, size: 20),
             onPressed: () => Navigator.pop(context),
           ),
-          title: const Text('Acceso Restringido', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          title: const Text(
+            'Acceso Restringido',
+            style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: AppColors.goldSoftBorder),
+          ),
         ),
         body: Center(
           child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.all(28),
+            margin: const EdgeInsets.all(AppSpacing.xl),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             constraints: const BoxConstraints(maxWidth: 480),
             decoration: BoxDecoration(
-              color: const Color(0xFF1C2541),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.redAccent.withOpacity(0.5), width: 1.5),
+              color: AppColors.sidebarMid,
+              borderRadius: AppRadii.modalRadius,
+              border: Border.all(
+                color: AppColors.errorColor.withValues(alpha: 0.45),
+                width: 1.5,
+              ),
+              boxShadow: AppShadows.hero(isDark: true),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.security_rounded, color: Colors.redAccent, size: 54),
-                const SizedBox(height: 16),
+                const Icon(Icons.security_rounded, color: AppColors.errorColor, size: 54),
+                const SizedBox(height: AppSpacing.md),
                 const Text(
                   'ÁREA EXCLUSIVA SUPERADMIN',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   'La ejecución del motor de sincronización y conciliación masiva con el portal policial está restringida exclusivamente al SuperAdministrador del Sistema Nacional.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13, height: 1.4),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.78),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: AppSpacing.lg),
                 ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00BBF9),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('Volver al Menú Principal', style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: AppButtonStyles.goldButtonStyle,
+                  child: const Text('Volver al Menú Principal'),
                 ),
               ],
             ),
@@ -118,48 +141,54 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
       );
     }
     return Scaffold(
-      backgroundColor: const Color(0xFF0B132B),
+      backgroundColor: AppColors.obsidianNavy,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1C2541),
+        backgroundColor: AppColors.sidebarTop,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.cyanAccent, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.goldLight, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
+        title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
+          children: [
             Text(
               'Centro de Sincronización PNP',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                letterSpacing: 0.5,
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                letterSpacing: 0.4,
               ),
             ),
             Text(
               'Monitoreo & Auditoría en Tiempo Real • SuperAdmin',
               style: TextStyle(
-                color: Colors.cyanAccent,
+                color: AppColors.goldLight,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.goldSoftBorder),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.help_outline_rounded, color: Colors.white70),
+            icon: const Icon(Icons.help_outline_rounded, color: AppColors.sidebarItemFg),
             tooltip: 'Cómo funciona la sincronización',
             onPressed: () => _mostrarExplicacionMotor(context),
           ),
           IconButton(
-            icon: const Icon(Icons.bolt_rounded, color: Colors.amberAccent, size: 26),
+            icon: const Icon(Icons.bolt_rounded, color: AppColors.goldLight, size: 26),
             tooltip: 'Sincronizar Casos Ahora (En Vivo)',
             onPressed: () => _ejecutarSincronizacionCompletaAnimada(context),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: StreamBuilder<DocumentSnapshot>(
@@ -177,41 +206,44 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
               final historyDocs = historySnapshot.data?.docs ?? [];
 
               return RefreshIndicator(
-                color: Colors.cyanAccent,
-                backgroundColor: const Color(0xFF1C2541),
+                color: AppColors.goldLight,
+                backgroundColor: AppColors.sidebarMid,
                 onRefresh: () async {
                   setState(() {});
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 0. Botón Hero de Acción Principal "Hacer Todo el Trabajo"
                       _buildGrandSyncActionBanner(),
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpacing.lg),
 
                       // 1. Tarjeta Hero de Estado del Motor
                       _buildEngineHealthHero(statusData, historyDocs.isNotEmpty ? historyDocs.first : null),
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpacing.lg),
 
                       // 2. Grilla de KPIs Resumen
                       _buildKpiMetricsGrid(statusData, historyDocs),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.xl),
 
                       // 3. Barra de Filtros
                       _buildFiltersBar(historyDocs),
 
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.md),
 
                       // 4. Lista de Actualizaciones / Auditorías
                       _buildHistoryListSection(historyDocs),
 
-                      const SizedBox(height: 30),
+                      const SizedBox(height: AppSpacing.xl),
                     ],
                   ),
                 ),
@@ -230,32 +262,18 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF1C2541),
-            Color(0xFF0F172A),
-            Color(0xFF0B132B),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.cyanAccent.withOpacity(0.55), width: 1.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.cyanAccent.withOpacity(0.2),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: AppColors.goldSoftBorder, width: 1.5),
+        boxShadow: AppShadows.hero(isDark: true),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: AppRadii.heroRadius,
           onTap: () => _ejecutarSincronizacionCompletaAnimada(context),
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -263,25 +281,14 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00F5D4), Color(0xFF00BBF9)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00F5D4).withOpacity(0.4),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        gradient: AppColors.loginGoldButtonGradient,
+                        borderRadius: AppRadii.cardRadius,
                       ),
-                      child: const Icon(Icons.bolt_rounded, color: Colors.black87, size: 30),
+                      child: const Icon(Icons.bolt_rounded, color: AppColors.sidebarTop, size: 28),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,23 +296,26 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                  vertical: AppSpacing.xxs,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Colors.amberAccent.withOpacity(0.18),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.amberAccent.withOpacity(0.5)),
+                                  color: AppColors.goldLight.withValues(alpha: 0.16),
+                                  borderRadius: AppRadii.badgeRadius,
+                                  border: Border.all(color: AppColors.goldSoftBorder),
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.flash_on_rounded, color: Colors.amberAccent, size: 13),
+                                    Icon(Icons.flash_on_rounded, color: AppColors.goldLight, size: 13),
                                     SizedBox(width: 4),
                                     Text(
                                       'EJECUCIÓN INMEDIATA • EN VIVO',
                                       style: TextStyle(
-                                        color: Colors.amberAccent,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.goldLight,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
                                         letterSpacing: 0.7,
                                       ),
                                     ),
@@ -318,9 +328,10 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                           const Text(
                             'Sincronizar Todo el Sistema',
                             style: TextStyle(
+                              fontFamily: AppTheme.displayFontFamily,
                               color: Colors.white,
                               fontSize: 19,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: 0.3,
                             ),
                           ),
@@ -329,44 +340,37 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
                   'Presiona este botón para escanear el portal PNP en tiempo real, conciliar personas ubicadas, actualizar expedientes y certificar toda la base de datos sin esperar a las 3:00 AM.',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.85),
+                    color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 13.5,
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.md),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF00F5D4), Color(0xFF00BBF9)],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF00F5D4).withOpacity(0.35),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    gradient: AppColors.loginGoldButtonGradient,
+                    borderRadius: AppRadii.cardRadius,
+                    boxShadow: AppShadows.card(isDark: true),
                   ),
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.play_circle_fill_rounded, color: Colors.black87, size: 22),
-                      SizedBox(width: 8),
+                      Icon(Icons.play_circle_fill_rounded, color: AppColors.sidebarTop, size: 22),
+                      SizedBox(width: AppSpacing.xs),
                       Text(
                         'HACER TODO EL TRABAJO AHORA',
                         style: TextStyle(
-                          color: Colors.black87,
+                          fontFamily: AppTheme.displayFontFamily,
+                          color: AppColors.sidebarTop,
                           fontWeight: FontWeight.w900,
-                          fontSize: 14.5,
-                          letterSpacing: 0.8,
+                          fontSize: 14,
+                          letterSpacing: 0.7,
                         ),
                       ),
                     ],
@@ -404,23 +408,23 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     IconData badgeIcon;
 
     if (estado == 'error') {
-      badgeColor = const Color(0xFFEF4444);
-      glowColor = const Color(0xFFEF4444).withOpacity(0.4);
+      badgeColor = AppColors.errorColor;
+      glowColor = AppColors.errorColor.withValues(alpha: 0.3);
       badgeText = 'ALERTA TÉCNICA';
       badgeIcon = Icons.error_outline_rounded;
     } else if (isAlDia) {
-      badgeColor = const Color(0xFF10B981);
-      glowColor = const Color(0xFF10B981).withOpacity(0.4);
+      badgeColor = AppColors.successColor;
+      glowColor = AppColors.successColor.withValues(alpha: 0.3);
       badgeText = 'MOTOR ACTIVO Y AL DÍA';
       badgeIcon = Icons.check_circle_rounded;
     } else if (isPendiente) {
-      badgeColor = const Color(0xFFF59E0B);
-      glowColor = const Color(0xFFF59E0B).withOpacity(0.4);
+      badgeColor = AppColors.warningColor;
+      glowColor = AppColors.warningColor.withValues(alpha: 0.3);
       badgeText = 'SINCRONIZACIÓN PENDIENTE';
       badgeIcon = Icons.watch_later_outlined;
     } else {
-      badgeColor = const Color(0xFF38BDF8);
-      glowColor = const Color(0xFF38BDF8).withOpacity(0.4);
+      badgeColor = AppColors.kpiSteelBlue;
+      glowColor = AppColors.kpiSteelBlue.withValues(alpha: 0.3);
       badgeText = 'ESTADO REGISTRADO';
       badgeIcon = Icons.info_outline_rounded;
     }
@@ -441,22 +445,15 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFF1C2541),
-            const Color(0xFF0F172A).withOpacity(0.95),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: badgeColor.withOpacity(0.4), width: 1.5),
+        color: AppColors.sidebarTop,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: badgeColor.withValues(alpha: 0.45), width: 1.4),
         boxShadow: [
           BoxShadow(
             color: glowColor,
-            blurRadius: 20,
+            blurRadius: 18,
             offset: const Offset(0, 6),
           ),
         ],
@@ -467,24 +464,24 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 6),
                 decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: badgeColor.withOpacity(0.5)),
+                  color: badgeColor.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.inputRadius,
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(badgeIcon, color: badgeColor, size: 16),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     Text(
                       badgeText,
                       style: TextStyle(
                         color: badgeColor,
                         fontWeight: FontWeight.w900,
-                        fontSize: 12.5,
-                        letterSpacing: 0.6,
+                        fontSize: 12,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
@@ -494,13 +491,13 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: AppRadii.badgeRadius,
                 ),
                 child: Text(
                   'Frecuencia: Cada 4 Horas',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -508,22 +505,23 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           const Text(
             'Última Sincronización Registrada:',
-            style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+            style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 13, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: 4),
           Text(
             tiempoTexto,
             style: const TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: Colors.white,
               fontSize: 17,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.2,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(
@@ -532,13 +530,13 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                   children: [
                     Text(
                       'Canal de Ejecución:',
-                      style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 11.5),
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11.5),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _formatearOrigen(origen),
                       style: const TextStyle(
-                        color: Colors.cyanAccent,
+                        color: AppColors.goldLight,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
@@ -550,17 +548,17 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: AppRadii.badgeRadius,
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.timer_outlined, color: Colors.amberAccent, size: 15),
+                      const Icon(Icons.timer_outlined, color: AppColors.goldLight, size: 15),
                       const SizedBox(width: 5),
                       Text(
                         '${duracion}s escaneo',
                         style: const TextStyle(
-                          color: Colors.amberAccent,
+                          color: AppColors.goldLight,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
                         ),
@@ -570,29 +568,22 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           // Botón de Sincronización
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => _ejecutarSincronizacionCompletaAnimada(context),
-              icon: const Icon(Icons.bolt_rounded, color: Colors.black87, size: 22),
+              icon: const Icon(Icons.bolt_rounded, size: 22),
               label: const Text(
                 '⚡ Sincronizar Casos Ahora con Portal PNP',
                 style: TextStyle(
-                  color: Colors.black87,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14.5,
-                  letterSpacing: 0.3,
+                  fontFamily: AppTheme.displayFontFamily,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
                 ),
               ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.cyanAccent,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 3,
-                shadowColor: Colors.cyanAccent.withOpacity(0.4),
-              ),
+              style: AppButtonStyles.goldButtonStyle,
             ),
           ),
         ],
@@ -639,24 +630,24 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 subtitle: 'Actualizados en App',
                 value: '$totalTransicionadosUbicados',
                 icon: Icons.how_to_reg_rounded,
-                accentColor: const Color(0xFF10B981),
+                accentColor: AppColors.successColor,
                 trendText: 'Transicionados',
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _buildMetricCard(
                 title: 'Casos Nuevos',
                 subtitle: 'Ingestados hoy',
                 value: '+$totalNuevosHoy',
                 icon: Icons.person_add_alt_1_rounded,
-                accentColor: const Color(0xFF06B6D4),
+                accentColor: AppColors.kpiSteelBlue,
                 trendText: 'Con foto y ficha',
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
@@ -665,18 +656,18 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 subtitle: 'Reporte PNP Oficial',
                 value: totalUbicadosPortal > 0 ? '$totalUbicadosPortal' : '60',
                 icon: Icons.policy_rounded,
-                accentColor: const Color(0xFF8B5CF6),
+                accentColor: AppColors.kpiMutedPurple,
                 trendText: 'En portal PNP',
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _buildMetricCard(
                 title: 'Base de Datos App',
                 subtitle: 'Casos Totales en Firestore',
                 value: totalEnFirestore > 0 ? '$totalEnFirestore' : '470+',
                 icon: Icons.storage_rounded,
-                accentColor: const Color(0xFFF59E0B),
+                accentColor: AppColors.goldLight,
                 trendText: 'Certificados',
               ),
             ),
@@ -695,11 +686,11 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     required String trendText,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C2541).withOpacity(0.85),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: accentColor.withOpacity(0.35), width: 1.2),
+        color: AppColors.sidebarTop,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: accentColor.withValues(alpha: 0.4), width: AppBorders.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,23 +699,23 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(10),
+                  color: accentColor.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.inputRadius,
                 ),
                 child: Icon(icon, color: accentColor, size: 20),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.06),
-                  borderRadius: BorderRadius.circular(6),
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(AppRadii.xs),
                 ),
                 child: Text(
                   trendText,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -732,17 +723,18 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             value,
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: accentColor,
-              fontSize: 26,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             title,
             style: const TextStyle(
@@ -756,7 +748,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
           Text(
             subtitle,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.55),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
@@ -787,11 +779,11 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
       child: Row(
         children: [
           _buildFilterChip('todas', 'Todas ($total)', Icons.view_list_rounded),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           _buildFilterChip('novedades', 'Con Novedades ($conNovedades)', Icons.auto_awesome_rounded),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           _buildFilterChip('exitosas', 'Exitosas ($exitosas)', Icons.check_circle_outline_rounded),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           _buildFilterChip('alertas', 'Alertas ($alertas)', Icons.warning_amber_rounded),
         ],
       ),
@@ -802,16 +794,16 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     final bool isSelected = _filtroSeleccionado == key;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.tileRadius,
       onTap: () => setState(() => _filtroSeleccionado = key),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        duration: AppDurations.normal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.cyanAccent : Colors.white.withOpacity(0.06),
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? AppColors.goldLight : Colors.white.withValues(alpha: 0.06),
+          borderRadius: AppRadii.tileRadius,
           border: Border.all(
-            color: isSelected ? Colors.cyanAccent : Colors.white.withOpacity(0.12),
+            color: isSelected ? AppColors.goldLight : AppColors.sidebarBorder,
           ),
         ),
         child: Row(
@@ -820,14 +812,14 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
             Icon(
               icon,
               size: 15,
-              color: isSelected ? Colors.black87 : Colors.white70,
+              color: isSelected ? AppColors.sidebarTop : AppColors.sidebarItemFg,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.black87 : Colors.white,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                color: isSelected ? AppColors.sidebarTop : Colors.white,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 fontSize: 12.5,
               ),
             ),
@@ -856,24 +848,29 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     if (filtered.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(30),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C2541).withOpacity(0.5),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          color: AppColors.sidebarTop.withValues(alpha: 0.65),
+          borderRadius: AppRadii.heroRadius,
+          border: Border.all(color: AppColors.sidebarBorder),
         ),
         child: Column(
           children: [
-            Icon(Icons.history_toggle_off_rounded, color: Colors.white.withOpacity(0.3), size: 48),
-            const SizedBox(height: 12),
+            Icon(Icons.history_toggle_off_rounded, color: Colors.white.withValues(alpha: 0.3), size: 48),
+            const SizedBox(height: AppSpacing.sm),
             const Text(
               'No hay registros para este filtro',
-              style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Las actualizaciones automáticas programadas o manuales aparecerán aquí en vivo.',
-              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12.5),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12.5),
               textAlign: TextAlign.center,
             ),
           ],
@@ -890,23 +887,24 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
             const Text(
               'Historial de Actualizaciones',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 color: Colors.white,
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
               ),
             ),
             Text(
               '${filtered.length} registro(s)',
-              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: filtered.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, index) {
             return _buildSyncHistoryCard(filtered[index]);
           },
@@ -934,29 +932,32 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1C2541).withOpacity(0.9),
-        borderRadius: BorderRadius.circular(18),
+        color: AppColors.sidebarTop,
+        borderRadius: AppRadii.cardRadius,
         border: Border.all(
-          color: isExitoso ? Colors.white.withOpacity(0.12) : const Color(0xFFEF4444).withOpacity(0.5),
-          width: 1.2,
+          color: isExitoso
+              ? AppColors.sidebarBorder
+              : AppColors.errorColor.withValues(alpha: 0.5),
+          width: AppBorders.hairline,
         ),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          collapsedIconColor: Colors.white70,
-          iconColor: Colors.cyanAccent,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          collapsedIconColor: AppColors.sidebarItemFg,
+          iconColor: AppColors.goldLight,
+          tilePadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+          childrenPadding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
           leading: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: isExitoso ? const Color(0xFF10B981).withOpacity(0.18) : const Color(0xFFEF4444).withOpacity(0.18),
-              borderRadius: BorderRadius.circular(12),
+              color: (isExitoso ? AppColors.successColor : AppColors.errorColor)
+                  .withValues(alpha: 0.16),
+              borderRadius: AppRadii.tileRadius,
             ),
             child: Icon(
               isExitoso ? Icons.check_circle_rounded : Icons.cancel_rounded,
-              color: isExitoso ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              color: isExitoso ? AppColors.successColor : AppColors.errorColor,
               size: 22,
             ),
           ),
@@ -966,6 +967,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 child: Text(
                   fechaHora,
                   style: const TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     color: Colors.white,
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -973,15 +975,16 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isExitoso ? const Color(0xFF10B981).withOpacity(0.2) : const Color(0xFFEF4444).withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(6),
+                  color: (isExitoso ? AppColors.successColor : AppColors.errorColor)
+                      .withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(AppRadii.xs),
                 ),
                 child: Text(
                   isExitoso ? 'COMPLETADO' : 'FALLIDO',
                   style: TextStyle(
-                    color: isExitoso ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    color: isExitoso ? AppColors.successColor : AppColors.errorColor,
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
                   ),
@@ -996,37 +999,37 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
               children: [
                 Text(
                   _formatearOrigen(origen),
-                  style: TextStyle(
-                    color: Colors.cyanAccent.withOpacity(0.9),
+                  style: const TextStyle(
+                    color: AppColors.goldLight,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     _buildMiniBadge(
                       label: '+$nuevos nuevos',
-                      color: const Color(0xFF06B6D4),
+                      color: AppColors.kpiSteelBlue,
                       icon: Icons.person_add_alt_1_rounded,
                     ),
                     _buildMiniBadge(
                       label: '$ubicados a ubicados',
-                      color: const Color(0xFF10B981),
+                      color: AppColors.successColor,
                       icon: Icons.how_to_reg_rounded,
                     ),
                     if (totalPortalUbicados > 0)
                       _buildMiniBadge(
                         label: '$totalPortalUbicados en PNP',
-                        color: const Color(0xFF8B5CF6),
+                        color: AppColors.kpiMutedPurple,
                         icon: Icons.policy_rounded,
                       ),
                     if (duracion > 0)
                       _buildMiniBadge(
                         label: '${duracion}s',
-                        color: const Color(0xFFF59E0B),
+                        color: AppColors.goldLight,
                         icon: Icons.timer_outlined,
                       ),
                   ],
@@ -1035,21 +1038,21 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
             ),
           ),
           children: [
-            const Divider(color: Colors.white12, height: 20),
+            const Divider(color: AppColors.sidebarDivider, height: 20),
             if (mensaje.isNotEmpty) ...[
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpacing.sm),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.04),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.white.withValues(alpha: 0.04),
+                  borderRadius: AppRadii.inputRadius,
                 ),
                 child: Text(
                   mensaje,
-                  style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12.5),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
             ],
 
             // Lista de transicionados si existen
@@ -1059,7 +1062,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 child: Text(
                   '🎉 Personas que pasaron a UBICADAS en este ciclo:',
                   style: TextStyle(
-                    color: Color(0xFF10B981),
+                    color: AppColors.successColor,
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
                   ),
@@ -1070,14 +1073,14 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                     margin: const EdgeInsets.only(bottom: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF10B981).withOpacity(0.3)),
+                      color: AppColors.successColor.withValues(alpha: 0.12),
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: AppColors.successColor.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.check, color: Color(0xFF10B981), size: 14),
-                        const SizedBox(width: 8),
+                        const Icon(Icons.check, color: AppColors.successColor, size: 14),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             nombre,
@@ -1091,7 +1094,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                       ],
                     ),
                   )),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
             ],
 
             // Lista de casos nuevos si existen
@@ -1101,7 +1104,7 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                 child: Text(
                   '🆕 Nuevos casos agregados en este ciclo:',
                   style: TextStyle(
-                    color: Color(0xFF06B6D4),
+                    color: AppColors.goldLight,
                     fontWeight: FontWeight.bold,
                     fontSize: 12.5,
                   ),
@@ -1112,14 +1115,14 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
                     margin: const EdgeInsets.only(bottom: 4),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF06B6D4).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF06B6D4).withOpacity(0.3)),
+                      color: AppColors.kpiSteelBlue.withValues(alpha: 0.14),
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: AppColors.kpiSteelBlue.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.person_add_rounded, color: Color(0xFF06B6D4), size: 14),
-                        const SizedBox(width: 8),
+                        const Icon(Icons.person_add_rounded, color: AppColors.goldLight, size: 14),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             nombre,
@@ -1142,11 +1145,11 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
 
   Widget _buildMiniBadge({required String label, required Color color, required IconData icon}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withOpacity(0.3)),
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadii.xs),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1198,37 +1201,50 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1C2541),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: AppColors.sidebarTop,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.modalRadius,
+          side: const BorderSide(color: AppColors.goldSoftBorder),
+        ),
         title: const Row(
           children: [
-            Icon(Icons.info_outline_rounded, color: Colors.cyanAccent),
-            SizedBox(width: 10),
-            Text('Arquitectura de Sincronización', style: TextStyle(color: Colors.white, fontSize: 16)),
+            Icon(Icons.info_outline_rounded, color: AppColors.goldLight),
+            SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Arquitectura de Sincronización',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ],
         ),
-        content: SingleChildScrollView(
+        content: const SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
                 'Triple Capa de Alta Resiliencia:',
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
               ),
-              SizedBox(height: 8),
+              SizedBox(height: AppSpacing.xs),
               Text(
                 '1. Cloud Function (Primaria): Se ejecuta cada 4 horas de manera serverless en Google Cloud. Consulta la API JSON de la PNP, realiza barridos alfabéticos para capturar el universo completo sin límite de 200, y descarga fotos a Firebase Storage.',
-                style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4),
+                style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 12.5, height: 1.4),
               ),
-              SizedBox(height: 8),
+              SizedBox(height: AppSpacing.xs),
               Text(
                 '2. Conciliación Automática de Ubicados: Compara los DNIs de la sección "Ubicados" de la PNP contra nuestros casos activos. Toda persona encontrada pasa automáticamente al estado "encontrado" en tiempo real.',
-                style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4),
+                style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 12.5, height: 1.4),
               ),
-              SizedBox(height: 8),
+              SizedBox(height: AppSpacing.xs),
               Text(
                 '3. Auditoría en Firestore: Cada ciclo registra un log inmutable en `pnp_sync_history` con fecha, duración, nombres de encontrados y casos nuevos para que el SuperAdmin pueda auditar la salud del servicio.',
-                style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4),
+                style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 12.5, height: 1.4),
               ),
             ],
           ),
@@ -1236,7 +1252,8 @@ class _SuperAdminSyncMonitorScreenState extends State<SuperAdminSyncMonitorScree
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Entendido', style: TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.goldLight),
+            child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1277,12 +1294,14 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
     _radarController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
-    )..repeat();
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_radarController);
 
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_pulseController, reverse: true, restValue: 0.5);
 
     _stopwatchTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
       if (mounted) {
@@ -1479,28 +1498,22 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.lg),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 480),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
-          borderRadius: BorderRadius.circular(26),
+          color: AppColors.sidebarTop,
+          borderRadius: AppRadii.modalRadius,
           border: Border.all(
-            color: _isFinished ? const Color(0xFF10B981) : Colors.cyanAccent.withOpacity(0.5),
-            width: 1.8,
+            color: _isFinished ? AppColors.successColor : AppColors.goldSoftBorder,
+            width: 1.5,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: (_isFinished ? const Color(0xFF10B981) : Colors.cyanAccent).withOpacity(0.25),
-              blurRadius: 30,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          boxShadow: AppShadows.hero(isDark: true),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: AppRadii.modalRadius,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: _isFinished ? _buildSuccessView() : _buildProgressView(),
           ),
         ),
@@ -1520,32 +1533,33 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               decoration: BoxDecoration(
-                color: Colors.cyanAccent.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.cyanAccent.withOpacity(0.4)),
+                color: AppColors.goldLight.withValues(alpha: 0.16),
+                borderRadius: AppRadii.inputRadius,
+                border: Border.all(color: AppColors.goldSoftBorder),
               ),
-              child: const Icon(Icons.shield_outlined, color: Colors.cyanAccent, size: 20),
+              child: const Icon(Icons.shield_outlined, color: AppColors.goldLight, size: 20),
             ),
-            const SizedBox(width: 10),
-            Expanded(
+            const SizedBox(width: AppSpacing.sm),
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'SINCRONIZADOR INTEGRAL PNP',
                     style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
                       color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       fontSize: 15,
-                      letterSpacing: 0.6,
+                      letterSpacing: 0.5,
                     ),
                   ),
                   Text(
                     'Verificación y Conciliación Oficial en Vivo',
                     style: TextStyle(
-                      color: Colors.cyanAccent.withOpacity(0.9),
+                      color: AppColors.goldLight,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1554,21 +1568,25 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
               decoration: BoxDecoration(
-                color: Colors.amberAccent.withOpacity(0.2),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.amberAccent.withOpacity(0.5)),
+                color: AppColors.goldLight.withValues(alpha: 0.16),
+                borderRadius: AppRadii.badgeRadius,
+                border: Border.all(color: AppColors.goldSoftBorder),
               ),
               child: const Text(
                 'EN EJECUCIÓN',
-                style: TextStyle(color: Colors.amberAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppColors.goldLight,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 22),
+        const SizedBox(height: AppSpacing.lg),
 
         // RADAR ANIMADO & PULSO CENTRAL
         AnimatedBuilder(
@@ -1577,7 +1595,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
             return CustomPaint(
               painter: _RadarScannerPainter(
                 progress: _radarController.value,
-                color: Colors.cyanAccent,
+                color: AppColors.goldLight,
               ),
               child: SizedBox(
                 width: 150,
@@ -1590,18 +1608,16 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
                       height: 58,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00F5D4), Color(0xFF00BBF9)],
-                        ),
+                        gradient: AppColors.loginGoldButtonGradient,
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF00F5D4).withOpacity(0.6),
+                            color: AppColors.goldLight.withValues(alpha: 0.45),
                             blurRadius: 18,
                             spreadRadius: 2,
                           ),
                         ],
                       ),
-                      child: const Icon(Icons.sync_rounded, color: Colors.black87, size: 32),
+                      child: const Icon(Icons.sync_rounded, color: AppColors.sidebarTop, size: 32),
                     ),
                   ),
                 ),
@@ -1610,44 +1626,37 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           },
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
         // STOPWATCH / CRONÓMETRO DIGITAL EN VIVO (PRUEBA DE ACTIVIDAD)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.5),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.amberAccent.withOpacity(0.5), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.amberAccent.withOpacity(0.15),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            color: AppColors.obsidianNavy,
+            borderRadius: AppRadii.cardRadius,
+            border: Border.all(color: AppColors.goldSoftBorder, width: 1.2),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.timer_outlined, color: Colors.amberAccent, size: 20),
-              const SizedBox(width: 8),
+              const Icon(Icons.timer_outlined, color: AppColors.goldLight, size: 20),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 _tiempoTexto,
                 style: const TextStyle(
-                  color: Colors.amberAccent,
+                  color: AppColors.goldLight,
                   fontFamily: 'monospace',
                   fontWeight: FontWeight.w900,
                   fontSize: 22,
                   letterSpacing: 1.5,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Container(
                 width: 8,
                 height: 8,
                 decoration: const BoxDecoration(
-                  color: Colors.greenAccent,
+                  color: AppColors.successColor,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -1658,22 +1667,22 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
         Text(
           'Trabajando en tiempo real con el servidor • No cierres la ventana',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+            color: Colors.white.withValues(alpha: 0.65),
             fontSize: 11.5,
           ),
           textAlign: TextAlign.center,
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
         // PIPELINE DE 4 FASES (CHECKLIST CON ESTADO)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: const Color(0xFF1E293B).withOpacity(0.8),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.08)),
+            color: AppColors.sidebarMid,
+            borderRadius: AppRadii.heroRadius,
+            border: Border.all(color: AppColors.sidebarBorder),
           ),
           child: Column(
             children: [
@@ -1682,19 +1691,19 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
                 title: 'Fase 1: Conexión Segura con Portal PNP',
                 desc: 'Handshake y verificación de disponibilidad de servicios',
               ),
-              const Divider(color: Colors.white12, height: 16),
+              const Divider(color: AppColors.sidebarDivider, height: 16),
               _buildPhaseItem(
                 phaseIndex: 1,
                 title: 'Fase 2: Conciliación de Personas Ubicadas',
                 desc: 'Cotejo de 60 ubicados PNP y actualización de expedientes',
               ),
-              const Divider(color: Colors.white12, height: 16),
+              const Divider(color: AppColors.sidebarDivider, height: 16),
               _buildPhaseItem(
                 phaseIndex: 2,
                 title: 'Fase 3: Búsqueda de Nuevas Alertas',
                 desc: 'Escaneo de menores y adultos reportados recientemente',
               ),
-              const Divider(color: Colors.white12, height: 16),
+              const Divider(color: AppColors.sidebarDivider, height: 16),
               _buildPhaseItem(
                 phaseIndex: 3,
                 title: 'Fase 4: Certificación & Bitácora Inmutable',
@@ -1704,17 +1713,17 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.md),
 
         // CONSOLA TERMINAL TELEMETRÍA EN VIVO
         Container(
           width: double.infinity,
           height: 80,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: const Color(0xFF080D1A),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.cyanAccent.withOpacity(0.2)),
+            color: AppColors.obsidianNavy,
+            borderRadius: AppRadii.tileRadius,
+            border: Border.all(color: AppColors.sidebarBorder),
           ),
           child: ListView.builder(
             controller: _scrollController,
@@ -1725,7 +1734,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
                 child: Text(
                   _bitacoraLogs[index],
                   style: const TextStyle(
-                    color: Color(0xFF00F5D4),
+                    color: AppColors.goldLight,
                     fontFamily: 'monospace',
                     fontSize: 11,
                     height: 1.3,
@@ -1754,7 +1763,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
       iconWidget = Container(
         padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(
-          color: Color(0xFF10B981),
+          color: AppColors.successColor,
           shape: BoxShape.circle,
         ),
         child: const Icon(Icons.check, color: Colors.white, size: 13),
@@ -1766,10 +1775,10 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
         height: 18,
         child: CircularProgressIndicator(
           strokeWidth: 2.2,
-          valueColor: AlwaysStoppedAnimation<Color>(Colors.cyanAccent),
+          valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldLight),
         ),
       );
-      textColor = Colors.cyanAccent;
+      textColor = AppColors.goldLight;
     } else {
       iconWidget = Container(
         width: 18,
@@ -1779,7 +1788,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           border: Border.all(color: Colors.white24, width: 1.5),
         ),
       );
-      textColor = Colors.white38;
+      textColor = AppColors.sidebarMutedFg;
     }
 
     return Row(
@@ -1789,7 +1798,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           padding: const EdgeInsets.only(top: 2),
           child: iconWidget,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1806,7 +1815,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
               Text(
                 desc,
                 style: TextStyle(
-                  color: isCompleted ? Colors.white60 : Colors.white30,
+                  color: isCompleted ? AppColors.sidebarItemFg : AppColors.sidebarMutedFg,
                   fontSize: 11,
                 ),
               ),
@@ -1831,28 +1840,29 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           height: 80,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF10B981).withOpacity(0.2),
-            border: Border.all(color: const Color(0xFF10B981), width: 2.5),
+            color: AppColors.successColor.withValues(alpha: 0.18),
+            border: Border.all(color: AppColors.successColor, width: 2.5),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF10B981).withOpacity(0.5),
-                blurRadius: 25,
-                spreadRadius: 4,
+                color: AppColors.successColor.withValues(alpha: 0.35),
+                blurRadius: 24,
+                spreadRadius: 3,
               ),
             ],
           ),
           child: const Center(
-            child: Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 48),
+            child: Icon(Icons.verified_rounded, color: AppColors.successColor, size: 48),
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
         const Text(
           '¡SINCRONIZACIÓN EXITOSA!',
           style: TextStyle(
+            fontFamily: AppTheme.displayFontFamily,
             color: Colors.white,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             fontSize: 20,
             letterSpacing: 0.5,
           ),
@@ -1861,14 +1871,14 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
         Text(
           'La base de datos fue actualizada y certificada en $_tiempoTexto contra el portal oficial de la Policía Nacional del Perú.',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.8),
+            color: Colors.white.withValues(alpha: 0.8),
             fontSize: 13,
             height: 1.4,
           ),
           textAlign: TextAlign.center,
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.lg),
 
         // Grilla de 4 KPIs Resultados
         Row(
@@ -1878,68 +1888,68 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
                 label: 'Desaparecidos a Ubicados',
                 val: '$_transicionados',
                 sub: 'Actualizados en App',
-                color: const Color(0xFF10B981),
+                color: AppColors.successColor,
                 icon: Icons.how_to_reg_rounded,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _buildResultKpiCard(
                 label: 'Casos Nuevos',
                 val: '+$_casosNuevos',
                 sub: 'Base al día',
-                color: const Color(0xFF06B6D4),
+                color: AppColors.kpiSteelBlue,
                 icon: Icons.person_add_alt_1_rounded,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
               child: _buildResultKpiCard(
-                label: 'Ubicados Oficiales PNP',
+                label: 'Ubicados en Portal',
                 val: '$_totalUbicadosPortal',
-                sub: 'En portal PNP',
-                color: const Color(0xFF8B5CF6),
+                sub: 'Fuente pública de referencia',
+                color: AppColors.kpiMutedPurple,
                 icon: Icons.policy_rounded,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: _buildResultKpiCard(
                 label: 'Tiempo de Ejecución',
                 val: '${_duracionFinal}s',
                 sub: 'Ciclo completo',
-                color: Colors.amberAccent,
+                color: AppColors.goldLight,
                 icon: Icons.speed_rounded,
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.lg),
 
         // Badge de Certificación
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           decoration: BoxDecoration(
-            color: const Color(0xFF10B981).withOpacity(0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF10B981).withOpacity(0.35)),
+            color: AppColors.successColor.withValues(alpha: 0.12),
+            borderRadius: AppRadii.tileRadius,
+            border: Border.all(color: AppColors.successColor.withValues(alpha: 0.35)),
           ),
-          child: Row(
+          child: const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.lock_clock_rounded, color: Color(0xFF10B981), size: 16),
-              const SizedBox(width: 8),
+              Icon(Icons.lock_clock_rounded, color: AppColors.successColor, size: 16),
+              SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
                   'AUDITORÍA REGISTRADA EN VIVO EN FIRESTORE',
-                  style: const TextStyle(
-                    color: Color(0xFF10B981),
+                  style: TextStyle(
+                    color: AppColors.successColor,
                     fontWeight: FontWeight.w900,
                     fontSize: 11,
                     letterSpacing: 0.6,
@@ -1951,30 +1961,16 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.lg),
 
         // Botón Final
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.check_rounded, color: Colors.black87, size: 22),
-            label: const Text(
-              'ENTENDIDO • VER EN BITÁCORA',
-              style: TextStyle(
-                color: Colors.black87,
-                fontWeight: FontWeight.w900,
-                fontSize: 14.5,
-                letterSpacing: 0.6,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00F5D4),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 4,
-              shadowColor: const Color(0xFF00F5D4).withOpacity(0.4),
-            ),
+            icon: const Icon(Icons.check_rounded, size: 22),
+            label: const Text('ENTENDIDO • VER EN BITÁCORA'),
+            style: AppButtonStyles.goldButtonStyle,
           ),
         ),
       ],
@@ -1989,11 +1985,11 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
     required IconData icon,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.35)),
+        color: AppColors.sidebarMid,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2006,7 +2002,7 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
+                    color: Colors.white.withValues(alpha: 0.75),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2019,15 +2015,17 @@ class _PnpSyncProgressDialogState extends State<PnpSyncProgressDialog> with Tick
           Text(
             val,
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: color,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               fontSize: 22,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           Text(
             sub,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.4),
+            style: const TextStyle(
+              color: AppColors.sidebarMutedFg,
               fontSize: 10,
             ),
           ),
@@ -2053,7 +2051,7 @@ class _RadarScannerPainter extends CustomPainter {
 
     // Círculos concéntricos
     final circlePaint = Paint()
-      ..color = color.withOpacity(0.18)
+      ..color = color.withValues(alpha: 0.18)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
@@ -2068,8 +2066,8 @@ class _RadarScannerPainter extends CustomPainter {
         startAngle: 0.0,
         endAngle: math.pi * 0.7,
         colors: [
-          color.withOpacity(0.0),
-          color.withOpacity(0.35),
+          color.withValues(alpha: 0.0),
+          color.withValues(alpha: 0.35),
         ],
         transform: GradientRotation(sweepAngle - math.pi * 0.7),
       ).createShader(Rect.fromCircle(center: center, radius: radius));
@@ -2078,7 +2076,7 @@ class _RadarScannerPainter extends CustomPainter {
 
     // Ejes en cruz
     final crossPaint = Paint()
-      ..color = color.withOpacity(0.25)
+      ..color = color.withValues(alpha: 0.25)
       ..strokeWidth = 1.0;
     canvas.drawLine(Offset(center.dx - radius, center.dy), Offset(center.dx + radius, center.dy), crossPaint);
     canvas.drawLine(Offset(center.dx, center.dy - radius), Offset(center.dx, center.dy + radius), crossPaint);

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'dart:ui';
 import 'package:intl/intl.dart';
+import '../../../common/styles/styles.dart';
+import '../../../services/account_deletion_service.dart';
 
 class PoliceProfileScreen extends StatefulWidget {
   const PoliceProfileScreen({super.key});
@@ -151,6 +152,7 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -160,41 +162,26 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0D1B2A),
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0D1B2A), Color(0xFF1B263B), Color(0xFF415A77)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: [0.0, 0.6, 1.0],
+        backgroundColor: sem.canvasBg,
+        body: Column(
+          children: [
+            _buildCustomAppBar(),
+            Expanded(
+              child: isLoading
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(sem.actionPrimary),
+                      ),
+                    )
+                  : FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: SlideTransition(
+                        position: _slideAnimation,
+                        child: _buildContent(),
+                      ),
+                    ),
             ),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildCustomAppBar(),
-                Expanded(
-                  child:
-                      isLoading
-                          ? const Center(
-                            child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
-                            ),
-                          )
-                          : FadeTransition(
-                            opacity: _fadeAnimation,
-                            child: SlideTransition(
-                              position: _slideAnimation,
-                              child: _buildContent(),
-                            ),
-                          ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
     );
@@ -202,196 +189,211 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
 
   Widget _buildCustomAppBar() {
     return Container(
-      padding: const EdgeInsets.all(20),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF415A77), Color(0xFF778DA9)],
-                ),
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 5),
+      decoration: const BoxDecoration(
+        gradient: AppColors.policeHeroGradient,
+        border: Border(
+          bottom: BorderSide(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              InkWell(
+                onTap: () => Navigator.of(context).maybePop(),
+                borderRadius: AppRadii.inputRadius,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: AppRadii.inputRadius,
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                   ),
-                ],
-              ),
-              child: const FaIcon(
-                FontAwesomeIcons.arrowLeft,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-          const SizedBox(width: 15),
-          const Expanded(
-            child: Text(
-              'MI PERFIL POLICIAL',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.5,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1B998B), Color(0xFF2D5016)],
-              ),
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
+                  child: const FaIcon(
+                    FontAwesomeIcons.arrowLeft,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                 ),
-              ],
-            ),
-            child: FaIcon(
-              userProfile?['admin'] == true
-                  ? FontAwesomeIcons.userShield
-                  : FontAwesomeIcons.userTie,
-              color: Colors.white,
-              size: 20,
-            ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
+                child: Text(
+                  'MI PERFIL POLICIAL',
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.goldLight.withValues(alpha: 0.16),
+                  borderRadius: AppRadii.inputRadius,
+                  border: Border.all(color: AppColors.goldSoftBorder),
+                ),
+                child: FaIcon(
+                  userProfile?['admin'] == true
+                      ? FontAwesomeIcons.userShield
+                      : FontAwesomeIcons.userTie,
+                  color: AppColors.goldLight,
+                  size: 18,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildContent() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          _buildProfileHeader(),
-          const SizedBox(height: 30),
-          _buildPersonalInfoCard(),
-          const SizedBox(height: 20),
-          _buildProfessionalInfoCard(),
-          const SizedBox(height: 30),
-        ],
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: Column(
+            children: [
+              _buildProfileHeader(),
+              const SizedBox(height: AppSpacing.xl),
+              _buildPersonalInfoCard(),
+              const SizedBox(height: AppSpacing.lg),
+              _buildProfessionalInfoCard(),
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => AccountDeletionService.confirmAndDeleteAccount(
+                    context,
+                    isPoliceAccount: true,
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, color: AppColors.errorColor),
+                  label: const Text(
+                    'Eliminar mi cuenta y datos locales',
+                    style: TextStyle(
+                      color: AppColors.errorColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: BorderSide(color: AppColors.errorColor.withValues(alpha: 0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildProfileHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isAdmin = userProfile?['admin'] == true;
     return Container(
-      padding: const EdgeInsets.all(30),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors:
-              userProfile?['admin'] == true
-                  ? [const Color(0xFFFF6B35), const Color(0xFFE63946)]
-                  : [const Color(0xFF1B998B), const Color(0xFF2D5016)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(
+          color: isAdmin ? AppColors.goldLight : AppColors.goldSoftBorder,
+          width: isAdmin ? 1.5 : AppBorders.hairline,
         ),
-        borderRadius: BorderRadius.circular(25),
-        boxShadow: [
-          BoxShadow(
-            color: (userProfile?['admin'] == true
-                    ? const Color(0xFFFF6B35)
-                    : const Color(0xFF1B998B))
-                .withOpacity(0.3),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Column(
         children: [
           Container(
-            width: 100,
-            height: 100,
+            width: 96,
+            height: 96,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(50),
+              color: AppColors.goldLight.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withOpacity(0.3),
-                width: 3,
+                color: AppColors.goldLight,
+                width: 2.5,
               ),
             ),
             child: CircleAvatar(
-              radius: 47,
+              radius: 44,
               backgroundColor: Colors.transparent,
               child: FaIcon(
-                userProfile?['admin'] == true
-                    ? FontAwesomeIcons.userShield
-                    : FontAwesomeIcons.userTie,
-                color: Colors.white,
-                size: 40,
+                isAdmin ? FontAwesomeIcons.userShield : FontAwesomeIcons.userTie,
+                color: AppColors.goldLight,
+                size: 38,
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
           Text(
             _getFullName().isNotEmpty ? _getFullName() : 'Usuario Policial',
             style: const TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             userProfile?['rango'] ?? 'Oficial de Policía',
             style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
+              color: AppColors.sidebarItemFg,
+              fontSize: 15,
               fontWeight: FontWeight.w500,
             ),
             textAlign: TextAlign.center,
           ),
-          if (userProfile?['admin'] == true) ...[
-            const SizedBox(height: 8),
+          if (isAdmin) ...[
+            const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xxs),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(
-                  color: Colors.red.withOpacity(0.5),
-                  width: 1,
-                ),
+                color: AppColors.goldLight,
+                borderRadius: AppRadii.pillRadius,
               ),
               child: const Text(
                 'ADMINISTRADOR',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.0,
+                  color: AppColors.sidebarTop,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 15),
+          const SizedBox(height: AppSpacing.md),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: AppRadii.pillRadius,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
             ),
             child: Text(
               'CIP: ${userProfile?['numero_cip'] ?? 'No especificado'}',
               style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.0,
+                color: AppColors.goldLight,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
               ),
             ),
           ),
@@ -404,9 +406,7 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
     return _buildGlassCard(
       title: 'INFORMACIÓN PERSONAL',
       icon: FontAwesomeIcons.idCard,
-      gradient: const LinearGradient(
-        colors: [Color(0xFF457B9D), Color(0xFF1D3557)],
-      ),
+      accentColor: AppColors.kpiSteelBlue,
       child: Column(
         children: [
           _buildInfoRow('Nombre', userProfile?['nombre'] ?? 'No especificado'),
@@ -435,9 +435,7 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
     return _buildGlassCard(
       title: 'INFORMACIÓN PROFESIONAL',
       icon: FontAwesomeIcons.shield,
-      gradient: const LinearGradient(
-        colors: [Color(0xFF8E44AD), Color(0xFF6A4C93)],
-      ),
+      accentColor: AppColors.kpiMutedPurple,
       child: Column(
         children: [
           _buildInfoRow('Rango', userProfile?['rango'] ?? 'No especificado'),
@@ -461,85 +459,61 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
   Widget _buildGlassCard({
     required String title,
     required IconData icon,
-    required Gradient gradient,
+    required Color accentColor,
     required Widget child,
   }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient:
-                  gradient.colors.isNotEmpty
-                      ? LinearGradient(
-                        colors:
-                            gradient.colors
-                                .map((c) => c.withOpacity(0.2))
-                                .toList(),
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                      : null,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.white.withOpacity(0.2),
-                width: 1,
-              ),
-            ),
-            padding: const EdgeInsets.all(25),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        gradient: gradient,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: FaIcon(icon, color: Colors.white, size: 20),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: AppRadii.tileRadius,
                 ),
-                const SizedBox(height: 20),
-                child,
-              ],
-            ),
+                child: FaIcon(icon, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: sem.textPrimary,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          Divider(color: sem.borderHairline),
+          const SizedBox(height: AppSpacing.sm),
+          child,
+        ],
       ),
     );
   }
 
   Widget _buildInfoRow(String label, String value) {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -548,20 +522,20 @@ class _PoliceProfileScreenState extends State<PoliceProfileScreen>
             child: Text(
               label,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.8),
-                fontSize: 14,
+                color: sem.textSecondary,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          const Text(': ', style: TextStyle(color: Colors.white, fontSize: 14)),
+          Text(': ', style: TextStyle(color: sem.textSecondary, fontSize: 13.5)),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+              style: TextStyle(
+                color: sem.textPrimary,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

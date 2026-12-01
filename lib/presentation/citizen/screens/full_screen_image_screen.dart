@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 import '../../common_widgets/app_cached_image.dart';
 
 class FullScreenImageScreen extends StatefulWidget {
@@ -139,7 +141,7 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
       child: Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
-          backgroundColor: Colors.black.withOpacity(0.85),
+          backgroundColor: Colors.black.withValues(alpha: 0.85),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(Icons.close, color: Colors.white, size: 24),
@@ -195,7 +197,7 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
         },
       ),
       bottomNavigationBar: Container(
-        color: Colors.black.withOpacity(0.85),
+        color: Colors.black.withValues(alpha: 0.85),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
         child: SafeArea(
           child: Column(
@@ -281,13 +283,19 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
 }
 
   Widget _buildImage() {
-    return AppCachedImage(
-      key: _imageKey,
-      imageUrl: _currentUrl,
-      fallbackImageUrl: widget.fallbackImageUrl,
-      fit: BoxFit.contain,
-      memCacheWidth: 2000,
-      memCacheHeight: 3000,
+    final screenSize = MediaQuery.sizeOf(context);
+    return SizedBox(
+      width: screenSize.width,
+      height: screenSize.height * 0.78,
+      child: AppCachedImage(
+        key: _imageKey,
+        imageUrl: _currentUrl,
+        fallbackImageUrl: widget.fallbackImageUrl,
+        width: screenSize.width,
+        height: screenSize.height * 0.78,
+        fit: BoxFit.contain,
+        memCacheWidth: 2000,
+        memCacheHeight: 3000,
       placeholder: const SizedBox(
         width: 180,
         height: 180,
@@ -301,7 +309,7 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
               ),
               SizedBox(height: 12),
               Text(
-                'Cargando imagen oficial...',
+                'Cargando imagen...',
                 style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ],
@@ -361,11 +369,14 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
                         });
                       },
                       icon: const Icon(Icons.description_rounded, size: 18, color: Colors.white),
-                      label: const Text('Ver Nota PNP', style: TextStyle(color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1D4ED8),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      label: const Text('Ver Ficha', style: TextStyle(color: Colors.white)),
+                      style: AppButtonStyles.primaryButtonStyle.copyWith(
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+                        ),
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(borderRadius: AppRadii.pillRadius),
+                        ),
                       ),
                     ),
                   ],
@@ -374,6 +385,7 @@ class _FullScreenImageScreenState extends State<FullScreenImageScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }

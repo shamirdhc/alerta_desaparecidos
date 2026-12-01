@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:alerta_desaparecidos/domain/entities/desaparecido.dart';
 import 'package:alerta_desaparecidos/domain/use_cases/obtener_desaparecidos_use_case.dart';
 import 'package:alerta_desaparecidos/common/state_enum.dart';
+import 'package:alerta_desaparecidos/common/utils/phonetic_search_helper.dart';
 import 'package:alerta_desaparecidos/domain/enums.dart';
 
 class ViewFoundViewModel extends ChangeNotifier {
@@ -171,26 +172,6 @@ class ViewFoundViewModel extends ChangeNotifier {
     );
   }
 
-  List<Desaparecido> _filterLocally(List<Desaparecido> data, String? query) {
-    final trimmedQuery = query?.trim();
-
-    if (trimmedQuery == null || trimmedQuery.isEmpty) {
-      return data;
-    }
-
-    final upperQuery = trimmedQuery.toUpperCase();
-
-    return data.where((d) {
-      final String nombresProcessed = d.nombres.trim().toUpperCase();
-      final String apellidosProcessed = d.apellidos.trim().toUpperCase();
-      final String dniProcessed = (d.dni ?? '').trim();
-      final String fullNameProcessed = '$nombresProcessed $apellidosProcessed'.trim();
-
-      if (fullNameProcessed.isEmpty && upperQuery.isNotEmpty) {
-        return false;
-      }
-
-      return fullNameProcessed.contains(upperQuery) || dniProcessed.contains(upperQuery);
-    }).toList();
-  }
+  List<Desaparecido> _filterLocally(List<Desaparecido> data, String? query) =>
+      PhoneticSearchHelper.filterDesaparecidos(data, query);
 }

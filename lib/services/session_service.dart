@@ -3,8 +3,55 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../core/utils/app_logger.dart';
+/// ============================================================================
+/// 🔐 SESSION SERVICE: GESTOR CENTRAL DE SESIÓN Y PERSISTENCIA OFFLINE-FIRST
+/// ============================================================================
+/// Este servicio es el núcleo de la gestión de identidades en la aplicación.
+/// Funcionalidades Principales:
+/// 1. Persistencia Local (SharedPreferences): Guarda rol ('police' | 'citizen'), datos personales,
+///    número telefónico, y ubicación geográfica de alerta para acceso instantáneo sin internet.
+/// 2. Integración con Firebase Auth: Sincroniza tokens y estado de sesión entre la nube y el dispositivo.
+/// 3. Resiliencia Multiplataforma: Configura niveles de persistencia (LOCAL y SESSION) para Web, iOS (Safari)
+///    y Android.
+/// 4. Control de Onboarding: Recuerda si el ciudadano ya configuró su perfil inicial para evitar
+///    solicitudes repetitivas en cada apertura.
 class SessionService {
+  static const String _superAdminEmail = 'shamirdhc2022@gmail.com';
   static User? pendingRedirectUser;
+
+  /// Verifica si un correo coincide con la cuenta matriz superadmin (transición mientras propagan Custom Claims)
+  static bool isKnownSuperAdminEmail(String? email) =>
+      (email ?? '').trim().toLowerCase() == _superAdminEmail;
+
+  /// Valida rol SuperAdmin verificando Custom Claims de Firebase Auth primero y respaldo controlado
+  static Future<bool> isSuperAdminUser(User? user) async {
+    if (user == null) return false;
+    try {
+      final tokenResult = await user.getIdTokenResult();
+      final claims = tokenResult.claims;
+      if (claims != null &&
+          (claims['rol'] == 'superadmin' || claims['superadmin'] == true)) {
+        return true;
+      }
+    } catch (_) {}
+    return isKnownSuperAdminEmail(user.email);
+  }
+
+  /// Garantiza sesión autenticada en Firebase Auth (anónima si aún no existe) antes de operaciones Firestore
+  static Future<User?> ensureFirebaseAuth({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final current = FirebaseAuth.instance.currentUser;
+    if (current != null) return current;
+    try {
+      final cred = await FirebaseAuth.instance.signInAnonymously().timeout(timeout);
+      return cred.user;
+    } catch (e) {
+      debugPrint('⚠️ [AUTH] No se pudo iniciar sesión anónima silenciosa: $e');
+      return null;
+    }
+  }
   static const String _userRoleKey = 'userRole';
   static const String _userIdKey = 'userId';
   static const String _phoneNumberKey = 'phoneNumber';
@@ -24,11 +71,11 @@ class SessionService {
       if (kIsWeb) {
         try {
           await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
-          print('✅ [AUTH] Persistencia de Firebase configurada para Web (LOCAL)');
+          AppLogger.debug('SessionService', '✅ [AUTH] Persistencia de Firebase configurada para Web (LOCAL)');
         } catch (_) {
           try {
             await FirebaseAuth.instance.setPersistence(Persistence.SESSION);
-            print('ℹ️ [AUTH] Fallback de persistencia configurado (SESSION) para Safari Privado');
+            AppLogger.debug('SessionService', 'ℹ️ [AUTH] Fallback de persistencia configurado (SESSION) para Safari Privado');
           } catch (_) {}
         }
         try {
@@ -36,23 +83,23 @@ class SessionService {
           if (redirectCred.user != null) {
             pendingRedirectUser = redirectCred.user;
             final u = redirectCred.user!;
-            final isSuper = (u.email ?? '').trim().toLowerCase() == 'shamirdhc2022@gmail.com';
+            final isSuper = isKnownSuperAdminEmail(u.email);
             final prefs = await SharedPreferences.getInstance();
             final existingRole = prefs.getString(_userRoleKey);
             final roleToSet = isSuper ? 'police' : (existingRole ?? 'citizen');
             await prefs.setString(_userRoleKey, roleToSet);
             await prefs.setString(_userIdKey, u.uid);
             await prefs.setBool(_sessionValidKey, true);
-            print('✅ [AUTH iOS/Web] Usuario recuperado de getRedirectResult: ${u.uid} ($roleToSet)');
+            AppLogger.debug('SessionService', '✅ [AUTH iOS/Web] Usuario recuperado de getRedirectResult: ${u.uid} ($roleToSet)');
           }
         } catch (e) {
           debugPrint('[AUTH Web Redirect Result] $e');
         }
       } else {
-        print('✅ [AUTH] Persistencia de Firebase activa por defecto en móvil');
+        AppLogger.debug('SessionService', '✅ [AUTH] Persistencia de Firebase activa por defecto en móvil');
       }
     } catch (e) {
-      print('❌ [AUTH] Error configurando persistencia: $e');
+      AppLogger.error('SessionService', '❌ [AUTH] Error configurando persistencia: $e');
     }
   }
 
@@ -79,7 +126,7 @@ class SessionService {
         try {
           firebaseToken = await currentUser.getIdToken();
         } catch (e) {
-          print('⚠️ [AUTH] No se pudo obtener token: $e');
+          AppLogger.warn('SessionService', '⚠️ [AUTH] No se pudo obtener token: $e');
         }
       }
 
@@ -121,7 +168,7 @@ class SessionService {
         ],
       ]);
       
-      print('✅ [AUTH] Sesión guardada exitosamente con perfil completo (rol: $userRole)');
+      AppLogger.debug('SessionService', '✅ [AUTH] Sesión guardada exitosamente con perfil completo (rol: $userRole)');
     } catch (e) {
       throw Exception('Error al guardar sesión: $e');
     }
@@ -145,8 +192,7 @@ class SessionService {
       // 2. Revisar si hay un usuario autenticado en Firebase Auth (Google, correo, policía - NO anónimo)
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null && !currentUser.isAnonymous) {
-        final email = (currentUser.email ?? '').trim().toLowerCase();
-        final isSuperadmin = email == 'shamirdhc2022@gmail.com';
+        final isSuperadmin = isKnownSuperAdminEmail(currentUser.email);
 
         if (isSuperadmin) {
           await prefs.setString(_userRoleKey, 'police');
@@ -228,7 +274,7 @@ class SessionService {
           prefs.setBool('is_spectator_mode', false),
         ]);
 
-        print('⭐ [MIGRATION] Usuario existente de Firebase Auth migrado con éxito: ${currentUser.uid}');
+        AppLogger.debug('SessionService', '⭐ [MIGRATION] Usuario existente de Firebase Auth migrado con éxito: ${currentUser.uid}');
         return 'citizen';
       }
 
@@ -258,14 +304,14 @@ class SessionService {
           }
         } catch (_) {}
 
-        print('⭐ [MIGRATION] Usuario con datos previos en SharedPreferences migrado: $savedName');
+        AppLogger.debug('SessionService', '⭐ [MIGRATION] Usuario con datos previos en SharedPreferences migrado: $savedName');
         return cachedRole ?? 'citizen';
       }
 
       // Si es un usuario nuevo (o solo tenía espectador sin datos reales), retorna null
       return null;
     } catch (e) {
-      print('⚠️ [MIGRATION] Aviso durante migración: $e');
+      AppLogger.warn('SessionService', '⚠️ [MIGRATION] Aviso durante migración: $e');
       return null;
     }
   }
@@ -293,13 +339,13 @@ class SessionService {
       
       if (currentUser == null && session != null) {
         // Intentar re-autenticar usando el número de teléfono guardado
-        print('🔄 [AUTH] Intentando re-autenticación silenciosa');
+        AppLogger.debug('SessionService', '🔄 [AUTH] Intentando re-autenticación silenciosa');
         return await _attemptSilentReauth(session);
       }
       
       return false;
     } catch (e) {
-      print('❌ [AUTH] Error verificando autenticación: $e');
+      AppLogger.error('SessionService', '❌ [AUTH] Error verificando autenticación: $e');
       return false;
     }
   }
@@ -320,17 +366,17 @@ class SessionService {
           );
           
           if (isValid) {
-            print('✅ [AUTH] Re-autenticación silenciosa exitosa');
+            AppLogger.debug('SessionService', '✅ [AUTH] Re-autenticación silenciosa exitosa');
             return true;
           }
         } catch (e) {
-          print('❌ [AUTH] Token inválido: $e');
+          AppLogger.error('SessionService', '❌ [AUTH] Token inválido: $e');
         }
       }
       
       return false;
     } catch (e) {
-      print('❌ [AUTH] Error en re-autenticación silenciosa: $e');
+      AppLogger.error('SessionService', '❌ [AUTH] Error en re-autenticación silenciosa: $e');
       return false;
     }
   }
@@ -372,7 +418,7 @@ class SessionService {
       }
 
       String? resolvedRole = userRole;
-      if (resolvedRole != 'citizen' && currentUser != null && (currentUser.email ?? '').trim().toLowerCase() == 'shamirdhc2022@gmail.com') {
+      if (resolvedRole != 'citizen' && currentUser != null && isKnownSuperAdminEmail(currentUser.email)) {
         resolvedRole = 'police';
       }
 
@@ -422,9 +468,9 @@ class SessionService {
         prefs.setBool('is_superadmin', false),
       ]);
 
-      print('✅ [AUTH] Sesión limpiada exitosamente');
+      AppLogger.debug('SessionService', '✅ [AUTH] Sesión limpiada exitosamente');
     } catch (e) {
-      print('❌ [AUTH] Error al limpiar sesión: $e');
+      AppLogger.error('SessionService', '❌ [AUTH] Error al limpiar sesión: $e');
       throw Exception('Error al limpiar sesión: $e');
     }
   }
@@ -452,7 +498,7 @@ class SessionService {
             await prefs.setString(_firebaseTokenKey, token);
           }
         } catch (e) {
-          print('⚠️ [AUTH] No se pudo actualizar token: $e');
+          AppLogger.warn('SessionService', '⚠️ [AUTH] No se pudo actualizar token: $e');
         }
       }
     } catch (e) {
@@ -486,7 +532,7 @@ class SessionService {
 
       return true;
     } catch (e) {
-      print('❌ [AUTH] Error validando usuario en base de datos: $e');
+      AppLogger.error('SessionService', '❌ [AUTH] Error validando usuario en base de datos: $e');
       return false;
     }
   }
@@ -522,7 +568,7 @@ class SessionService {
             }, SetOptions(merge: true));
       }
     } catch (e) {
-      print('⚠️ [DISCLAIMER] Error guardando aceptación legal: $e');
+      AppLogger.error('SessionService', '⚠️ [DISCLAIMER] Error guardando aceptación legal: $e');
     }
   }
 }

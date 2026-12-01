@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 import '../../../domain/entities/policia.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 class PoliciaCard extends StatelessWidget {
   final Policia policia;
@@ -16,53 +20,48 @@ class PoliciaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final sem = context.semantic;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return SintrapTexturedCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      borderRadius: AppRadii.heroRadius,
+      showCrownStripe: false,
       child: Column(
         children: [
-          // Header con información principal
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: policia.admin
-                    ? [const Color(0xFFD97706), const Color(0xFFF59E0B)]
-                    : [const Color(0xFF003366), const Color(0xFF0284C7)],
+              gradient: policia.admin
+                  ? AppColors.policeHeroGradient
+                  : const LinearGradient(
+                      colors: [AppColors.sidebarTop, AppColors.kpiSteelBlue],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadii.hero - 1),
               ),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(15),
-                topRight: Radius.circular(15),
+              border: Border(
+                bottom: BorderSide(
+                  color: policia.admin
+                      ? sem.goldAccent.withValues(alpha: 0.65)
+                      : Colors.white.withValues(alpha: 0.12),
+                  width: policia.admin ? AppBorders.kpiTopStripe : AppBorders.hairline,
+                ),
               ),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 26,
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: sem.goldAccent.withValues(alpha: 0.2),
                   child: Text(
                     '${policia.nombre.isNotEmpty ? policia.nombre[0] : 'P'}${policia.apellido.isNotEmpty ? policia.apellido[0] : 'N'}',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      color: AppColors.sidebarActiveFg,
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -74,9 +73,10 @@ class PoliciaCard extends StatelessWidget {
                       Text(
                         policia.nombreCompleto,
                         style: const TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
                           color: Colors.white,
                           fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -84,12 +84,12 @@ class PoliciaCard extends StatelessWidget {
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
+                              horizontal: AppSpacing.xs,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(10),
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: AppRadii.badgeRadius,
                             ),
                             child: Text(
                               policia.rango,
@@ -104,19 +104,19 @@ class PoliciaCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
+                                horizontal: AppSpacing.xs,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
+                                color: sem.goldAccent,
+                                borderRadius: AppRadii.badgeRadius,
                               ),
                               child: const Text(
                                 'ADMIN',
                                 style: TextStyle(
-                                  color: Color(0xFFD97706),
+                                  color: AppColors.primaryDark,
                                   fontSize: 10,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
@@ -128,9 +128,10 @@ class PoliciaCard extends StatelessWidget {
                 ),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, color: Colors.white),
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  color: sem.surfaceCard,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.tileRadius,
+                    side: BorderSide(color: sem.borderHairline),
                   ),
                   onSelected: (value) {
                     switch (value) {
@@ -147,30 +148,25 @@ class PoliciaCard extends StatelessWidget {
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit,
-                              size: 18,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A)),
-                          const SizedBox(width: 8),
+                          Icon(Icons.edit, size: 18, color: sem.textPrimary),
+                          const SizedBox(width: AppSpacing.xs),
                           Text(
                             'Editar',
-                            style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                            ),
+                            style: TextStyle(color: sem.textPrimary),
                           ),
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete, size: 18, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text('Eliminar', style: TextStyle(color: Colors.red)),
+                          Icon(Icons.delete, size: 18, color: sem.emergencyCrimson),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            'Eliminar',
+                            style: TextStyle(color: sem.emergencyCrimson),
+                          ),
                         ],
                       ),
                     ),
@@ -179,30 +175,28 @@ class PoliciaCard extends StatelessWidget {
               ],
             ),
           ),
-
-          // Información detallada
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               children: [
                 _buildInfoRow(Icons.phone, 'Teléfono', policia.telefono,
-                    textSecondary, textPrimary),
-                const SizedBox(height: 8),
+                    sem.textSecondary, sem.textPrimary),
+                const SizedBox(height: AppSpacing.xs),
                 _buildInfoRow(Icons.badge, 'CIP', policia.numeroCip,
-                    textSecondary, textPrimary),
-                const SizedBox(height: 8),
+                    sem.textSecondary, sem.textPrimary),
+                const SizedBox(height: AppSpacing.xs),
                 _buildInfoRow(Icons.location_on, 'Departamento',
-                    policia.departamento, textSecondary, textPrimary),
-                const SizedBox(height: 8),
+                    policia.departamento, sem.textSecondary, sem.textPrimary),
+                const SizedBox(height: AppSpacing.xs),
                 _buildInfoRow(Icons.business, 'Unidad', policia.unidad,
-                    textSecondary, textPrimary),
-                const SizedBox(height: 8),
+                    sem.textSecondary, sem.textPrimary),
+                const SizedBox(height: AppSpacing.xs),
                 _buildInfoRow(
                   Icons.calendar_today,
                   'Registro',
                   DateFormat('dd/MM/yyyy').format(policia.fechaRegistro),
-                  textSecondary,
-                  textPrimary,
+                  sem.textSecondary,
+                  sem.textPrimary,
                 ),
               ],
             ),

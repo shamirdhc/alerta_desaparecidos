@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:intl/intl.dart';
 import '../../common/widgets/branded_loading_dialog.dart';
 import '../../common/widgets/pdf_viewer_modal.dart';
+import '../../../common/styles/styles.dart';
+import '../../../common/styles/app_pdf_fonts.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
+import '../../common_widgets/executive_dashboard_components.dart';
 import 'superadmin_sync_monitor_screen.dart';
 
 /// Pantalla exclusiva para el SuperAdmin para visualizar KPIs de adopción,
@@ -85,9 +88,10 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
   }
 
   Future<void> _generarReportePdf() async {
-    final pdf = pw.Document();
-    final fontTitle = await PdfGoogleFonts.robotoBold();
-    final fontRegular = await PdfGoogleFonts.robotoRegular();
+    final fontBundle = await AppPdfFonts.load();
+    final pdf = pw.Document(theme: fontBundle.themeData);
+    final fontTitle = fontBundle.bold;
+    final fontRegular = fontBundle.regular;
     final nowFormatted = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
 
     pdf.addPage(
@@ -273,226 +277,314 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.obsidianNavy,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.goldLight, size: 20),
             tooltip: 'Volver',
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: const Text('Inteligencia y Métricas SuperAdmin', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bolt_rounded, color: Colors.amberAccent),
-            tooltip: 'Sincronizar Casos Ahora (PNP)',
-            onPressed: () {
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (_) => const PnpSyncProgressDialog(),
-              );
-            },
+          title: const Text(
+            'Inteligencia y Métricas SuperAdmin',
+            style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+              color: Colors.white,
+            ),
           ),
-          IconButton(
-            icon: const Icon(Icons.sync_alt_rounded, color: Colors.cyanAccent),
-            tooltip: 'Centro de Sincronización PNP',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
-              );
-            },
+          backgroundColor: AppColors.sidebarTop,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: AppColors.goldSoftBorder),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white70),
-            tooltip: 'Actualizar Datos',
-            onPressed: _cargarMetricas,
-          ),
-          IconButton(
-            icon: const Icon(Icons.picture_as_pdf, color: Colors.tealAccent),
-            tooltip: 'Exportar / Imprimir PDF',
-            onPressed: _generarReportePdf,
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: BrandedLoadingWidget(message: 'Cargando métricas y análisis de adopción...', size: 62))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Banner de Monitoreo de Sincronización PNP (Acceso Rápido)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
-                      );
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0284C7), Color(0xFF0F172A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.bolt_rounded, color: AppColors.goldLight),
+              tooltip: 'Sincronizar Casos Ahora (PNP)',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => const PnpSyncProgressDialog(),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.sync_alt_rounded, color: AppColors.sidebarItemFg),
+              tooltip: 'Centro de Sincronización PNP',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh, color: AppColors.sidebarItemFg),
+              tooltip: 'Actualizar Datos',
+              onPressed: _cargarMetricas,
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: AppColors.goldLight),
+              tooltip: 'Exportar / Imprimir PDF',
+              onPressed: _generarReportePdf,
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const Center(child: BrandedLoadingWidget(message: 'Cargando métricas y análisis de adopción...', size: 62))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Banner de Monitoreo de Sincronización PNP (Acceso Rápido)
+                    InkWell(
+                      borderRadius: AppRadii.heroRadius,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
+                        );
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          gradient: AppColors.policeHeroGradient,
+                          borderRadius: AppRadii.heroRadius,
+                          border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+                          boxShadow: AppShadows.hero(isDark: true),
                         ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.cyanAccent.withOpacity(0.4), width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.cyanAccent.withOpacity(0.15),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.cyanAccent.withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(12),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              decoration: BoxDecoration(
+                                color: AppColors.goldLight.withValues(alpha: 0.16),
+                                borderRadius: AppRadii.tileRadius,
+                                border: Border.all(color: AppColors.goldSoftBorder),
+                              ),
+                              child: const Icon(Icons.sync_rounded, color: AppColors.goldLight, size: 28),
                             ),
-                            child: const Icon(Icons.sync_rounded, color: Colors.cyanAccent, size: 28),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'Centro de Sincronización PNP',
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF10B981).withOpacity(0.25),
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Flexible(
+                                        child: Text(
+                                          'Centro de Sincronización PNP',
+                                          style: TextStyle(
+                                            fontFamily: AppTheme.displayFontFamily,
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15,
+                                          ),
+                                        ),
                                       ),
-                                      child: const Text('EN VIVO', style: TextStyle(color: Color(0xFF10B981), fontSize: 9.5, fontWeight: FontWeight.w900)),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                const Text(
-                                  'Ver cada actualización: casos nuevos, ubicados, transiciones y salud del motor.',
-                                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    ElevatedButton.icon(
-                                      onPressed: () {
-                                        showDialog(
-                                          context: context,
-                                          barrierDismissible: false,
-                                          builder: (_) => const PnpSyncProgressDialog(),
-                                        );
-                                      },
-                                      icon: const Icon(Icons.bolt_rounded, color: Colors.black87, size: 16),
-                                      label: const Text(
-                                        '⚡ Sincronizar Ahora',
-                                        style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w900, fontSize: 12),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.successColor.withValues(alpha: 0.2),
+                                          borderRadius: BorderRadius.circular(AppRadii.xs),
+                                          border: Border.all(color: AppColors.successColor.withValues(alpha: 0.45)),
+                                        ),
+                                        child: const Text(
+                                          'EN VIVO',
+                                          style: TextStyle(
+                                            color: AppColors.successColor,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
                                       ),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.cyanAccent,
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                        elevation: 0,
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  const Text(
+                                    'Ver cada actualización: casos nuevos, ubicados, transiciones y salud del motor.',
+                                    style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 12),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Row(
+                                    children: [
+                                      ElevatedButton.icon(
+                                        onPressed: () {
+                                          showDialog(
+                                            context: context,
+                                            barrierDismissible: false,
+                                            builder: (_) => const PnpSyncProgressDialog(),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.bolt_rounded, size: 16),
+                                        label: const Text(
+                                          '⚡ Sincronizar Ahora',
+                                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                                        ),
+                                        style: AppButtonStyles.goldButtonStyle.copyWith(
+                                          padding: const WidgetStatePropertyAll(
+                                            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                          ),
+                                          minimumSize: const WidgetStatePropertyAll(Size.zero),
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.cyanAccent, size: 16),
-                        ],
+                            const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.goldLight, size: 16),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
 
                   const SizedBox(height: 16),
 
-                  // Banner de estado
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.cyan.shade900.withOpacity(0.5), Colors.blueGrey.shade900.withOpacity(0.8)],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.cyanAccent.withOpacity(0.3)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.insights, color: Colors.cyanAccent, size: 36),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Centro de Adopción Tecnológica',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                              Text(
-                                'Monitoreo anónimo y silencioso de impacto social en Perú.',
-                                style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12.5),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: _generarReportePdf,
-                          icon: const Icon(Icons.print, size: 16, color: Colors.black87),
-                          label: const Text('Exportar PDF', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.cyanAccent,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Tarjetas de KPIs Principales
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildKpiCard(
-                          title: 'Instalaciones Totales',
-                          value: '$_totalInstalaciones',
-                          icon: Icons.install_mobile,
-                          color: Colors.tealAccent,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildKpiCard(
-                          title: 'Sesiones Activas ($_filtroMes)',
-                          value: '$_totalSesiones',
-                          icon: Icons.touch_app,
-                          color: Colors.amberAccent,
-                        ),
+                  // Banner de estado Ejecutivo SINTRAP-PNP
+                  ExecutiveHeroCard(
+                    eyebrow: 'INTELIGENCIA INSTITUCIONAL',
+                    title: 'Centro de Adopción Tecnológica',
+                    subtitle:
+                        'Monitoreo anónimo de cobertura operativa e impacto ciudadano en el Perú.',
+                    badgeLine: 'Periodo activo: $_filtroMes',
+                    actions: [
+                      ExecutiveHeroAction(
+                        label: 'Exportar PDF',
+                        icon: Icons.picture_as_pdf_rounded,
+                        onTap: _generarReportePdf,
                       ),
                     ],
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // Tarjetas KPI Institucionales SINTRAP-PNP
+                  LayoutBuilder(
+                    builder: (context, kpiConstraints) {
+                      final wide = kpiConstraints.maxWidth >= 700;
+                      final card1 = SintrapKpiCard(
+                        title: 'Instalaciones Totales',
+                        subtitle: 'Dispositivos vinculados al sistema',
+                        value: '$_totalInstalaciones',
+                        icon: Icons.install_mobile_rounded,
+                        color: AppColors.kpiSteelBlue,
+                      );
+                      final card2 = SintrapKpiCard(
+                        title: 'Sesiones Activas ($_filtroMes)',
+                        subtitle: 'Aperturas registradas en el mes',
+                        value: '$_totalSesiones',
+                        icon: Icons.touch_app_rounded,
+                        color: AppColors.kpiBronzeGold,
+                      );
+                      if (wide) {
+                        return Row(
+                          children: [
+                            Expanded(child: card1),
+                            const SizedBox(width: 12),
+                            Expanded(child: card2),
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          card1,
+                          const SizedBox(height: 10),
+                          card2,
+                        ],
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  // Donut Perú + Lectura Ejecutiva en tema oscuro consola SuperAdmin
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      brightness: Brightness.dark,
+                      extensions: const [AppSemanticTheme.dark],
+                    ),
+                    child: Builder(
+                      builder: (darkCtx) {
+                        final totalReg = _regionesUso.values
+                            .fold<int>(0, (acc, v) => acc + v);
+                        final topRegions = _regionesUso.entries.toList()
+                          ..sort((a, b) => b.value.compareTo(a.value));
+                        const palette = [
+                          AppColors.kpiSteelBlue,
+                          AppColors.accentColor,
+                          AppColors.kpiMutedPurple,
+                          AppColors.kpiTerracotta,
+                          AppColors.kpiBronzeGold,
+                        ];
+                        final segments = topRegions
+                            .take(5)
+                            .toList()
+                            .asMap()
+                            .entries
+                            .map(
+                              (entry) => ExecutiveSegment(
+                                label: entry.value.key,
+                                count: entry.value.value,
+                                color: palette[entry.key % palette.length],
+                              ),
+                            )
+                            .toList();
+                        final insight = ExecutiveSummaryHelper.generate(
+                          activos: _totalInstalaciones,
+                          localizados: _totalSesiones,
+                          titleContext: 'Adopción ($_filtroMes)',
+                          breakdown:
+                              _regionesUso.isNotEmpty ? _regionesUso : _modulosUso,
+                        );
+                        return LayoutBuilder(
+                          builder: (_, cons) {
+                            final donut = PeruInteractiveDonutCard(
+                              kicker: 'ADOPCIÓN TERRITORIAL',
+                              total: totalReg > 0 ? totalReg : _totalInstalaciones,
+                              totalCaption: totalReg > 0
+                                  ? 'USUARIOS POR REGIÓN'
+                                  : 'EQUIPOS VINCULADOS',
+                              segments: segments.isNotEmpty
+                                  ? segments
+                                  : [
+                                      ExecutiveSegment(
+                                        label: 'Instalaciones',
+                                        count: _totalInstalaciones,
+                                        color: AppColors.kpiSteelBlue,
+                                      ),
+                                    ],
+                            );
+                            final reading =
+                                ExecutiveReadingCallout(insight: insight);
+                            if (cons.maxWidth >= 820) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(flex: 4, child: donut),
+                                  const SizedBox(width: 14),
+                                  Expanded(flex: 6, child: reading),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [
+                                donut,
+                                const SizedBox(height: 12),
+                                reading,
+                              ],
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
 
                   const SizedBox(height: 24),
@@ -500,20 +592,26 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
                   // Módulos Más Utilizados
                   const Text(
                     'Uso de Módulos y Herramientas',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   if (_modulosUso.isEmpty)
                     Container(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.04),
-                        borderRadius: BorderRadius.circular(14),
+                        color: AppColors.sidebarTop,
+                        borderRadius: AppRadii.cardRadius,
+                        border: Border.all(color: AppColors.sidebarBorder),
                       ),
                       child: const Center(
                         child: Text(
                           'Aún no hay interacciones registradas en este periodo. Los datos se actualizarán en tiempo real a medida que los ciudadanos utilicen las herramientas.',
-                          style: TextStyle(color: Colors.white60, fontSize: 13),
+                          style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 13),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -521,68 +619,97 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
                   else
                     ..._modulosUso.entries.map((entry) => _buildModuleRow(entry.key, entry.value)),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
 
                   // Regiones y Concentración Geográfica
                   const Text(
                     'Acogida por Regiones / Departamentos',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   if (_regionesUso.isEmpty)
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.04),
-                        borderRadius: BorderRadius.circular(10),
+                        color: AppColors.sidebarTop,
+                        borderRadius: AppRadii.inputRadius,
+                        border: Border.all(color: AppColors.sidebarBorder),
                       ),
-                      child: const Text('Sin registros de geolocalización regional aún en este mes.', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
+                      child: const Text(
+                        'Sin registros de geolocalización regional aún en este mes.',
+                        style: TextStyle(color: AppColors.sidebarItemFg, fontSize: 12.5),
+                      ),
                     )
                   else
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
                       children: _regionesUso.entries.map((r) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                           decoration: BoxDecoration(
-                            color: Colors.teal.shade900.withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.tealAccent.withOpacity(0.3)),
+                            color: AppColors.sidebarTop,
+                            borderRadius: AppRadii.badgeRadius,
+                            border: Border.all(color: AppColors.goldSoftBorder),
                           ),
                           child: Text(
                             '${r.key}: ${r.value} usuarios',
-                            style: const TextStyle(color: Colors.tealAccent, fontWeight: FontWeight.w600, fontSize: 12.5),
+                            style: const TextStyle(
+                              color: AppColors.goldLight,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
                           ),
                         );
                       }).toList(),
                     ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
 
                   // Plataformas
                   const Text(
                     'Plataformas de Acceso (Web vs Móvil)',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   Row(
                     children: _plataformas.entries.map((e) {
                       return Expanded(
                         child: Container(
-                          margin: const EdgeInsets.only(right: 10),
-                          padding: const EdgeInsets.all(14),
+                          margin: const EdgeInsets.only(right: AppSpacing.sm),
+                          padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.05),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white.withOpacity(0.1)),
+                            color: AppColors.sidebarTop,
+                            borderRadius: AppRadii.tileRadius,
+                            border: Border.all(color: AppColors.sidebarBorder),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(e.key, style: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold, fontSize: 14)),
-                              const SizedBox(height: 4),
-                              Text('${e.value} equipos', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                              Text(
+                                e.key,
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  color: AppColors.goldLight,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xxs),
+                              Text(
+                                '${e.value} equipos',
+                                style: const TextStyle(color: AppColors.sidebarItemFg, fontSize: 13),
+                              ),
                             ],
                           ),
                         ),
@@ -590,19 +717,24 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
                     }).toList(),
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xl),
 
                   // Últimos Equipos Conectados (Anónimo)
                   const Text(
                     'Últimos Equipos que Instalaron el App',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: _ultimasInstalaciones.take(8).length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
                     itemBuilder: (context, index) {
                       final item = _ultimasInstalaciones[index];
                       final plat = item['platform'] ?? 'Desconocido';
@@ -611,38 +743,61 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
                       final sessions = item['total_sessions'] ?? 1;
 
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.03),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.sidebarTop,
+                          borderRadius: AppRadii.inputRadius,
+                          border: Border.all(color: AppColors.sidebarBorder),
                         ),
                         child: Row(
                           children: [
-                            Icon(plat == 'Web' ? Icons.language : Icons.phone_android, color: Colors.tealAccent, size: 22),
-                            const SizedBox(width: 12),
+                            Icon(
+                              plat == 'Web' ? Icons.language : Icons.phone_android,
+                              color: AppColors.goldLight,
+                              size: 22,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(model, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                                  Text('Región: $depto • $sessions sesión(es)', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 11.5)),
+                                  Text(
+                                    model,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Región: $depto • $sessions sesión(es)',
+                                    style: const TextStyle(color: AppColors.sidebarMutedFg, fontSize: 11.5),
+                                  ),
                                 ],
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
                               decoration: BoxDecoration(
-                                color: Colors.teal.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(6),
+                                color: AppColors.kpiSteelBlue.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(AppRadii.xs),
+                                border: Border.all(color: AppColors.kpiSteelBlue.withValues(alpha: 0.4)),
                               ),
-                              child: Text(plat, style: const TextStyle(color: Colors.tealAccent, fontSize: 11, fontWeight: FontWeight.bold)),
+                              child: Text(
+                                plat,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                       );
                     },
                   ),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
               ),
             ),
@@ -650,44 +805,31 @@ class _SuperAdminAnalyticsScreenState extends State<SuperAdminAnalyticsScreen> {
     );
   }
 
-  Widget _buildKpiCard({required String title, required String value, required IconData icon, required Color color}) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              Icon(icon, color: color, size: 20),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(value, style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
   Widget _buildModuleRow(String moduleName, int count) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.sidebarTop,
+        borderRadius: AppRadii.inputRadius,
+        border: Border.all(color: AppColors.sidebarBorder),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(moduleName, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500)),
-          Text('$count usos', style: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold, fontSize: 13.5)),
+          Text(
+            moduleName,
+            style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500),
+          ),
+          Text(
+            '$count usos',
+            style: const TextStyle(
+              color: AppColors.goldLight,
+              fontWeight: FontWeight.w800,
+              fontSize: 13.5,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );

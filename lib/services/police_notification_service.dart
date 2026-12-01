@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -12,9 +11,12 @@ import '../domain/entities/policia.dart';
 import '../helpers/database_helpers.dart';
 import '../helpers/web_notification_helper.dart';
 import 'session_service.dart';
+import 'fcm_notification_service.dart';
 import 'notification_counter_service.dart';
 import 'notification_history_service.dart';
 
+import '../core/utils/app_logger.dart';
+import '../common/styles/styles.dart';
 class PoliceNotificationService {
   static final PoliceNotificationService _instance = PoliceNotificationService._internal();
   factory PoliceNotificationService() => _instance;
@@ -32,28 +34,28 @@ class PoliceNotificationService {
   // Inicializar el servicio de notificaciones
   Future<void> initialize({Function(String)? onNotificationTapped}) async {
     try {
-      print('🚀 [POLICE-NOTIFICATIONS] Iniciando inicialización del servicio...');
+      AppLogger.debug('PoliceNotificationService', '🚀 [POLICE-NOTIFICATIONS] Iniciando inicialización del servicio...');
       
       // Verificar múltiples veces que el usuario es policía
       final session = await SessionService.getUserSession();
       if (session == null) {
-        print('❌ [POLICE-NOTIFICATIONS] No hay sesión activa');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] No hay sesión activa');
         return;
       }
 
       final userRole = session['userRole'];
       if (userRole != 'police') {
-        print('❌ [POLICE-NOTIFICATIONS] Usuario no es policía: $userRole');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Usuario no es policía: $userRole');
         return;
       }
 
       final userId = session['userId'];
       if (userId == null) {
-        print('❌ [POLICE-NOTIFICATIONS] No hay userId en la sesión');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] No hay userId en la sesión');
         return;
       }
 
-      print('✅ [POLICE-NOTIFICATIONS] Verificación de usuario policía exitosa');
+      AppLogger.debug('PoliceNotificationService', '✅ [POLICE-NOTIFICATIONS] Verificación de usuario policía exitosa');
 
       // Obtener datos del policía desde Firestore
       final policiaDoc = await FirebaseFirestore.instance
@@ -62,29 +64,29 @@ class PoliceNotificationService {
           .get();
 
       if (!policiaDoc.exists) {
-        print('❌ [POLICE-NOTIFICATIONS] Policía no encontrado en Firestore');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Policía no encontrado en Firestore');
         return;
       }
 
       _currentPolicia = Policia.fromMap({...policiaDoc.data()!, 'uid': policiaDoc.id});
-      print('👮 [POLICE-NOTIFICATIONS] Policía cargado: ${_currentPolicia!.nombre} ${_currentPolicia!.apellido}');
-      print('🏢 [POLICE-NOTIFICATIONS] Departamento: ${_currentPolicia!.departamento}');
+      AppLogger.debug('PoliceNotificationService', '👮 [POLICE-NOTIFICATIONS] Policía cargado: ${_currentPolicia!.nombre} ${_currentPolicia!.apellido}');
+      AppLogger.debug('PoliceNotificationService', '🏢 [POLICE-NOTIFICATIONS] Departamento: ${_currentPolicia!.departamento}');
 
       // Verificar nuevamente que es policía
       if (_currentPolicia == null) {
-        print('❌ [POLICE-NOTIFICATIONS] Error al cargar datos del policía');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al cargar datos del policía');
         return;
       }
 
       // Inicializar el servicio de conteo de notificaciones
       _counterService = NotificationCounterService();
       await _counterService!.initialize();
-      print('📊 [POLICE-NOTIFICATIONS] Servicio de conteo inicializado');
+      AppLogger.debug('PoliceNotificationService', '📊 [POLICE-NOTIFICATIONS] Servicio de conteo inicializado');
 
       // Inicializar el servicio de historial de notificaciones
       _historyService = NotificationHistoryService();
       await _historyService!.initialize();
-      print('📚 [POLICE-NOTIFICATIONS] Servicio de historial inicializado');
+      AppLogger.debug('PoliceNotificationService', '📚 [POLICE-NOTIFICATIONS] Servicio de historial inicializado');
 
       // Configurar notificaciones locales
       await _initializeLocalNotifications();
@@ -96,10 +98,10 @@ class PoliceNotificationService {
       await _subscribeToComments();
       
       _isInitialized = true;
-      print('✅ [POLICE-NOTIFICATIONS] Servicio inicializado exitosamente para ${_currentPolicia!.nombre}');
+      AppLogger.debug('PoliceNotificationService', '✅ [POLICE-NOTIFICATIONS] Servicio inicializado exitosamente para ${_currentPolicia!.nombre}');
       
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error durante la inicialización: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error durante la inicialización: $e');
       _isInitialized = false;
     }
   }
@@ -107,17 +109,17 @@ class PoliceNotificationService {
   // Configurar notificaciones locales
   Future<void> _initializeLocalNotifications() async {
     if (kIsWeb) {
-      print('🌐 [POLICE-NOTIFICATIONS] Notificaciones locales nativas omitidas en Web');
+      AppLogger.debug('PoliceNotificationService', '🌐 [POLICE-NOTIFICATIONS] Notificaciones locales nativas omitidas en Web');
       return;
     }
     const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/ic_stat_alerta');
 
     const DarwinInitializationSettings initializationSettingsIOS =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const InitializationSettings initializationSettings =
@@ -144,54 +146,62 @@ class PoliceNotificationService {
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(channel);
 
-    print('📱 [POLICE-NOTIFICATIONS] Notificaciones locales configuradas');
+    AppLogger.debug('PoliceNotificationService', '📱 [POLICE-NOTIFICATIONS] Notificaciones locales configuradas');
   }
 
   // Suscribirse a comentarios de casos
   Future<void> _subscribeToComments() async {
     try {
       if (_currentPolicia == null) {
-        print('❌ [POLICE-NOTIFICATIONS] No hay policía configurado');
+        AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] No hay policía configurado');
         return;
       }
 
-      print('🔍 [POLICE-NOTIFICATIONS] Suscribiéndose a comentarios para departamento: ${_currentPolicia!.departamento}');
+      AppLogger.debug('PoliceNotificationService', '🔍 [POLICE-NOTIFICATIONS] Suscribiéndose a comentarios para departamento: ${_currentPolicia!.departamento}');
 
-      // Obtener casos del departamento del policía
+      // Obtener casos activos del departamento del policía
       final casosQuery = await FirebaseFirestore.instance
           .collection('desaparecidos')
           .where('departamento', isEqualTo: _currentPolicia!.departamento.toUpperCase())
-          .where('status', isEqualTo: 'activo')
+          .where('estado', isEqualTo: 'activo')
+          .limit(100)
           .get();
 
-      print('📋 [POLICE-NOTIFICATIONS] Encontrados ${casosQuery.docs.length} casos activos en ${_currentPolicia!.departamento}');
+      AppLogger.debug('PoliceNotificationService', '📋 [POLICE-NOTIFICATIONS] Encontrados ${casosQuery.docs.length} casos activos en ${_currentPolicia!.departamento}');
 
       // Si no se encontraron casos por departamento, buscar por provincias del departamento
       List<QueryDocumentSnapshot> casosPorProvincia = [];
       if (casosQuery.docs.isEmpty) {
-        print('🔍 [POLICE-NOTIFICATIONS] Buscando casos por provincias del departamento...');
+        AppLogger.debug('PoliceNotificationService', '🔍 [POLICE-NOTIFICATIONS] Buscando casos por provincias del departamento...');
         casosPorProvincia = await _getCasosPorProvinciasDelDepartamento();
       }
 
       // Combinar casos encontrados por departamento y por provincia
       final todosCasos = [...casosQuery.docs, ...casosPorProvincia];
-      print('📋 [POLICE-NOTIFICATIONS] Total de casos encontrados: ${todosCasos.length}');
+      AppLogger.debug('PoliceNotificationService', '📋 [POLICE-NOTIFICATIONS] Total de casos encontrados: ${todosCasos.length}');
 
       // Guardar el timestamp de inicio para solo procesar comentarios nuevos
       final startTime = Timestamp.now();
-      
-      // Suscribirse a comentarios de todos los casos del departamento
-      // Removemos el filtro de timestamp para capturar todos los comentarios nuevos
+
+      // Suscripción acotada a comentarios recientes (evita lectura histórica global)
       _commentsSubscription = FirebaseFirestore.instance
           .collectionGroup('comments')
+          .where('timestamp', isGreaterThanOrEqualTo: startTime)
+          .orderBy('timestamp', descending: true)
+          .limit(30)
           .snapshots()
-          .listen((snapshot) async {
-        await _handleNewComments(snapshot, todosCasos, startTime);
-      });
+          .listen(
+            (snapshot) async {
+              await _handleNewComments(snapshot, todosCasos, startTime);
+            },
+            onError: (Object err) {
+              AppLogger.error('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] Error en stream de comentarios: $err');
+            },
+          );
 
-      print('👂 [POLICE-NOTIFICATIONS] Suscripción a comentarios activa');
+      AppLogger.debug('PoliceNotificationService', '👂 [POLICE-NOTIFICATIONS] Suscripción a comentarios activa');
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error al suscribirse a comentarios: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al suscribirse a comentarios: $e');
     }
   }
 
@@ -212,41 +222,42 @@ class PoliceNotificationService {
       );
 
       if (departamentoEncontrado.isEmpty) {
-        print('⚠️ [POLICE-NOTIFICATIONS] No se encontró el departamento en la base de datos local');
+        AppLogger.warn('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] No se encontró el departamento en la base de datos local');
         return [];
       }
 
       // Obtener las provincias del departamento
       final departamentoId = departamentoEncontrado['id'] as String?;
       if (departamentoId == null) {
-        print('⚠️ [POLICE-NOTIFICATIONS] ID de departamento no encontrado');
+        AppLogger.warn('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] ID de departamento no encontrado');
         return [];
       }
 
       final provincias = await dbHelper.getProvincias(departamentoId);
-      print('🏘️ [POLICE-NOTIFICATIONS] Provincias del departamento $departamentoPolicia: ${provincias.length}');
+      AppLogger.debug('PoliceNotificationService', '🏘️ [POLICE-NOTIFICATIONS] Provincias del departamento $departamentoPolicia: ${provincias.length}');
 
       // Buscar casos para cada provincia
       List<QueryDocumentSnapshot> casosPorProvincia = [];
       for (final provincia in provincias) {
         final nombreProvincia = (provincia['name'] as String?)?.toUpperCase().trim();
         if (nombreProvincia != null) {
-          print('🔍 [POLICE-NOTIFICATIONS] Buscando casos en provincia: $nombreProvincia');
+          AppLogger.debug('PoliceNotificationService', '🔍 [POLICE-NOTIFICATIONS] Buscando casos en provincia: $nombreProvincia');
           
           final casosProvinciaQuery = await FirebaseFirestore.instance
               .collection('desaparecidos')
               .where('departamento', isEqualTo: nombreProvincia)
-              .where('status', isEqualTo: 'activo')
+              .where('estado', isEqualTo: 'activo')
+              .limit(50)
               .get();
 
           casosPorProvincia.addAll(casosProvinciaQuery.docs);
-          print('📋 [POLICE-NOTIFICATIONS] Encontrados ${casosProvinciaQuery.docs.length} casos en provincia $nombreProvincia');
+          AppLogger.debug('PoliceNotificationService', '📋 [POLICE-NOTIFICATIONS] Encontrados ${casosProvinciaQuery.docs.length} casos en provincia $nombreProvincia');
         }
       }
 
       return casosPorProvincia;
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error al obtener casos por provincias: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al obtener casos por provincias: $e');
       return [];
     }
   }
@@ -255,7 +266,7 @@ class PoliceNotificationService {
   Future<void> _handleNewComments(QuerySnapshot snapshot, List<QueryDocumentSnapshot> casosDelDepartamento, Timestamp startTime) async {
     try {
       if (_currentPolicia == null || !_isInitialized) {
-        print('⚠️ [POLICE-NOTIFICATIONS] Servicio no inicializado o policía no configurado');
+        AppLogger.warn('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] Servicio no inicializado o policía no configurado');
         return;
       }
 
@@ -284,42 +295,65 @@ class PoliceNotificationService {
           
           final desaparecidoId = pathParts[1]; // desaparecidos/{id}/comments/{commentId}
           
-          // Verificar si el caso pertenece al departamento del policía
+          // Verificar si el caso pertenece al departamento del policía (con fallback dinámico si el caso es reciente)
           QueryDocumentSnapshot? casoDoc;
+          Map<String, dynamic>? casoDataMap;
           try {
             casoDoc = casosDelDepartamento.firstWhere(
               (doc) => doc.id == desaparecidoId,
             );
-          } catch (e) {
-            // Caso no encontrado en la lista de casos del departamento, continuar
+            casoDataMap = casoDoc.data() as Map<String, dynamic>;
+          } catch (_) {
+            try {
+              final freshDoc = await FirebaseFirestore.instance
+                  .collection('desaparecidos')
+                  .doc(desaparecidoId)
+                  .get()
+                  .timeout(const Duration(seconds: 4));
+              if (freshDoc.exists && freshDoc.data() != null) {
+                casoDataMap = freshDoc.data()!;
+              }
+            } catch (_) {}
+          }
+          if (casoDataMap == null) {
             _processedComments.add(comentarioId);
             continue;
           }
 
           try {
-            final casoData = casoDoc.data() as Map<String, dynamic>;
-            final desaparecido = Desaparecido.fromMap(casoData, casoDoc.id);
+            final desaparecido = Desaparecido.fromMap(casoDataMap, desaparecidoId);
             
             // Verificar jurisdicción (ahora es asíncrona)
             final isInJurisdiction = await _isInJurisdictionAsync(desaparecido);
             if (!isInJurisdiction) {
-              print('🚫 [POLICE-NOTIFICATIONS] Caso fuera de jurisdicción: ${desaparecido.departamento} vs ${_currentPolicia!.departamento}');
+              AppLogger.debug('PoliceNotificationService', '🚫 [POLICE-NOTIFICATIONS] Caso fuera de jurisdicción: ${desaparecido.departamento} vs ${_currentPolicia!.departamento}');
               _processedComments.add(comentarioId);
               continue;
             }
 
-            print('🆕 [POLICE-NOTIFICATIONS] Nuevo comentario detectado en caso: ${desaparecido.nombres} ${desaparecido.apellidos}');
-            print('📱 [POLICE-NOTIFICATIONS] De: ${comentario['phoneNumber']}');
-            print('💬 [POLICE-NOTIFICATIONS] Texto: ${comentario['text']}');
+            if (FCMNotificationService().hasRecentlyProcessedKey('comment_$comentarioId') ||
+                (_historyService?.hasRecentNotification(
+                      desaparecidoId: desaparecidoId,
+                      commentId: comentarioId,
+                    ) ??
+                    false)) {
+              AppLogger.debug('PoliceNotificationService', '⏭️ [POLICE-NOTIFICATIONS] Comentario ya notificado por FCM: $comentarioId');
+              _processedComments.add(comentarioId);
+              continue;
+            }
+            FCMNotificationService().markKeyProcessed('comment_$comentarioId');
 
-            // Crear título y cuerpo para la notificación
-            final nombreCompleto = '${desaparecido.nombres} ${desaparecido.apellidos}';
-            final title = '🚨 Nuevo comentario - $nombreCompleto';
-            final body = '📱 ${comentario['phoneNumber']}\n💬 ${comentario['text']}';
+            AppLogger.debug('PoliceNotificationService', '🆕 [POLICE-NOTIFICATIONS] Nuevo comentario detectado en caso ID: ${desaparecido.id}');
 
-            // Agregar al historial de notificaciones
+            final rawPhone = (comentario['phoneNumber'] ?? '').toString();
+            final maskedPhone = _maskPhone(rawPhone);
+            final nombreCompleto = '${desaparecido.nombres} ${desaparecido.apellidos}'.trim();
+            final title = '💬 Nueva pista - $nombreCompleto';
+            final body = '📱 $maskedPhone\n💬 ${comentario['text']}';
+
+            bool addedHistory = true;
             if (_historyService != null) {
-              await _historyService!.addNotification(
+              addedHistory = await _historyService!.addNotification(
                 desaparecidoId: desaparecidoId,
                 desaparecidoNombre: nombreCompleto,
                 title: title,
@@ -327,34 +361,34 @@ class PoliceNotificationService {
                 departamento: _currentPolicia!.departamento,
                 commentId: comentarioId,
               );
-              print('📝 [POLICE-NOTIFICATIONS] Notificación agregada al historial');
+              AppLogger.debug('PoliceNotificationService', '📝 [POLICE-NOTIFICATIONS] Historial actualizado: $addedHistory');
             }
 
-            // Incrementar contador de notificaciones no leídas
-            if (_counterService != null && !_counterService!.isDisposed) {
+            if (addedHistory && _counterService != null && !_counterService!.isDisposed) {
               await _counterService!.incrementUnreadCount();
             }
 
-            // Mostrar notificación
-            await _showEnhancedNotification(
-              comentario['text'] ?? 'Nuevo comentario',
-              desaparecidoId,
-              comentario['phoneNumber'] ?? 'Número desconocido',
-              desaparecido,
-            );
+            if (addedHistory) {
+              await _showEnhancedNotification(
+                comentario['text'] ?? 'Nuevo comentario',
+                desaparecidoId,
+                maskedPhone,
+                desaparecido,
+              );
+            }
 
             // Marcar como procesado
             _processedComments.add(comentarioId);
             
           } catch (e) {
-            print('⚠️ [POLICE-NOTIFICATIONS] Error al procesar caso $desaparecidoId: $e');
+            AppLogger.error('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] Error al procesar caso $desaparecidoId: $e');
             _processedComments.add(comentarioId);
             continue;
           }
         }
       }
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error al manejar nuevos comentarios: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al manejar nuevos comentarios: $e');
     }
   }
 
@@ -373,10 +407,10 @@ class PoliceNotificationService {
       isInJurisdiction = await _isProvinciaDelDepartamento(desaparecidoDepartamento, policiaDepartamento);
     }
     
-    print('🔍 [POLICE-NOTIFICATIONS] Verificando jurisdicción:');
-    print('   👮 Policía: $policiaDepartamento');
-    print('   👤 Caso: $desaparecidoDepartamento');
-    print('   ✅ En jurisdicción: $isInJurisdiction');
+    AppLogger.debug('PoliceNotificationService', '🔍 [POLICE-NOTIFICATIONS] Verificando jurisdicción:');
+    AppLogger.debug('PoliceNotificationService', '   👮 Policía: $policiaDepartamento');
+    AppLogger.debug('PoliceNotificationService', '   👤 Caso: $desaparecidoDepartamento');
+    AppLogger.debug('PoliceNotificationService', '   ✅ En jurisdicción: $isInJurisdiction');
     
     return isInJurisdiction;
   }
@@ -407,12 +441,12 @@ class PoliceNotificationService {
       );
 
       if (provinciaEncontrada) {
-        print('✅ [POLICE-NOTIFICATIONS] Provincia $nombreProvincia pertenece al departamento $nombreDepartamento');
+        AppLogger.debug('PoliceNotificationService', '✅ [POLICE-NOTIFICATIONS] Provincia $nombreProvincia pertenece al departamento $nombreDepartamento');
       }
 
       return provinciaEncontrada;
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error al verificar provincia del departamento: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al verificar provincia del departamento: $e');
       return false;
     }
   }
@@ -434,7 +468,7 @@ class PoliceNotificationService {
         return imagePath;
       }
     } catch (e) {
-      print('❌ Error al descargar imagen: $e');
+      AppLogger.error('PoliceNotificationService', '❌ Error al descargar imagen: $e');
     }
     return null;
   }
@@ -460,7 +494,7 @@ class PoliceNotificationService {
       final body = '📱 $phoneNumber\n💬 $truncatedText';
 
       if (kIsWeb) {
-        print('🌐 [POLICE-NOTIFICATIONS] Notificación de escritorio enviada para: $nombreCompleto');
+        AppLogger.debug('PoliceNotificationService', '🌐 [POLICE-NOTIFICATIONS] Notificación de escritorio enviada para: $nombreCompleto');
         WebNotificationHelper.showDesktopNotification(
           title: title,
           body: body,
@@ -489,9 +523,11 @@ class PoliceNotificationService {
         importance: Importance.high,
         priority: Priority.high,
         showWhen: true,
-        icon: '@mipmap/ic_launcher',
-        color: const Color(0xFF1565C0), // Azul policía
-        largeIcon: imagePath != null ? FilePathAndroidBitmap(imagePath) : null,
+        icon: '@drawable/ic_stat_alerta',
+        color: AppColors.sidebarTop,
+        largeIcon: imagePath != null
+            ? FilePathAndroidBitmap(imagePath)
+            : const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
         styleInformation: BigTextStyleInformation(
           body,
           htmlFormatBigText: false,
@@ -527,7 +563,7 @@ class PoliceNotificationService {
         }),
       );
 
-      print('🔔 Notificación mejorada enviada para: $nombreCompleto');
+      AppLogger.debug('PoliceNotificationService', '🔔 Notificación mejorada enviada para: $nombreCompleto');
       
       // Limpiar imagen temporal después de un tiempo
       if (imagePath != null) {
@@ -535,12 +571,12 @@ class PoliceNotificationService {
           try {
             File(imagePath).delete();
           } catch (e) {
-            print('⚠️ Error al limpiar imagen temporal: $e');
+            AppLogger.error('PoliceNotificationService', '⚠️ Error al limpiar imagen temporal: $e');
           }
         });
       }
     } catch (e) {
-      print('❌ Error al mostrar notificación mejorada: $e');
+      AppLogger.error('PoliceNotificationService', '❌ Error al mostrar notificación mejorada: $e');
       // Fallback a notificación simple
       await _showSimpleNotification(comentarioTexto, desaparecidoId, phoneNumber, desaparecido);
     }
@@ -561,8 +597,8 @@ class PoliceNotificationService {
       importance: Importance.high,
       priority: Priority.high,
       showWhen: true,
-      icon: '@mipmap/ic_launcher',
-      color: Color(0xFF1565C0), // Azul policía - Agregar const
+      icon: '@drawable/ic_stat_alerta',
+      color: AppColors.sidebarTop,
     );
 
     const DarwinNotificationDetails iOSPlatformChannelSpecifics =
@@ -596,7 +632,7 @@ class PoliceNotificationService {
   // Manejar tap en notificación
   void _onNotificationResponse(NotificationResponse response) {
     if (response.payload != null && _onNotificationTapped != null) {
-      print('👆 [POLICE-NOTIFICATIONS] Notificación tocada, navegando a caso: ${response.payload}');
+      AppLogger.debug('PoliceNotificationService', '👆 [POLICE-NOTIFICATIONS] Notificación tocada, navegando a caso: ${response.payload}');
       
       try {
         // Intentar parsear como JSON para obtener información adicional
@@ -617,14 +653,21 @@ class PoliceNotificationService {
   // Verificar si el servicio está inicializado
   bool get isInitialized => _isInitialized;
 
+  String _maskPhone(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty) return 'Ciudadano';
+    if (clean.length <= 4) return '****';
+    return '${'*' * (clean.length - 4)}${clean.substring(clean.length - 4)}';
+  }
+
   // Detener el servicio
   void dispose() {
     if (!_isInitialized) {
-      print('⚠️ [POLICE-NOTIFICATIONS] Servicio ya está detenido');
+      AppLogger.warn('PoliceNotificationService', '⚠️ [POLICE-NOTIFICATIONS] Servicio ya está detenido');
       return;
     }
     
-    print('🛑 [POLICE-NOTIFICATIONS] Deteniendo servicio de notificaciones...');
+    AppLogger.debug('PoliceNotificationService', '🛑 [POLICE-NOTIFICATIONS] Deteniendo servicio de notificaciones...');
     
     try {
       _commentsSubscription?.cancel();
@@ -641,9 +684,9 @@ class PoliceNotificationService {
       _currentPolicia = null;
       _onNotificationTapped = null;
       
-      print('✅ [POLICE-NOTIFICATIONS] Servicio detenido exitosamente');
+      AppLogger.debug('PoliceNotificationService', '✅ [POLICE-NOTIFICATIONS] Servicio detenido exitosamente');
     } catch (e) {
-      print('❌ [POLICE-NOTIFICATIONS] Error al detener servicio: $e');
+      AppLogger.error('PoliceNotificationService', '❌ [POLICE-NOTIFICATIONS] Error al detener servicio: $e');
     }
   }
 }

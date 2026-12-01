@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 class PoliciaStatsCard extends StatelessWidget {
   final String title;
@@ -16,33 +20,18 @@ class PoliciaStatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final subtitleColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final sem = context.semantic;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return SintrapTexturedCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.sm),
+      crownColors: [AppColors.sidebarTop, color, AppColors.goldBrass],
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
+              color: color.withValues(alpha: 0.12),
+              borderRadius: AppRadii.inputRadius,
             ),
             child: Icon(icon, color: color, size: 22),
           ),
@@ -50,15 +39,19 @@ class PoliciaStatsCard extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              color: textColor,
+              fontFamily: AppTheme.displayFontFamily,
+              color: sem.textPrimary,
               fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: subtitleColor,
+              color: sem.textSecondary,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

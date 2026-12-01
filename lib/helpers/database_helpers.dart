@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:flutter/services.dart';
 
+import '../core/utils/app_logger.dart';
 /// Helper multiplataforma de Ubigeo Perú.
 /// Soporta Web y Safari parseando en memoria 'assets/ubigeo_peru.sql',
 /// y en Android/iOS nativo ejecuta un Batch transaccional optimizado.
@@ -60,7 +61,7 @@ class DatabaseHelper {
           }
         }
       }
-      print('✅ [UbigeoWeb] Departamentos: ${_webDepartmentsCache!.length}, Provincias: ${_webProvincesCache!.length}, Distritos: ${_webDistrictsCache!.length}');
+      AppLogger.debug('DatabaseHelpers', '✅ [UbigeoWeb] Departamentos: ${_webDepartmentsCache!.length}, Provincias: ${_webProvincesCache!.length}, Distritos: ${_webDistrictsCache!.length}');
     } catch (e) {
       debugPrint('[UbigeoMemory] Error cargando ubigeo en memoria: $e');
     }

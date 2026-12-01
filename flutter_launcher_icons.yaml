@@ -1,18 +1,19 @@
-# flutter pub run flutter_launcher_icons
+# dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: "launcher_icon"
   min_sdk_android: 21
-  
-  # Configuración global del ícono
-  image_path: "assets/icons/icon_police.png"
-  
+
+  # Configuración global del ícono institucional SINTRAP-PNP (Azul Noche + Latón Dorado)
+  image_path: "C:/Users/51948/.gemini/antigravity/brain/c445da1e-f259-4b38-97d7-dcc04a159bc0/scratch/launcher_full.png"
+  adaptive_icon_background: "#091C2A"
+  adaptive_icon_foreground: "C:/Users/51948/.gemini/antigravity/brain/c445da1e-f259-4b38-97d7-dcc04a159bc0/scratch/adaptive_foreground.png"
+  adaptive_icon_foreground_inset: 0
+
   ios: true
   remove_alpha_ios: true
-  
+
   web:
-    generate: true
-    background_color: "#1565C0"
-    theme_color: "#1565C0"
+    generate: false
 
   windows:
     generate: true

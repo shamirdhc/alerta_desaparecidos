@@ -6,12 +6,17 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../services/session_service.dart';
 import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../common/styles/app_theme.dart';
 import '../../../common/localization/app_strings.dart';
 import '../../../common/assets/app_assets.dart';
-import '../../common_widgets/glass_container.dart';
 import '../../common_widgets/scale_on_tap.dart';
 import 'directorio_cem_screen.dart';
 import '../widgets/sos_dialog.dart';
+import 'package:intl/intl.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
+import '../../common_widgets/executive_dashboard_components.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
 class CitizenDashboardScreen extends StatefulWidget {
   final Function(int) onNavigateToModule;
@@ -30,26 +35,28 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   late Animation<double> _cardsAnimation;
 
   String _userName = '';
+  String _userNombres = '';
+  String _userApellidos = '';
   String _userPhone = '';
   String _userZona = 'Perú';
   bool _isLoadingUserData = true;
 
-  // 🏛️ Lista estructurada y agrupada de módulos con distintivos oficiales de alta fidelidad
+  // 🏛️ Lista estructurada y agrupada de módulos con distintivos institucionales SINTRAP
   List<DashboardModule> _getModules(AppStrings s) => [
     DashboardModule(
       title: s.isQuechua ? 'AMBER\nWillakuy' : 'Alertas\nAMBER',
       subtitle: s.isQuechua ? 'Utqay maskay (D.L. 1428)' : 'Emergencias D.L. 1428',
       icon: FontAwesomeIcons.bullhorn,
-      color: const Color(0xFFD97706), // Gold Amber
+      color: AppColors.errorColor,
       badgeText: 'D.L. 1428',
       index: 0,
       assetIcon: AppAssets.badgeAmberAlert,
     ),
     DashboardModule(
       title: s.isQuechua ? 'Chinkasqa\nRunakuna' : 'Personas\nDesaparecidas',
-      subtitle: s.isQuechua ? 'Kunan kasqankuna' : 'Padrón General PNP',
+      subtitle: s.isQuechua ? 'Kunan kasqankuna' : 'Padrón Nacional',
       icon: FontAwesomeIcons.userMinus,
-      color: const Color(0xFFE11D48), // Crimson Urgencia
+      color: AppColors.kpiTerracotta,
       badgeText: s.isQuechua ? 'Notas Alerta' : 'Notas Alerta',
       index: 1,
       assetIcon: AppAssets.badgeVerificadoOficial,
@@ -58,7 +65,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Tarisqa\nRunakuna' : 'Personas\nEncontradas',
       subtitle: s.isQuechua ? 'Allinllaña kasqanku' : 'Casos resueltos',
       icon: FontAwesomeIcons.userCheck,
-      color: const Color(0xFF10B981), // Verde Esperanza
+      color: AppColors.successColor,
       badgeText: s.isQuechua ? 'Tarisqakuna' : 'Localizados',
       index: 2,
       assetIcon: AppAssets.badgeLocalizadoExito,
@@ -67,7 +74,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Yachay\nGuíakuna' : 'Guías\nEducativas',
       subtitle: s.isQuechua ? 'Videos yachaykuna' : 'Guías y Videos de Búsqueda',
       icon: FontAwesomeIcons.graduationCap,
-      color: const Color(0xFF0D9488), // Teal académico
+      color: AppColors.kpiSteelBlue,
       badgeText: s.isQuechua ? 'Yachay' : 'Videos y Guías',
       index: 3,
       assetIcon: AppAssets.mockupAficheDigital,
@@ -76,7 +83,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Ayllu\nWaqaychay' : 'Mi Familia\nSegura',
       subtitle: s.isQuechua ? 'Wawakuna waqaychay' : 'Kit digital hijos',
       icon: FontAwesomeIcons.peopleRoof,
-      color: const Color(0xFFEC4899), // Rose / Magenta
+      color: AppColors.kpiBronzeGold,
       badgeText: 'Kit Digital',
       index: 4,
       assetIcon: AppAssets.iconCarnetSosFamilia,
@@ -85,8 +92,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'App Kamachiypaq\nYachay' : 'Domina tu App\n(Inducción)',
       subtitle: s.isQuechua ? 'Mosoq yachaykuna' : 'Academia y Retos',
       icon: FontAwesomeIcons.rocket,
-      color: const Color(0xFF0284C7), // Sky Blue
-      badgeText: 'Inducción 🚀',
+      color: AppColors.actionBlue,
+      badgeText: 'Inducción',
       index: 5,
       assetIcon: AppAssets.iconRadarGps,
     ),
@@ -94,7 +101,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Kumisariya\nMaskhay' : 'Buscar Mi\nComisaría',
       subtitle: s.isQuechua ? 'Saywiti GPS' : 'Mapa GPS en vivo',
       icon: FontAwesomeIcons.buildingShield,
-      color: const Color(0xFF0D9488), // Teal Policial
+      color: AppColors.primaryColor,
       badgeText: 'GPS Mapa',
       index: 6,
       assetIcon: AppAssets.iconRadarGps,
@@ -103,7 +110,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Kallpachasqa\nDirectorio' : 'Directorio\nSeguro',
       subtitle: s.isQuechua ? 'Comisariyas • CEM' : 'Comisarías • CEM',
       icon: FontAwesomeIcons.addressBook,
-      color: const Color(0xFF6366F1), // Indigo
+      color: AppColors.kpiSlateNavy,
       badgeText: 'COMISARÍAS • CEM',
       index: 9,
       assetIcon: AppAssets.iconLinea114,
@@ -112,7 +119,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Yuyaychaykuna\nBandeja' : 'Bandeja de\nSugerencias',
       subtitle: s.isQuechua ? 'Willawayku' : 'Canal de feedback',
       icon: FontAwesomeIcons.lightbulb,
-      color: const Color(0xFF8B5CF6), // Violet
+      color: AppColors.kpiMutedPurple,
       badgeText: s.isQuechua ? 'Llaqta' : 'Comunidad',
       index: 7,
       assetIcon: AppAssets.thumbPistasComunidad,
@@ -121,7 +128,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       title: s.isQuechua ? 'Sistemamanta\nWillay' : 'Acerca de la\nPlataforma',
       subtitle: 'Iniciativa Ciudadana',
       icon: FontAwesomeIcons.circleInfo,
-      color: const Color(0xFF475569), // Slate
+      color: AppColors.textColorSecondary,
       badgeText: 'Info',
       index: 8,
       assetIcon: AppAssets.badgeVerificadoOficial,
@@ -173,8 +180,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     if (PolicePreviewModeService.isPreviewActive) {
       if (mounted) {
         setState(() {
-          _userName = 'Comando Policial (Modo Vista)';
-          _userPhone = 'Oficial PNP';
+          _userName = 'Modo Vista Ciudadano';
+          _userPhone = 'Vista Previa';
           _isLoadingUserData = false;
         });
       }
@@ -189,6 +196,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
         if (mounted) {
           setState(() {
             _userName = session['name'];
+            _userNombres = (session['nombres'] ?? '').toString().trim();
+            _userApellidos = (session['apellidos'] ?? '').toString().trim();
             _userPhone = session['phoneNumber'] ?? 'Teléfono vinculado';
             if (zona.isNotEmpty) _userZona = zona;
             _isLoadingUserData = false;
@@ -208,13 +217,15 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
 
         if (userDoc.exists) {
           final userData = userDoc.data() as Map<String, dynamic>;
-          final nombres = userData['nombres'] ?? '';
-          final apellidos = userData['apellidos'] ?? '';
+          final nombres = (userData['nombres'] ?? '').toString().trim();
+          final apellidos = (userData['apellidos'] ?? '').toString().trim();
           final fullName = '$nombres $apellidos'.trim();
 
           if (mounted) {
             setState(() {
               _userName = fullName.isNotEmpty ? fullName : (user.displayName ?? 'Ciudadano');
+              _userNombres = nombres;
+              _userApellidos = apellidos;
               _userPhone = phoneNumber;
               _isLoadingUserData = false;
             });
@@ -259,7 +270,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF090D16) : AppColors.backgroundColor;
+    final sem = context.semantic;
+    final bgColor = sem.canvasBg;
     final s = AppStrings.of(context);
 
     return Container(
@@ -278,6 +290,11 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                 children: [
               // 🏛️ Header Ejecutivo de Alta Seguridad
               _buildExecutiveHeader(s),
+
+              const SizedBox(height: 16),
+
+              // 📊 Panel Ejecutivo Nacional PNP (Donut Perú + KPIs + Lectura Ejecutiva)
+              _buildCitizenExecutiveOverview(s),
 
               const SizedBox(height: 16),
 
@@ -303,41 +320,43 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                   Text(
                     s.servicesAndQueries,
                     style: TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: sem.textMuted,
                       letterSpacing: 0.8,
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs + 2, vertical: AppSpacing.xxs),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
                     ),
                     child: Text(
                       s.modulesCount,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                        color: sem.textSecondary,
                       ),
                     ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
 
               // 🔲 Grid Moderno de Módulos
               _buildModulesGrid(isDark, s),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.xl),
 
               // 🛡️ Footer Institucional
               _buildInstitutionalFooter(isDark),
-              
-              const SizedBox(height: 16),
+
+              const SizedBox(height: AppSpacing.md),
             ],
           ),
         ),
@@ -348,8 +367,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   }
 
     /// 🚨 Módulo Oficial Exclusivo: ALERTA AMBER (Decreto Legislativo N° 1428)
-  /// Réplica exacta del módulo principal "/Desaparecidos/Index" de la Policía Nacional del Perú
   Widget _buildAmberAlertEmergencyBanner(bool isDark, AppStrings s) {
+    final sem = context.semantic;
     return ScaleOnTap(
       onTap: () {
         widget.onNavigateToModule(0);
@@ -357,34 +376,15 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            colors: isDark
-                ? [
-                    const Color(0xFF1E1405), // Dark amber brown
-                    const Color(0xFF2E1B07),
-                    const Color(0xFF1A1207),
-                  ]
-                : [
-                    const Color(0xFFFFFBEB), // Warm amber cream
-                    const Color(0xFFFEF3C7),
-                    const Color(0xFFFDE68A),
-                  ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          borderRadius: AppRadii.heroRadius,
+          color: sem.execNoteBg,
           border: Border.all(
-            color: const Color(0xFFF59E0B),
-            width: 1.8,
+            color: sem.emergencyCrimson.withValues(alpha: isDark ? 0.55 : 0.45),
+            width: AppBorders.focus,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.25 : 0.2),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
+        clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
             // Micro-textura sutil de seguridad
@@ -392,7 +392,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
               right: -10,
               top: -10,
               child: Opacity(
-                opacity: isDark ? 0.08 : 0.06,
+                opacity: isDark ? 0.06 : 0.04,
                 child: Image.asset(
                   AppAssets.textureGuilloche,
                   width: 120,
@@ -401,39 +401,25 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                 ),
               ),
             ),
-
             Padding(
-              padding: const EdgeInsets.all(14.0),
+              padding: const EdgeInsets.all(AppSpacing.sm + 2),
               child: Row(
                 children: [
-                  // Icono Alerta Amber con pulso visual
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 50,
+                    height: 50,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      gradient: AppColors.policeCardGradient,
+                      border: Border.all(color: sem.goldAccent, width: 1.5),
                     ),
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(AppSpacing.xs + 2),
                     child: Image.asset(
                       AppAssets.badgeAmberAlert,
                       fit: BoxFit.contain,
                     ),
                   ),
-                  const SizedBox(width: 12),
-
-                  // Textos explicativos
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,8 +429,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFDC2626),
-                                borderRadius: BorderRadius.circular(6),
+                                color: sem.emergencyCrimson,
+                                borderRadius: AppRadii.badgeRadius,
                               ),
                               child: Text(
                                 s.isQuechua ? 'UTQAY WILLAY' : 'D.L. N° 1428',
@@ -458,9 +444,9 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              s.isQuechua ? 'AMBER WILLAKUY' : 'MÓDULO OFICIAL',
+                              s.isQuechua ? 'AMBER WILLAKUY' : 'MÓDULO PRIORITARIO',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                                color: sem.eyebrowGold,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.5,
@@ -472,9 +458,10 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                         Text(
                           s.isQuechua ? 'Alerta AMBER Perú' : 'Alertas AMBER Perú',
                           style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
                             fontSize: 15,
                             fontWeight: FontWeight.w900,
-                            color: isDark ? Colors.white : const Color(0xFF78350F),
+                            color: sem.textPrimary,
                             letterSpacing: -0.2,
                           ),
                         ),
@@ -486,7 +473,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF92400E),
+                            color: sem.textSecondary,
                             height: 1.25,
                           ),
                           maxLines: 2,
@@ -495,22 +482,13 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                       ],
                     ),
                   ),
-
-                  const SizedBox(width: 8),
-
-                  // Botón de acción flecha / llamada a acción
+                  const SizedBox(width: AppSpacing.xs),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD97706),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFD97706).withValues(alpha: 0.35),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      color: sem.brandNavy,
+                      borderRadius: AppRadii.buttonRadius,
+                      border: Border.all(color: sem.goldAccent.withValues(alpha: 0.65)),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -518,13 +496,13 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
                         Text(
                           'Ver',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: AppColors.goldLight,
                             fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         SizedBox(width: 3),
-                        Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 10),
+                        Icon(Icons.arrow_forward_ios_rounded, color: AppColors.goldLight, size: 10),
                       ],
                     ),
                   ),
@@ -537,20 +515,153 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     );
   }
 
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _safeSyncStream() {
+    try {
+      return FirebaseFirestore.instance
+          .collection('system_status')
+          .doc('sync_pnp')
+          .snapshots();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildCitizenExecutiveOverview(AppStrings s) {
+    final stream = _safeSyncStream();
+    if (stream == null) {
+      return const SizedBox.shrink();
+    }
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data();
+        final totalFirestore =
+            (data?['total_firestore_actual'] as num?)?.toInt() ?? 0;
+        final totalUbicados =
+            (data?['total_ubicados_portal'] as num?)?.toInt() ?? 0;
+        final nuevos = (data?['casos_nuevos'] as num?)?.toInt() ?? 0;
+        final activos = totalFirestore > totalUbicados && totalUbicados > 0
+            ? totalFirestore - totalUbicados
+            : totalFirestore;
+        final totalCombined = activos + totalUbicados;
+
+        final insight = ExecutiveSummaryHelper.generate(
+          activos: activos,
+          localizados: totalUbicados,
+          nuevos: nuevos,
+          titleContext: s.isQuechua
+              ? 'Perú Suyu - Chinkasqakuna'
+              : 'Situación Nacional',
+        );
+
+        final donutCard = PeruInteractiveDonutCard(
+          kicker: s.isQuechua ? 'PERÚ SUYU • KUSKA' : 'COBERTURA NACIONAL',
+          total: totalCombined > 0 ? totalCombined : totalFirestore,
+          totalCaption: 'REGISTROS CONSOLIDADOS',
+          segments: [
+            ExecutiveSegment(
+              label: s.isQuechua ? 'Chinkasqa' : 'Alertas activas',
+              count: activos,
+              color: AppColors.errorColor,
+            ),
+            ExecutiveSegment(
+              label: s.isQuechua ? 'Tarisqa' : 'Ubicados',
+              count: totalUbicados,
+              color: AppColors.successColor,
+            ),
+          ],
+          actionLabel: s.isQuechua ? 'Qhaway listasqa' : 'Explorar casos activos',
+          onActionTap: () => widget.onNavigateToModule(1),
+        );
+
+        final kpisColumn = Column(
+          children: [
+            SintrapKpiCard(
+              title: s.isQuechua ? 'Kunan Alertakuna' : 'Alertas Vigentes',
+              subtitle: s.isQuechua
+                  ? 'Chinkasqa runakuna maskhaypi'
+                  : 'Casos activos en difusión nacional',
+              value: activos > 0
+                  ? NumberFormat('#,###').format(activos)
+                  : 'En línea',
+              icon: Icons.campaign_rounded,
+              color: AppColors.errorColor,
+              onTap: () => widget.onNavigateToModule(1),
+            ),
+            const SizedBox(height: 10),
+            SintrapKpiCard(
+              title: s.isQuechua ? 'Tarisqa Runakuna' : 'Personas Ubicadas',
+              subtitle: s.isQuechua
+                  ? 'Ayllunkuman kutipuqkuna'
+                  : 'Casos resueltos y verificados',
+              value: totalUbicados > 0
+                  ? NumberFormat('#,###').format(totalUbicados)
+                  : 'Consultar',
+              icon: Icons.verified_user_rounded,
+              color: AppColors.successColor,
+              onTap: () => widget.onNavigateToModule(2),
+            ),
+            const SizedBox(height: 10),
+            SintrapKpiCard(
+              title: 'Nuevos Ingresos',
+              subtitle: 'Sincronización en vivo',
+              value: nuevos > 0 ? '+$nuevos' : 'Al día',
+              icon: Icons.sync_rounded,
+              color: AppColors.kpiSteelBlue,
+              onTap: () => widget.onNavigateToModule(0),
+            ),
+          ],
+        );
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= 820;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isDesktop)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: donutCard),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        flex: 6,
+                        child: Column(
+                          children: [
+                            kpisColumn,
+                            const SizedBox(height: 12),
+                            ExecutiveReadingCallout(insight: insight),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  donutCard,
+                  const SizedBox(height: 12),
+                  kpisColumn,
+                  const SizedBox(height: 12),
+                  ExecutiveReadingCallout(insight: insight),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
 Widget _buildExecutiveHeader(AppStrings s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return FadeTransition(
       opacity: _headerAnimation,
       child: Container(
         decoration: BoxDecoration(
           gradient: AppColors.policeHeroGradient,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primaryColor.withOpacity(0.35),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          borderRadius: AppRadii.heroRadius,
+          border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
+          boxShadow: AppShadows.hero(isDark: isDark),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -558,7 +669,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
             // Micro-trama Guilloché de seguridad documental
             Positioned.fill(
               child: Opacity(
-                opacity: 0.12,
+                opacity: 0.08,
                 child: Image.asset(
                   AppAssets.textureGuilloche,
                   fit: BoxFit.cover,
@@ -567,7 +678,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -578,11 +689,11 @@ Widget _buildExecutiveHeader(AppStrings s) {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: AppRadii.pillRadius,
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.2),
-                      width: 0.8,
+                      color: AppColors.goldSoftBorder,
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: Row(
@@ -592,7 +703,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                         width: 7,
                         height: 7,
                         decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
+                          color: AppColors.successColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -609,23 +720,45 @@ Widget _buildExecutiveHeader(AppStrings s) {
                     ],
                   ),
                 ),
-                // Sello de Certificación Oficial
-                Tooltip(
-                  message: 'Red Ciudadana Certificada',
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF10B981), width: 1.2),
+                // Distintivo Renovado del Aplicativo + Sello Oficial
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.accentColor, width: 1.4),
+                        boxShadow: AppShadows.card(isDark: true),
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          AppAssets.iconAppPolice,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ),
                     ),
-                    child: Image.asset(AppAssets.badgeVerificadoOficial, width: 24, height: 24),
-                  ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Plataforma Ciudadana Verificada',
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.accentColor, width: 1.2),
+                        ),
+                        child: Image.asset(AppAssets.badgeVerificadoOficial, width: 24, height: 24),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
 
             // Perfil de usuario
             Row(
@@ -634,7 +767,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   width: 52,
                   height: 52,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: Colors.white.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: AppColors.accentColor,
@@ -643,11 +776,18 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   ),
                   child: Center(
                     child: Text(
-                      _userName.isNotEmpty ? _userName[0].toUpperCase() : 'C',
+                      ProfileInitialsHelper.resolve(
+                        nombres: _userNombres,
+                        apellidos: _userApellidos,
+                        fullName: _userName,
+                        authDisplayName: FirebaseAuth.instance.currentUser?.displayName,
+                        emptyFallback: 'C',
+                      ),
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: AppColors.goldLight,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -661,9 +801,9 @@ Widget _buildExecutiveHeader(AppStrings s) {
                         _isLoadingUserData
                             ? (s.isQuechua ? 'Perfilta kargachkan...' : 'Cargando perfil...')
                             : s.welcomeGreeting,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.75),
-                          fontSize: 13,
+                        style: const TextStyle(
+                          color: AppColors.sidebarMutedFg,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -671,6 +811,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                       Text(
                         _userName,
                         style: const TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -685,14 +826,14 @@ Widget _buildExecutiveHeader(AppStrings s) {
                           const Icon(
                             Icons.location_on_rounded,
                             size: 13,
-                            color: Color(0xFF34D399),
+                            color: AppColors.accentColor,
                           ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               'Mi Zona: $_userZona${_userPhone.isNotEmpty ? " • $_userPhone" : ""}',
                               style: const TextStyle(
-                                color: Color(0xFF6EE7B7),
+                                color: AppColors.goldLight,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -708,19 +849,18 @@ Widget _buildExecutiveHeader(AppStrings s) {
               ],
             ),
             const SizedBox(height: 14),
-            // Botón de acción directa para que el usuario no se pierda buscando dónde ver los casos de su zona
             InkWell(
               onTap: () => widget.onNavigateToModule(1),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: AppRadii.tileRadius,
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+                  color: Colors.white.withValues(alpha: 0.10),
+                  borderRadius: AppRadii.tileRadius,
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    width: 1,
+                    color: AppColors.goldSoftBorder,
+                    width: AppBorders.hairline,
                   ),
                 ),
                 child: Row(
@@ -728,7 +868,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: const BoxDecoration(
-                        color: Color(0xFFEF4444),
+                        color: AppColors.errorColor,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -746,13 +886,13 @@ Widget _buildExecutiveHeader(AppStrings s) {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     const Icon(
                       Icons.arrow_forward_ios_rounded,
-                      color: Colors.white,
+                      color: AppColors.goldLight,
                       size: 14,
                     ),
                   ],
@@ -769,39 +909,22 @@ Widget _buildExecutiveHeader(AppStrings s) {
   }
 
   Widget _buildEmergencyQuickActionBanner(bool isDark, AppStrings s) {
-    return GlassContainer(
-      borderRadius: BorderRadius.circular(22),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      customColor: isDark
-          ? const Color(0xFF1E293B).withValues(alpha: 0.85)
-          : Colors.white.withValues(alpha: 0.92),
-      customBorder: Border.all(
-        color: isDark ? Colors.amber.withValues(alpha: 0.35) : const Color(0xFFFDE68A),
-        width: 1.2,
-      ),
+    final sem = context.semantic;
+    return SintrapTexturedCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm + 2),
+      crownColors: const [AppColors.sidebarTop, AppColors.errorColor, AppColors.goldBrass],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Fila Principal: Central 114 PNP + Acciones de Emergencia (SOS y Llamar)
           Row(
             children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  color: sem.execNoteBg,
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(color: sem.goldAccent.withValues(alpha: 0.45), width: AppBorders.hairline),
                 ),
                 padding: const EdgeInsets.all(4),
                 child: Image.asset(AppAssets.iconLinea114, fit: BoxFit.contain),
@@ -817,9 +940,10 @@ Widget _buildExecutiveHeader(AppStrings s) {
                           child: Text(
                             s.central114Pnp,
                             style: TextStyle(
+                              fontFamily: AppTheme.displayFontFamily,
                               fontSize: 14.5,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : const Color(0xFF1E293B),
+                              color: sem.textPrimary,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -828,19 +952,19 @@ Widget _buildExecutiveHeader(AppStrings s) {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
+                            color: sem.foundEmerald.withValues(alpha: 0.14),
+                            borderRadius: AppRadii.badgeRadius,
                             border: Border.all(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                              width: 0.8,
+                              color: sem.foundEmerald.withValues(alpha: 0.5),
+                              width: AppBorders.hairline,
                             ),
                           ),
-                          child: const Text(
+                          child: Text(
                             '24/7',
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF10B981),
+                              color: sem.foundEmerald,
                             ),
                           ),
                         ),
@@ -851,7 +975,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                       s.emergencyLine114Desc,
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: sem.textSecondary,
                         height: 1.2,
                       ),
                       maxLines: 2,
@@ -866,31 +990,32 @@ Widget _buildExecutiveHeader(AppStrings s) {
                 children: [
                   ElevatedButton.icon(
                     onPressed: () => SosDialog.show(context),
-                    icon: const Icon(Icons.emergency_rounded, size: 14, color: Colors.white),
+                    icon: const Icon(Icons.emergency_rounded, size: 14),
                     label: const Text(
                       'SOS',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900),
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFDC2626),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      elevation: 2,
+                    style: AppButtonStyles.dangerButtonStyle.copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      minimumSize: const WidgetStatePropertyAll(Size.zero),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                   const SizedBox(width: 6),
                   OutlinedButton(
                     onPressed: _callCentral114,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFB45309),
-                      side: const BorderSide(color: Color(0xFFB45309), width: 1.2),
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    style: AppButtonStyles.secondaryButtonStyle(isDark: isDark).copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      minimumSize: const WidgetStatePropertyAll(Size.zero),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
                       s.callAction,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -900,21 +1025,12 @@ Widget _buildExecutiveHeader(AppStrings s) {
 
           const SizedBox(height: 12),
 
-          // 2. Línea divisoria elegante
           Row(
             children: [
               Expanded(
                 child: Container(
                   height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.transparent,
-                        isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
+                  color: sem.borderHairline,
                 ),
               ),
               Padding(
@@ -923,8 +1039,8 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   children: [
                     Icon(
                       Icons.bolt_rounded,
-                      size: 11,
-                      color: isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+                      size: 12,
+                      color: sem.eyebrowGold,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -933,7 +1049,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: sem.textMuted,
                       ),
                     ),
                   ],
@@ -942,15 +1058,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
               Expanded(
                 child: Container(
                   height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.transparent,
-                        isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
+                  color: sem.borderHairline,
                 ),
               ),
             ],
@@ -958,7 +1066,6 @@ Widget _buildExecutiveHeader(AppStrings s) {
 
           const SizedBox(height: 10),
 
-          // 3. Fila de 3 Accesos Directos (Directorio Policial, Buscar Comisaría, Directorio CEM)
           Row(
             children: [
               Expanded(
@@ -968,7 +1075,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   subtitle: s.isQuechua ? 'Waqyariykuna' : 'Comisarías',
                   badge: 'Nacional',
                   icon: Icons.contact_phone_rounded,
-                  color: const Color(0xFF0284C7),
+                  color: AppColors.kpiSteelBlue,
                   isDark: isDark,
                   onTap: () {
                     widget.onNavigateToModule(9);
@@ -983,7 +1090,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   subtitle: s.isQuechua ? 'GPS Mapa' : 'Radar GPS',
                   badge: 'En vivo',
                   icon: Icons.radar_rounded,
-                  color: const Color(0xFF0D9488),
+                  color: AppColors.primaryColor,
                   isDark: isDark,
                   onTap: () {
                     widget.onNavigateToModule(6);
@@ -998,7 +1105,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   subtitle: s.isQuechua ? 'Línea 100' : 'Línea 100',
                   badge: 'Mujer/Fam.',
                   icon: Icons.shield_rounded,
-                  color: const Color(0xFF8B5CF6),
+                  color: AppColors.kpiSlateNavy,
                   isDark: isDark,
                   onTap: () {
                     Navigator.of(context).push(
@@ -1027,29 +1134,19 @@ Widget _buildExecutiveHeader(AppStrings s) {
     required bool isDark,
     required VoidCallback onTap,
   }) {
+    final sem = context.semantic;
     return ScaleOnTap(
-      scaleFactor: 0.94,
+      scaleFactor: 0.96,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: isDark
-              ? color.withValues(alpha: 0.12)
-              : color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(16),
+          color: sem.surfaceSubtle,
+          borderRadius: AppRadii.tileRadius,
           border: Border.all(
-            color: isDark
-                ? color.withValues(alpha: 0.35)
-                : color.withValues(alpha: 0.25),
-            width: 1.2,
+            color: sem.borderHairline,
+            width: AppBorders.hairline,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: isDark ? 0.20 : 0.10),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1059,48 +1156,32 @@ Widget _buildExecutiveHeader(AppStrings s) {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        color.withValues(alpha: 0.9),
-                        color,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    color: color,
+                    borderRadius: AppRadii.badgeRadius,
                   ),
                   child: Center(
-                    child: Icon(icon, color: Colors.white, size: 18),
+                    child: Icon(icon, color: Colors.white, size: 17),
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? color.withValues(alpha: 0.25)
-                        : color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
+                    color: sem.surfaceCard,
+                    borderRadius: AppRadii.badgeRadius,
                     border: Border.all(
-                      color: color.withValues(alpha: 0.4),
-                      width: 0.8,
+                      color: sem.borderHairline,
+                      width: AppBorders.hairline,
                     ),
                   ),
                   child: Text(
                     badge,
                     style: TextStyle(
                       fontSize: 8.5,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : color,
+                      fontWeight: FontWeight.w700,
+                      color: sem.textSecondary,
                       letterSpacing: 0.2,
                     ),
                   ),
@@ -1114,7 +1195,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: sem.textPrimary,
                 height: 1.15,
               ),
             ),
@@ -1129,16 +1210,14 @@ Widget _buildExecutiveHeader(AppStrings s) {
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B),
+                      color: sem.textMuted,
                     ),
                   ),
                 ),
                 Icon(
                   Icons.arrow_forward_ios_rounded,
                   size: 9,
-                  color: isDark ? color.withValues(alpha: 0.8) : color,
+                  color: sem.textSecondary,
                 ),
               ],
             ),
@@ -1148,37 +1227,25 @@ Widget _buildExecutiveHeader(AppStrings s) {
     );
   }
 
-  /// 🚀 Banner visual moderno para el módulo autónomo "Domina tu App"
+  /// 🚀 Banner visual institucional para el módulo autónomo "Domina tu App"
   Widget _buildDominaTuAppDashboardCard(bool isDark, AppStrings s) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-              : [const Color(0xFF0284C7), const Color(0xFF0EA5E9)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
+        gradient: AppColors.policeCardGradient,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF38BDF8).withValues(alpha: 0.5),
-          width: 1.5,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.22),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
           Positioned.fill(
             child: Opacity(
-              opacity: 0.12,
+              opacity: 0.08,
               child: Image.asset(
                 AppAssets.textureTacticalDots,
                 fit: BoxFit.cover,
@@ -1192,21 +1259,21 @@ Widget _buildExecutiveHeader(AppStrings s) {
           onTap: () {
             widget.onNavigateToModule(5);
           },
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: AppRadii.heroRadius,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
                 Container(
-                  width: 50,
-                  height: 50,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.22),
+                    color: AppColors.accentColor.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFBAE6FD), width: 1.5),
+                    border: Border.all(color: AppColors.goldSoftBorder, width: 1.2),
                   ),
                   child: const Center(
-                    child: Icon(Icons.rocket_launch_rounded, color: Colors.white, size: 26),
+                    child: Icon(Icons.rocket_launch_rounded, color: AppColors.goldLight, size: 24),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1219,13 +1286,13 @@ Widget _buildExecutiveHeader(AppStrings s) {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppColors.accentColor,
+                              borderRadius: AppRadii.badgeRadius,
                             ),
                             child: const Text(
                               'APRENDE EN 3 MIN',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.obsidianNavy,
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
@@ -1236,28 +1303,29 @@ Widget _buildExecutiveHeader(AppStrings s) {
                           const Text(
                             'NUEVO MÓDULO',
                             style: TextStyle(
-                              color: Color(0xFF93C5FD),
+                              color: AppColors.goldLight,
                               fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        '🚀 Domina tu App',
+                        'Domina tu App',
                         style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
                           color: Colors.white,
                           fontSize: 15.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: 0.2,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
+                      const Text(
                         'Inducción viva: simuladores de carnets QR, ruta en vivo y comisarías.',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.9),
+                          color: AppColors.sidebarMutedFg,
                           fontSize: 12,
                           height: 1.25,
                         ),
@@ -1269,10 +1337,11 @@ Widget _buildExecutiveHeader(AppStrings s) {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.10),
                     shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                   ),
-                  child: const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+                  child: const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.goldLight, size: 14),
                 ),
               ],
             ),
@@ -1318,130 +1387,114 @@ Widget _buildExecutiveHeader(AppStrings s) {
   }
 
   Widget _buildModernModuleCard(DashboardModule module, bool isDark) {
-    return GlassCard(
-      borderRadius: BorderRadius.circular(22),
-      padding: const EdgeInsets.all(14),
-      color: isDark
-          ? const Color(0xFF1E293B).withValues(alpha: 0.82)
-          : Colors.white.withValues(alpha: 0.90),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.75),
-        width: 1.2,
-      ),
+    final sem = context.semantic;
+    return SintrapTexturedCard(
+      fillHeight: true,
+      crownStripeHeight: 2.5,
+      crownColors: [AppColors.sidebarTop, module.color, AppColors.goldAmber],
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
       onTap: () => widget.onNavigateToModule(module.index),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Top Row: Icon badge + Tag
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: EdgeInsets.all(module.assetIcon != null ? 5 : 9),
-                decoration: BoxDecoration(
-                  color: module.color.withValues(alpha: isDark ? 0.22 : 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: module.color.withValues(alpha: 0.35), width: 1),
-                ),
-                child: module.assetIcon != null
-                    ? Image.asset(module.assetIcon!, width: 28, height: 28, fit: BoxFit.contain)
-                    : Icon(
-                        module.icon,
-                        color: module.color,
-                        size: 20,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(module.assetIcon != null ? 5 : 9),
+                      decoration: BoxDecoration(
+                        color: module.color.withValues(alpha: isDark ? 0.20 : 0.10),
+                        borderRadius: AppRadii.tileRadius,
+                        border: Border.all(
+                          color: module.color.withValues(alpha: 0.30),
+                          width: AppBorders.hairline,
+                        ),
                       ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(8),
+                      child: module.assetIcon != null
+                          ? Image.asset(module.assetIcon!, width: 28, height: 28, fit: BoxFit.contain)
+                          : Icon(
+                              module.icon,
+                              color: module.color,
+                              size: 20,
+                            ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: sem.surfaceSubtle,
+                        borderRadius: AppRadii.badgeRadius,
+                        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+                      ),
+                      child: Text(
+                        module.badgeText,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: sem.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  module.badgeText,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: module.color,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      module.title,
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: sem.textPrimary,
+                        height: 1.15,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      module.subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: sem.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 14,
+                    color: sem.eyebrowGold,
                   ),
                 ),
-              ),
-            ],
-          ),
-
-          // Title & Subtitle
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                module.title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-                  height: 1.15,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 3),
-              Text(
-                module.subtitle,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-
-          // Bottom arrow micro-indicator
-          Align(
-            alignment: Alignment.bottomRight,
-            child: Icon(
-              Icons.arrow_forward_rounded,
-              size: 14,
-              color: module.color.withValues(alpha: 0.75),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
   Widget _buildInstitutionalFooter(bool isDark) {
-    return GlassContainer(
-      borderRadius: BorderRadius.circular(22),
-      padding: const EdgeInsets.all(16),
-      customColor: isDark
-          ? const Color(0xFF1E293B).withValues(alpha: 0.75)
-          : Colors.white.withValues(alpha: 0.88),
-      customBorder: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : AppColors.borderSubtle,
-        width: 1.2,
-      ),
+    final sem = context.semantic;
+    return SintrapTexturedCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: AppColors.primaryColor.withValues(alpha: isDark ? 0.35 : 0.08),
+              color: sem.brandNavy,
               shape: BoxShape.circle,
+              border: Border.all(color: sem.goldAccent.withValues(alpha: 0.6), width: AppBorders.hairline),
             ),
             child: const Icon(
               FontAwesomeIcons.shieldHalved,
-              color: AppColors.accentColor,
-              size: 20,
+              color: AppColors.goldLight,
+              size: 18,
             ),
           ),
           const SizedBox(width: 12),
@@ -1452,9 +1505,10 @@ Widget _buildExecutiveHeader(AppStrings s) {
                 Text(
                   'Alerta Desaparecidos Perú',
                   style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : AppColors.primaryColor,
+                    color: sem.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1462,7 +1516,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
                   'Plataforma Ciudadana Independiente • Enlace Cívico de Búsqueda',
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: sem.textSecondary,
                     height: 1.25,
                   ),
                 ),

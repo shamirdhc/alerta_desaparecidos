@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle, ByteData;
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
@@ -8,11 +9,22 @@ import '../../domain/entities/desaparecido.dart';
 import '../../domain/enums.dart';
 import '../../services/gps_location_service.dart';
 
+/// ============================================================================
+/// 💾 DESAPARECIDO LOCAL DATA SOURCE: BASE DE DATOS Y CACHÉ OFFLINE-FIRST
+/// ============================================================================
+/// Administra el almacenamiento persistente en el dispositivo móvil:
+/// 1. Motor SQLite nativo (sqflite) en Android/iOS con base de datos `desaparecidos_local.db`.
+/// 2. Semilla Policial Precargada (Seed v3): Garantiza que incluso en zonas rurales sin internet
+///    o en caso de caída de red, la ciudadanía y los efectivos puedan consultar los casos críticos.
+/// 3. Estrategia de Sincronización Diferida: Descarga e indexa actualizaciones de Firestore
+///    cuando se recupera la conectividad sin bloquear la experiencia del usuario.
 class DesaparecidoLocalDataSource {
   static const String _dbName = 'desaparecidos_local.db';
   static const int _dbVersion = 1;
   static const String tableName = 'desaparecidos_local';
   static const String keyLastSync = 'desaparecidos_last_sync_timestamp';
+  static const String keySeedVersion = 'desaparecidos_seed_version_v3';
+  static const int currentSeedVersion = 3;
 
   static Database? _database;
 
@@ -24,8 +36,29 @@ class DesaparecidoLocalDataSource {
   }
 
   Future<Database> _initDatabase() async {
-    Directory documentsDirectory = await getApplicationDocumentsDirectory();
-    String path = join(documentsDirectory.path, _dbName);
+    final Directory documentsDirectory = await getApplicationDocumentsDirectory();
+    final String path = join(documentsDirectory.path, _dbName);
+    final dbFile = File(path);
+
+    final prefs = await SharedPreferences.getInstance();
+    final int savedSeedVersion = prefs.getInt(keySeedVersion) ?? 0;
+
+    final bool shouldSeed = !await dbFile.exists() || savedSeedVersion < currentSeedVersion;
+
+    if (shouldSeed) {
+      try {
+        debugPrint('🚀 [LOCAL-DB] Instalando/Actualizando base de datos nacional SQLite precompilada (seed v$currentSeedVersion)...');
+        final ByteData data = await rootBundle.load('assets/data/desaparecidos_seed.db.gz');
+        final List<int> compressed = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        final List<int> bytes = gzip.decode(compressed);
+        await dbFile.writeAsBytes(bytes, flush: true);
+        await prefs.setInt(keySeedVersion, currentSeedVersion);
+        await prefs.setInt(keyLastSync, DateTime.now().millisecondsSinceEpoch);
+        debugPrint('✅ [LOCAL-DB] Base de datos precompilada instalada exitosamente (${bytes.length} bytes).');
+      } catch (e) {
+        debugPrint('⚠️ [LOCAL-DB] Error instalando seed de base de datos: $e');
+      }
+    }
 
     return await openDatabase(
       path,

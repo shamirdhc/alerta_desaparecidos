@@ -23,6 +23,11 @@ PNP_OFFICIAL_PATH = os.path.join(ROOT_DIR, "tools", "pnp_official_genders.json")
 FEMALE_GIVEN_NAMES: Set[str] = {
     'MARIA', 'MARÍA', 'ANA', 'ROSA', 'CARMEN', 'PILAR', 'FLOR', 'ISABEL', 'RUTH',
     'ESTHER', 'LUCIA', 'LUCÍA', 'BEATRIZ', 'MERCEDES', 'ROCIO', 'ROCÍO', 'ROSARIO',
+    'LUCIANA', 'MILENA', 'NAYUMI', 'TATIANA', 'SAORI', 'ASHLEY', 'MARITERE',
+    'ESTESSY', 'YASSIRA', 'YOSELIN', 'ROSLI', 'ROSIO', 'LEYSI', 'LUZMELI',
+    'FABIANA', 'ANGELINA', 'ANAMILE', 'ANTUANED', 'JHASUMY', 'ALESHKA',
+    'LUISANGELIS', 'JOANNE', 'IBET', 'KATERYN', 'ZAIRA', 'HAYNIE',
+    'ALMENDRA', 'JANNIRETH', 'AMARIS', 'AYELIN', 'NAIROM', 'JOSEANNY',
     'MIRIAM', 'MYRIAM', 'JUDITH', 'BELEN', 'BELÉN', 'INES', 'INÉS', 'CONSUELO',
     'MARIBEL', 'ABIGAIL', 'GLADYS', 'SONIA', 'YOLANDA', 'LILIANA', 'JULIA', 'NORMA',
     'OLGA', 'RAQUEL', 'VILMA', 'ZOILA', 'ELIZABETH', 'ELIZABET', 'TERESA', 'SILVIA',
@@ -151,7 +156,8 @@ MALE_GIVEN_NAMES: Set[str] = {
     'SIXTO', 'TACIANO', 'TADEO', 'TELMO', 'TEOBALDO', 'TEOFILO', 'TEÓFILO',
     'TIBURCIO', 'TORIBIO', 'ULISES', 'VALDEMAR', 'VENANCIO', 'WENCESLAO', 'YONY',
     'YONATAN', 'ZACARIAS', 'JOSUE', 'JOSUÉ', 'BRANDON', 'YVAN', 'DAVIDSON',
-    'JOAS', 'ABAD', 'OSTHIN', 'JHONALY', 'JOSIAS'
+    'JOAS', 'ABAD', 'OSTHIN', 'JHONALY', 'JOSIAS', 'ABDULLAH', 'CLODOALDO',
+    'DANNY', 'ALAIN', 'CRISTHIAN', 'JHONATAN', 'YHON', 'EDWAR', 'EDWARD', 'RENAN'
 }
 
 # Apellidos peruanos comunes para que no se confundan con nombres
@@ -178,7 +184,10 @@ COMMON_SURNAMES: Set[str] = {
     'YUPANQUI', 'ZAMBRANO', 'ZAPATA', 'ZAVALETA', 'ZEGARRA', 'ZUÑIGA', 'ZUNIGA',
     'SANTOS', 'HORNA', 'MERA', 'MOREY', 'TOWELL', 'ING', 'CURI', 'LLALLA',
     'CHAMPI', 'MENESES', 'PUMA', 'SAMAME', 'DÁVILA', 'DAVILA', 'AMASIFEN',
-    'HUAYTA', 'YEPES', 'COAGUILA', 'CHIVIGORRI', 'CUNYA', 'TALLEDO', 'MIRES'
+    'HUAYTA', 'YEPES', 'COAGUILA', 'CHIVIGORRI', 'CUNYA', 'TALLEDO', 'MIRES',
+    'SALIK', 'ALLAUJA', 'IPUSHIMA', 'TUIRIMA', 'OLVEA', 'SAHUARICO', 'APONTE',
+    'CUERVA', 'QUIROGA', 'LLAJARUNA', 'CULLA', 'MAURICIO', 'PATIACHI', 'TAKORI',
+    'YAULILAHUA'
 }
 
 _PNP_NORMALIZED_CACHE = None
@@ -227,7 +236,8 @@ def resolve_gender(
     doc_id: Optional[str] = "",
     dni: Optional[str] = "",
     category: Optional[str] = "",
-    url_route: Optional[str] = ""
+    url_route: Optional[str] = "",
+    sexo_oficial: Optional[str] = "",
 ) -> str:
     """
     Determina de manera inequívoca y exhaustiva el género (MASCULINO o FEMENINO).
@@ -247,6 +257,17 @@ def resolve_gender(
         return "FEMENINO"
     if male_matches and not fem_matches:
         return "MASCULINO"
+    if fem_matches and male_matches:
+        for t in non_surname:
+            if t in FEMALE_GIVEN_NAMES:
+                return "FEMENINO"
+            if t in MALE_GIVEN_NAMES:
+                return "MASCULINO"
+
+    # 0.5 Priorizar Sexo Oficial de búsqueda PNP si ya viene discriminado M vs F
+    sx_up = (sexo_oficial or "").strip().upper()
+    if sx_up in ("FEMENINO", "MASCULINO"):
+        return sx_up
 
     # 1. Chequeo contra Base Oficial PNP
     cache = _load_pnp_cache()
@@ -264,12 +285,8 @@ def resolve_gender(
         if "nota_alerta_hombre" in url_route:
             return "MASCULINO"
 
-    # 3. Chequeo gramatical forense en ficha oficial
+    # 3. Chequeo gramatical forense en ficha oficial (evitar 'FENOTIPO: MESTIZA', usado por PNP para ambos sexos)
     det_upper = (detalles or "").upper()
-    if "FENOTIPO: MESTIZA" in det_upper or "FENOTIPO : MESTIZA" in det_upper or "FENOTIPO : BLANCA" in det_upper:
-        return "FEMENINO"
-    if "FENOTIPO: MESTIZO" in det_upper or "FENOTIPO : MESTIZO" in det_upper or "FENOTIPO : BLANCO" in det_upper:
-        return "MASCULINO"
 
     # 4. Extracción de tokens de nombres
     name_tokens = [clean_token(w) for w in (nombres or "").split() if clean_token(w)]

@@ -1,273 +1,516 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'app_tokens.dart';
 
-/// 🏛️ Sistema de Temas Institucional PNP (Dark & Light)
-/// Diseñado con estética Glassmorphism, contraste WCAG AAA y jerarquía tipográfica moderna.
+/// Sistema Centralizado de Temas Institucionales SINTRAP-PNP
+/// Modos: Claro Ejecutivo (`lightTheme`) & Vigilia Nocturna (`darkTheme`).
+/// Pareja tipográfica: `LibreFranklin` (display/titulares) + `Inter` (UI/tablas).
 class AppTheme {
-  // 🌙 Tema Oscuro Institucional PNP (Obsidiana y Slate Táctico)
-  static final ThemeData darkTheme = ThemeData(
-    useMaterial3: true,
+  const AppTheme._();
+
+  static const String bodyFontFamily = 'Inter';
+  static const String displayFontFamily = 'LibreFranklin';
+
+  // ---------------------------------------------------------------------------
+  // TEMA CLARO EJECUTIVO ("SINTRAP Editorial — Lienzo Perla & Azul Noche")
+  // ---------------------------------------------------------------------------
+  static final ThemeData lightTheme = _buildTheme(
+    brightness: Brightness.light,
+    semantic: AppSemanticTheme.light,
+  );
+
+  // ---------------------------------------------------------------------------
+  // TEMA OSCURO INSTITUCIONAL ("Vigilia Nocturna PNP")
+  // ---------------------------------------------------------------------------
+  static final ThemeData darkTheme = _buildTheme(
     brightness: Brightness.dark,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primaryColorLight,
-      brightness: Brightness.dark,
-      primary: AppColors.accentColor,
-      surface: const Color(0xFF0F172A),
-      error: AppColors.errorColor,
-    ),
-    scaffoldBackgroundColor: const Color(0xFF080D1A),
-    cardTheme: CardThemeData(
-      color: const Color(0xFF1E293B).withValues(alpha: 0.82),
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(
-          color: Colors.white.withValues(alpha: 0.14),
-          width: 1.2,
+    semantic: AppSemanticTheme.dark,
+  );
+
+  static ThemeData _buildTheme({
+    required Brightness brightness,
+    required AppSemanticTheme semantic,
+  }) {
+    final bool isDark = brightness == Brightness.dark;
+    final ColorScheme colorScheme = ColorScheme(
+      brightness: brightness,
+      primary: isDark ? semantic.goldAccent : semantic.actionPrimary,
+      onPrimary: isDark ? AppColors.primaryDark : Colors.white,
+      secondary: semantic.goldAccent,
+      onSecondary: AppColors.primaryDark,
+      error: semantic.emergencyCrimson,
+      onError: Colors.white,
+      surface: semantic.surfaceCard,
+      onSurface: semantic.textPrimary,
+      surfaceContainerHighest: semantic.surfaceSubtle,
+      onSurfaceVariant: semantic.textSecondary,
+      outline: semantic.borderHairline,
+      outlineVariant: semantic.inputBorder,
+    );
+
+    final TextTheme textTheme = TextTheme(
+      headlineLarge: TextStyle(
+        fontFamily: displayFontFamily,
+        fontSize: 28,
+        fontWeight: FontWeight.w800,
+        color: semantic.textPrimary,
+        letterSpacing: -0.6,
+        height: 1.15,
+      ),
+      headlineMedium: TextStyle(
+        fontFamily: displayFontFamily,
+        fontSize: 22,
+        fontWeight: FontWeight.w700,
+        color: semantic.textPrimary,
+        letterSpacing: -0.4,
+        height: 1.2,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: displayFontFamily,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: semantic.textPrimary,
+        letterSpacing: -0.25,
+        height: 1.25,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: displayFontFamily,
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: semantic.textPrimary,
+        letterSpacing: -0.15,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: semantic.textPrimary,
+      ),
+      titleSmall: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: semantic.textSecondary,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 15,
+        fontWeight: FontWeight.w400,
+        color: semantic.textPrimary,
+        height: 1.48,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w400,
+        color: semantic.textSecondary,
+        height: 1.45,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        color: semantic.textMuted,
+        height: 1.4,
+      ),
+      labelLarge: const TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: bodyFontFamily,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w700,
+        color: semantic.eyebrowGold,
+        letterSpacing: 1.3,
+      ),
+    );
+
+    final OutlineInputBorder baseInputBorder = OutlineInputBorder(
+      borderRadius: AppRadii.inputRadius,
+      borderSide: BorderSide(
+        color: semantic.inputBorder,
+        width: AppBorders.hairline,
+      ),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: bodyFontFamily,
+      colorScheme: colorScheme,
+      extensions: <ThemeExtension<dynamic>>[semantic],
+      primaryColor: AppColors.primaryColor,
+      primaryColorLight: AppColors.primaryColorLight,
+      scaffoldBackgroundColor: semantic.canvasBg,
+      textTheme: textTheme,
+      dividerTheme: DividerThemeData(
+        color: semantic.borderHairline,
+        thickness: AppBorders.hairline,
+        space: AppSpacing.md,
+      ),
+      iconTheme: IconThemeData(
+        color: semantic.textSecondary,
+        size: 20,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: semantic.surfaceCard,
+        foregroundColor: semantic.textPrimary,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontFamily: displayFontFamily,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: semantic.textPrimary,
+          letterSpacing: -0.25,
+        ),
+        iconTheme: IconThemeData(color: semantic.textPrimary, size: 22),
+        shape: Border(
+          bottom: BorderSide(
+            color: semantic.topbarBorder,
+            width: AppBorders.hairline,
+          ),
         ),
       ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Color(0xFF080D1A),
-      foregroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: true,
-      titleTextStyle: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
-        letterSpacing: 0.3,
-      ),
-      iconTheme: IconThemeData(color: Colors.white, size: 22),
-    ),
-    textTheme: const TextTheme(
-      headlineLarge: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFFF8FAFC),
-        letterSpacing: -0.5,
-      ),
-      headlineMedium: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: Color(0xFFF8FAFC),
-        letterSpacing: -0.3,
-      ),
-      headlineSmall: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFFF8FAFC),
-      ),
-      titleLarge: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: Color(0xFFF8FAFC),
-      ),
-      titleMedium: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFFF8FAFC),
-      ),
-      bodyLarge: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w400,
-        color: Color(0xFFE2E8F0),
-        height: 1.4,
-      ),
-      bodyMedium: TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w400,
-        color: Color(0xFF94A3B8),
-        height: 1.35,
-      ),
-      labelSmall: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFF64748B),
-        letterSpacing: 0.5,
-      ),
-    ),
-    textSelectionTheme: TextSelectionThemeData(
-      cursorColor: AppColors.accentColor,
-      selectionColor: const Color(0xFF38BDF8).withValues(alpha: 0.35),
-      selectionHandleColor: AppColors.accentColor,
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        foregroundColor: Colors.white,
-        backgroundColor: const Color(0xFF1E3E62),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      cardTheme: CardThemeData(
+        color: semantic.surfaceCard,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs / 1.3),
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.cardRadius,
+          side: BorderSide(
+            color: semantic.borderHairline,
+            width: AppBorders.hairline,
+          ),
+        ),
       ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: const Color(0xFF131B2E),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
-      labelStyle: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 14),
-      floatingLabelStyle: const TextStyle(
-        color: AppColors.accentColor,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: isDark
+            ? AppButtonStyles.goldButtonStyle
+            : AppButtonStyles.primaryButtonStyle,
       ),
-      prefixIconColor: const Color(0xFF94A3B8),
-      suffixIconColor: const Color(0xFF94A3B8),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+      filledButtonTheme: FilledButtonThemeData(
+        style: isDark
+            ? AppButtonStyles.goldButtonStyle
+            : AppButtonStyles.primaryButtonStyle,
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.accentColor, width: 1.8),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor:
+              isDark ? semantic.goldAccent : semantic.actionPrimary,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
+          textStyle: const TextStyle(
+            fontFamily: bodyFontFamily,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
-    ),
-  );
-
-  // ☀️ Tema Claro Institucional PNP (Perla Limpio y Acero Táctico)
-  static final ThemeData lightTheme = ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.light,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.primaryColor,
-      brightness: Brightness.light,
-      primary: AppColors.primaryColor,
-      secondary: AppColors.accentColor,
-      surface: AppColors.surfaceWhite,
-      error: AppColors.errorColor,
-    ),
-    primaryColor: AppColors.primaryColor,
-    primaryColorLight: AppColors.primaryColorLight,
-    scaffoldBackgroundColor: AppColors.backgroundColor,
-    cardTheme: CardThemeData(
-      color: AppColors.surfaceCard,
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.borderSubtle, width: 1.2),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: semantic.inputFill,
+        isDense: false,
+        constraints: const BoxConstraints(minHeight: AppSpacing.inputMinHeight),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        hintStyle: TextStyle(color: semantic.textMuted, fontSize: 14),
+        labelStyle: TextStyle(color: semantic.textSecondary, fontSize: 13.5),
+        floatingLabelStyle: TextStyle(
+          color: semantic.inputFocusBorder,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        prefixIconColor: semantic.textSecondary,
+        suffixIconColor: semantic.textSecondary,
+        border: baseInputBorder,
+        enabledBorder: baseInputBorder,
+        disabledBorder: OutlineInputBorder(
+          borderRadius: AppRadii.inputRadius,
+          borderSide: BorderSide(
+            color: semantic.borderHairline.withValues(alpha: 0.6),
+            width: AppBorders.hairline,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadii.inputRadius,
+          borderSide: BorderSide(
+            color: semantic.inputFocusBorder,
+            width: AppBorders.focus,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: AppRadii.inputRadius,
+          borderSide: BorderSide(
+            color: semantic.emergencyCrimson,
+            width: AppBorders.hairline,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: AppRadii.inputRadius,
+          borderSide: BorderSide(
+            color: semantic.emergencyCrimson,
+            width: AppBorders.focus,
+          ),
+        ),
       ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.primaryColor,
-      foregroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: true,
-      titleTextStyle: TextStyle(
-        fontSize: 17,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
-        letterSpacing: 0.3,
+      chipTheme: ChipThemeData(
+        backgroundColor: semantic.actionSoftBg,
+        selectedColor: semantic.brandNavy,
+        secondarySelectedColor: semantic.brandNavy,
+        side: BorderSide(
+          color: semantic.borderHairline,
+          width: AppBorders.hairline,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.pillRadius),
+        labelStyle: TextStyle(
+          fontFamily: bodyFontFamily,
+          color: semantic.textPrimary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
       ),
-      iconTheme: IconThemeData(color: Colors.white, size: 22),
-    ),
-    textTheme: const TextTheme(
-      headlineLarge: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w800,
-        color: AppColors.textColorPrimary,
-        letterSpacing: -0.5,
+      dialogTheme: DialogThemeData(
+        backgroundColor: semantic.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(
+            color: semantic.borderHairline,
+            width: AppBorders.hairline,
+          ),
+        ),
+        titleTextStyle: TextStyle(
+          fontFamily: displayFontFamily,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: semantic.textPrimary,
+        ),
+        contentTextStyle: TextStyle(
+          fontFamily: bodyFontFamily,
+          fontSize: 13.5,
+          color: semantic.textSecondary,
+          height: 1.45,
+        ),
       ),
-      headlineMedium: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textColorPrimary,
-        letterSpacing: -0.3,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: semantic.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: semantic.surfaceCard,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadii.modal),
+          ),
+          side: BorderSide(
+            color: semantic.borderHairline,
+            width: AppBorders.hairline,
+          ),
+        ),
       ),
-      headlineSmall: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textColorPrimary,
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.sidebarTop,
+        contentTextStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.inputRadius,
+          side: BorderSide(
+            color: AppColors.goldBrass.withValues(alpha: 0.4),
+            width: AppBorders.hairline,
+          ),
+        ),
       ),
-      titleLarge: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textColorPrimary,
+      tabBarTheme: TabBarThemeData(
+        indicatorColor: semantic.goldAccent,
+        labelColor: isDark ? semantic.goldAccent : semantic.brandNavy,
+        unselectedLabelColor: semantic.textSecondary,
+        dividerColor: semantic.borderHairline,
+        labelStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
       ),
-      titleMedium: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textColorPrimary,
+      popupMenuTheme: PopupMenuThemeData(
+        color: semantic.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.tileRadius,
+          side: BorderSide(
+            color: semantic.borderHairline,
+            width: AppBorders.hairline,
+          ),
+        ),
       ),
-      bodyLarge: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textColorPrimary,
-        height: 1.4,
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: AppColors.primaryDark,
+          borderRadius: AppRadii.badgeRadius,
+          border: Border.all(
+            color: AppColors.sidebarBorder,
+            width: AppBorders.hairline,
+          ),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          color: Colors.white,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+        ),
       ),
-      bodyMedium: TextStyle(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w400,
-        color: AppColors.textColorSecondary,
-        height: 1.35,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: isDark ? semantic.goldAccent : semantic.actionPrimary,
+        linearTrackColor: semantic.actionSoftBg,
+        circularTrackColor: semantic.actionSoftBg,
       ),
-      labelSmall: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textColorMuted,
-        letterSpacing: 0.5,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: isDark ? semantic.goldAccent : semantic.actionPrimary,
+        selectionColor: (isDark ? semantic.goldAccent : semantic.actionPrimary)
+            .withValues(alpha: 0.24),
+        selectionHandleColor:
+            isDark ? semantic.goldAccent : semantic.actionPrimary,
       ),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: AppButtonStyles.primaryButtonStyle,
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primaryColorLight,
-        side: const BorderSide(color: AppColors.borderMedium, width: 1.2),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderSubtle),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.borderSubtle),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primaryColorLight, width: 1.8),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.errorColor),
-      ),
-    ),
-  );
+    );
+  }
 }
 
+/// Presets globales de botones alineados a `executive.css` y `refinamiento.css`.
 class AppButtonStyles {
+  const AppButtonStyles._();
+
   static final ButtonStyle primaryButtonStyle = ElevatedButton.styleFrom(
     foregroundColor: AppColors.buttonTextColor,
-    backgroundColor: AppColors.primaryColor,
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    elevation: 2,
-    shadowColor: AppColors.primaryColor.withValues(alpha: 0.3),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    backgroundColor: AppColors.actionBlue,
+    disabledForegroundColor: AppColors.textColorMuted,
+    disabledBackgroundColor: AppColors.actionSoftBg,
+    minimumSize: const Size(0, AppSpacing.buttonMinHeight),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.sm + 1,
+    ),
+    textStyle: const TextStyle(
+      fontFamily: AppTheme.bodyFontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+    ),
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
+  ).copyWith(
+    overlayColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.hovered)) {
+        return AppColors.actionBlueHover.withValues(alpha: 0.16);
+      }
+      if (states.contains(WidgetState.pressed)) {
+        return Colors.white.withValues(alpha: 0.12);
+      }
+      return null;
+    }),
   );
+
+  static ButtonStyle secondaryButtonStyle({bool isDark = false}) {
+    final semantic = isDark ? AppSemanticTheme.dark : AppSemanticTheme.light;
+    return OutlinedButton.styleFrom(
+      foregroundColor: semantic.textPrimary,
+      backgroundColor: isDark ? semantic.surfaceSubtle : semantic.surfaceCard,
+      minimumSize: const Size(0, AppSpacing.buttonMinHeight),
+      side: BorderSide(
+        color: isDark ? AppColors.borderDarkInput : AppColors.borderMedium,
+        width: AppBorders.hairline,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
+      textStyle: const TextStyle(
+        fontFamily: AppTheme.bodyFontFamily,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+      ),
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return BorderSide(
+            color: AppColors.goldBrass,
+            width: AppBorders.hairline,
+          );
+        }
+        return BorderSide(
+          color: isDark ? AppColors.borderDarkInput : AppColors.borderMedium,
+          width: AppBorders.hairline,
+        );
+      }),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.hovered)) {
+          return isDark
+              ? AppColors.surfaceDarkSubtle
+              : AppColors.actionSoftHoverBg;
+        }
+        return isDark ? semantic.surfaceSubtle : semantic.surfaceCard;
+      }),
+    );
+  }
 
   static final ButtonStyle goldButtonStyle = ElevatedButton.styleFrom(
     foregroundColor: AppColors.primaryDark,
     backgroundColor: AppColors.accentColor,
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-    elevation: 2,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    minimumSize: const Size(0, AppSpacing.buttonMinHeight),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.sm + 1,
+    ),
+    textStyle: const TextStyle(
+      fontFamily: AppTheme.bodyFontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w800,
+    ),
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
+  );
+
+  static final ButtonStyle dangerButtonStyle = ElevatedButton.styleFrom(
+    foregroundColor: Colors.white,
+    backgroundColor: AppColors.errorColor,
+    minimumSize: const Size(0, AppSpacing.buttonMinHeight),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.lg,
+      vertical: AppSpacing.sm + 1,
+    ),
+    textStyle: const TextStyle(
+      fontFamily: AppTheme.bodyFontFamily,
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+    ),
+    elevation: 0,
+    shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
   );
 }

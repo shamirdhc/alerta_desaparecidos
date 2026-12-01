@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
+import '../../../services/session_service.dart';
 import '../../../services/spectator_mode_service.dart';
 import '../../../common/localization/app_strings.dart';
+import '../../../common/styles/styles.dart';
 
+import '../../../core/utils/app_logger.dart';
 class FeedbackScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -23,7 +25,6 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     with SingleTickerProviderStateMixin {
   final TextEditingController _feedbackController = TextEditingController();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
 
   late TabController _tabController;
 
@@ -90,7 +91,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
 
   Future<void> _loadUserFeedback() async {
     try {
-      final user = _auth.currentUser;
+      final user = await SessionService.ensureFirebaseAuth();
       final prefs = await SharedPreferences.getInstance();
       final effectiveUid = user?.uid ?? prefs.getString('citizen_uid');
 
@@ -124,7 +125,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
         }
       }
     } catch (e) {
-      print('Error loading feedback: $e');
+      AppLogger.error('FeedbackScreen', 'Error loading feedback: $e');
       if (mounted) {
         setState(() {
           _isLoadingHistory = false;
@@ -166,7 +167,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     });
 
     try {
-      final user = _auth.currentUser;
+      final user = await SessionService.ensureFirebaseAuth();
       final prefs = await SharedPreferences.getInstance();
 
       String citizenUid = user?.uid ?? prefs.getString('citizen_uid') ?? '';
@@ -291,121 +292,116 @@ class _FeedbackScreenState extends State<FeedbackScreen>
   void _showSuccessDialog() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF10B981), Color(0xFF059669)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      builder: (ctx) {
+        final sem = ctx.semantic;
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: sem.surfaceCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadii.modalRadius,
+            side: BorderSide(color: sem.borderHairline),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, AppSpacing.md),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [sem.foundEmerald, AppColors.successColor],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: AppShadows.card(isDark: isDark),
                 ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF10B981).withOpacity(0.35),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: AppColors.surfaceWhite,
+                  size: 38,
+                ),
               ),
-              child: const Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 38,
+              const SizedBox(height: 18),
+              Text(
+                '¡Aporte Recibido!',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: sem.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              '¡Aporte Recibido!',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                _selectedPillar == 'bien'
+                    ? '¡Gracias por tus palabras de aliento! Tu apoyo impulsa a todo nuestro equipo.'
+                    : _selectedPillar == 'fallando'
+                        ? 'Tu reporte fue registrado para que el equipo técnico lo resuelva de inmediato.'
+                        : '¡Gran idea! Las mejores mejoras de la plataforma nacen de sugerencias como la tuya.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: sem.textSecondary,
+                  height: 1.4,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _selectedPillar == 'bien'
-                  ? '¡Gracias por tus palabras de aliento! Tu apoyo impulsa a todo nuestro equipo.'
-                  : _selectedPillar == 'fallando'
-                      ? 'Tu reporte fue registrado para que el equipo técnico lo resuelva de inmediato.'
-                      : '¡Gran idea! Las mejores mejoras de la plataforma nacen de sugerencias como la tuya.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Color(0xFF475569),
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.workspace_premium_rounded,
-                      color: Color(0xFF2563EB), size: 18),
-                  SizedBox(width: 8),
-                  Text(
-                    '🏅 Colaborador de la Comunidad',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1E40AF),
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.xs),
+                decoration: BoxDecoration(
+                  color: sem.execNoteBg,
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(color: sem.execNoteBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.workspace_premium_rounded, color: sem.goldAccent, size: 18),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      '🏅 Colaborador de la Comunidad',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: sem.textPrimary,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _tabController.animateTo(1);
+                },
+                style: AppButtonStyles.primaryButtonStyle,
+                child: const Text(
+                  'Ver Mis Aportes',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
                   ),
-                ],
+                ),
               ),
             ),
           ],
-        ),
-        actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _tabController.animateTo(1); // Ir a la pestaña de "Mis Aportes"
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Ver Mis Aportes',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC), // Slate 50 ultra limpio
+      backgroundColor: sem.canvasBg,
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -413,22 +409,14 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             constraints: const BoxConstraints(maxWidth: 760),
             child: Column(
               children: [
-                // Cabecera Vanguardista
-                _buildHeroHeader(),
-
-                // Barra de pestañas segmentada moderna
-                _buildTabBar(),
-
-                // Contenido dinámico según la pestaña
+                _buildHeroHeader(sem),
+                _buildTabBar(sem),
                 Expanded(
                   child: TabBarView(
                     controller: _tabController,
                     children: [
-                      // Pestaña 1: Crear nuevo aporte
-                      _buildCreateFeedbackTab(),
-
-                      // Pestaña 2: Historial y trazabilidad de aportes
-                      _buildMyFeedbackHistoryTab(),
+                      _buildCreateFeedbackTab(sem),
+                      _buildMyFeedbackHistoryTab(sem),
                     ],
                   ),
                 ),
@@ -440,25 +428,18 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     );
   }
 
-  // Cabecera Hero con diseño moderno PNP
-  Widget _buildHeroHeader() {
+  Widget _buildHeroHeader(AppSemanticTheme sem) {
     final strings = AppStrings.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.md),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: AppColors.policeHeroGradient,
+        border: const Border(
+          bottom: BorderSide(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withOpacity(0.12),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: AppShadows.topBar(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -466,8 +447,11 @@ class _FeedbackScreenState extends State<FeedbackScreen>
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.surfaceWhite,
+                  size: 20,
+                ),
                 tooltip: strings.isQuechua ? 'Qallariyman kutiy' : 'Volver al Inicio',
                 onPressed: () {
                   if (widget.onBack != null) {
@@ -477,36 +461,34 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                   }
                 },
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withOpacity(0.12),
-                  padding: const EdgeInsets.all(8),
+                  backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.12),
+                  padding: const EdgeInsets.all(AppSpacing.xs),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF38BDF8).withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.accentColor.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
                         border: Border.all(
-                          color: const Color(0xFF38BDF8).withOpacity(0.4),
-                          width: 0.8,
+                          color: AppColors.goldSoftBorder,
+                          width: AppBorders.hairline,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.auto_awesome,
-                              color: Color(0xFF38BDF8), size: 12),
+                          const Icon(Icons.auto_awesome, color: AppColors.goldLight, size: 12),
                           const SizedBox(width: 5),
                           Text(
                             strings.coCreationBadge,
                             style: const TextStyle(
-                              color: Color(0xFFBAE6FD),
+                              color: AppColors.goldLight,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.5,
@@ -515,13 +497,14 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       strings.yourVoiceSavesLives,
                       style: const TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: AppColors.surfaceWhite,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -530,12 +513,12 @@ class _FeedbackScreenState extends State<FeedbackScreen>
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             strings.sendYourIdea,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12.5,
-              color: Colors.blue.shade100,
+              color: AppColors.sidebarMutedFg,
               height: 1.35,
             ),
           ),
@@ -544,35 +527,34 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     );
   }
 
-  // Barra de pestañas segmentada moderna
-  Widget _buildTabBar() {
+  Widget _buildTabBar(AppSemanticTheme sem) {
     final strings = AppStrings.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      padding: const EdgeInsets.all(4),
+      margin: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0),
-        borderRadius: BorderRadius.circular(16),
+        color: sem.surfaceSubtle,
+        borderRadius: AppRadii.heroRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
       ),
       child: TabBar(
         controller: _tabController,
         indicator: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          gradient: AppColors.sidebarActivePillGradient,
+          borderRadius: AppRadii.tileRadius,
+          border: Border.all(color: AppColors.goldSoftBorder),
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
-        labelColor: const Color(0xFF0F172A),
-        unselectedLabelColor: const Color(0xFF64748B),
-        labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-        unselectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
+        labelColor: AppColors.sidebarActiveFg,
+        unselectedLabelColor: sem.textSecondary,
+        labelStyle: const TextStyle(
+          fontFamily: AppTheme.displayFontFamily,
+          fontWeight: FontWeight.w800,
+          fontSize: 13.5,
+        ),
+        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
         tabs: [
@@ -582,7 +564,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
               children: [
                 const Icon(Icons.add_circle_outline_rounded, size: 17),
                 const SizedBox(width: 6),
-                Text(strings.newContribution),
+                Flexible(child: Text(strings.newContribution, overflow: TextOverflow.ellipsis)),
               ],
             ),
           ),
@@ -592,10 +574,13 @@ class _FeedbackScreenState extends State<FeedbackScreen>
               children: [
                 const Icon(Icons.inbox_rounded, size: 17),
                 const SizedBox(width: 6),
-                Text(
-                  _myFeedbackList.isNotEmpty
-                      ? '${strings.myContributions} (${_myFeedbackList.length})'
-                      : strings.myContributions,
+                Flexible(
+                  child: Text(
+                    _myFeedbackList.isNotEmpty
+                        ? '${strings.myContributions} (${_myFeedbackList.length})'
+                        : strings.myContributions,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -606,30 +591,31 @@ class _FeedbackScreenState extends State<FeedbackScreen>
   }
 
   // ==================== PESTAÑA 1: NUEVO APORTE ====================
-  Widget _buildCreateFeedbackTab() {
+  Widget _buildCreateFeedbackTab(AppSemanticTheme sem) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (PolicePreviewModeService.isPreviewActive) ...[
             Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF06B6D4)),
+                color: AppColors.sidebarTop,
+                borderRadius: AppRadii.cardRadius,
+                border: Border.all(color: AppColors.goldSoftBorder),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.info_outline, color: Color(0xFF06B6D4)),
+                  Icon(Icons.info_outline, color: AppColors.goldLight),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Modo Vista Previa: Esta bandeja es para sugerencias ciudadanas. Como policía, el envío está restringido.',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: AppColors.surfaceWhite, fontSize: 12),
                     ),
                   ),
                 ],
@@ -637,95 +623,104 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             ),
           ] else if (SpectatorModeService.isSpectator) ...[
             Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C1929),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF38BDF8)),
+                color: AppColors.sidebarTop,
+                borderRadius: AppRadii.cardRadius,
+                border: Border.all(color: AppColors.goldSoftBorder),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.visibility_rounded, color: Color(0xFF38BDF8), size: 20),
+                  const Icon(Icons.visibility_rounded, color: AppColors.goldLight, size: 20),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
                       'Modo Espectador: Puedes leer y navegar las guías y sugerencias. Para enviar un aporte cívico, inicia sesión.',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(color: AppColors.surfaceWhite, fontSize: 12),
                     ),
                   ),
                   TextButton(
                     onPressed: () => SpectatorModeService.promptLogin(context),
-                    child: const Text('Acceder', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Acceder',
+                      style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
             ),
           ],
 
-          // PASO 1: Selector de 3 Pilares
-          const Text(
+          Text(
             '1. ¿Qué deseas compartir hoy?',
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w800,
+              color: sem.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
 
           Row(
             children: [
               Expanded(
                 child: _buildPillarCard(
+                  sem: sem,
+                  isDark: isDark,
                   id: 'bien',
                   title: 'Qué hacemos bien',
                   subtitle: 'Elogios y funciones útiles',
                   icon: Icons.thumb_up_alt_rounded,
-                  activeGradient: const [Color(0xFF10B981), Color(0xFF059669)],
-                  activeColor: const Color(0xFF10B981),
+                  activeGradient: [sem.foundEmerald, AppColors.successColor],
+                  activeColor: sem.foundEmerald,
                   badgeEmoji: '💚',
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: _buildPillarCard(
+                  sem: sem,
+                  isDark: isDark,
                   id: 'fallando',
                   title: 'Qué está fallando',
                   subtitle: 'Errores, lentitud o fallas',
                   icon: Icons.warning_amber_rounded,
-                  activeGradient: const [Color(0xFFF59E0B), Color(0xFFD97706)],
-                  activeColor: const Color(0xFFF59E0B),
+                  activeGradient: [sem.warningAmber, sem.kpiBronzeGold],
+                  activeColor: sem.warningAmber,
                   badgeEmoji: '⚠️',
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: _buildPillarCard(
+                  sem: sem,
+                  isDark: isDark,
                   id: 'idea',
                   title: 'Tengo una idea',
                   subtitle: 'Nuevas propuestas',
                   icon: Icons.lightbulb_rounded,
-                  activeGradient: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                  activeColor: const Color(0xFF6366F1),
+                  activeGradient: [AppColors.sidebarTop, sem.actionPrimary],
+                  activeColor: sem.actionPrimary,
                   badgeEmoji: '💡',
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
 
-          // PASO 2: ¿En qué parte del aplicativo?
-          const Text(
+          Text(
             '2. ¿En qué parte del aplicativo?',
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w800,
+              color: sem.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
 
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -734,7 +729,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
               children: _categories.map((cat) {
                 final isSelected = _selectedCategory == cat;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
                   child: FilterChip(
                     label: Text(cat),
                     selected: isSelected,
@@ -743,24 +738,20 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                         _selectedCategory = cat;
                       });
                     },
-                    selectedColor: const Color(0xFF2563EB).withOpacity(0.12),
-                    backgroundColor: Colors.white,
+                    selectedColor: AppColors.sidebarTop,
+                    backgroundColor: sem.surfaceCard,
+                    checkmarkColor: AppColors.goldLight,
                     side: BorderSide(
-                      color: isSelected
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFFCBD5E1),
-                      width: isSelected ? 1.5 : 1,
+                      color: isSelected ? AppColors.goldSoftBorder : sem.borderHairline,
+                      width: isSelected ? 1.4 : AppBorders.hairline,
                     ),
                     labelStyle: TextStyle(
                       fontSize: 12.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected
-                          ? const Color(0xFF1E40AF)
-                          : const Color(0xFF334155),
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                      color: isSelected ? AppColors.goldLight : sem.textPrimary,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.tileRadius,
                     ),
                   ),
                 );
@@ -768,39 +759,41 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
 
-          // PASO 3: Atajos Rápidos (Zero Friction)
           Row(
-            children: const [
-              Icon(Icons.bolt_rounded, color: Color(0xFFF59E0B), size: 18),
-              SizedBox(width: 6),
-              Text(
-                '3. Atajos rápidos con 1 toque (opcional)',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
+            children: [
+              Icon(Icons.bolt_rounded, color: sem.goldAccent, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '3. Atajos rápidos con 1 toque (opcional)',
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: sem.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
 
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: (_quickTemplates[_selectedPillar] ?? []).map((template) {
               return ActionChip(
                 label: Text(template),
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFE2E8F0)),
+                backgroundColor: sem.surfaceCard,
+                side: BorderSide(color: sem.borderHairline),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppRadii.cardRadius,
                 ),
-                labelStyle: const TextStyle(
+                labelStyle: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF475569),
+                  color: sem.textSecondary,
                   fontWeight: FontWeight.w500,
                 ),
                 onPressed: () {
@@ -818,97 +811,91 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             }).toList(),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
 
-          // PASO 4: Caja de texto descriptiva
-          const Text(
+          Text(
             '4. Cuéntanos en detalle tu experiencia',
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+              fontWeight: FontWeight.w800,
+              color: sem.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
 
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              color: sem.inputFill,
+              borderRadius: AppRadii.modalRadius,
               border: Border.all(
-                color: _hasText
-                    ? const Color(0xFF2563EB)
-                    : const Color(0xFFCBD5E1),
-                width: 1.5,
+                color: _hasText ? sem.inputFocusBorder : sem.inputBorder,
+                width: _hasText ? AppBorders.focus : AppBorders.hairline,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              boxShadow: AppShadows.card(isDark: isDark),
             ),
-            child: TextField(
-              controller: _feedbackController,
-              enabled: !_isSubmitting,
-              maxLines: 5,
-              minLines: 3,
-              cursorColor: const Color(0xFF2563EB),
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFF0F172A), // Slate 900 súper nítido
-                fontWeight: FontWeight.w500,
-                height: 1.4,
-              ),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                hintText: _selectedPillar == 'bien'
-                    ? '¿Qué función te gustó más o te ayudó recientemente?...'
-                    : _selectedPillar == 'fallando'
-                        ? 'Describe qué ocurrió, en qué pantalla y qué esperabas ver...'
-                        : 'Escribe tu propuesta o sugerencia para mejorar la app...',
-                hintStyle: const TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
+            child: ClipRRect(
+              borderRadius: AppRadii.modalRadius,
+              child: TextField(
+                controller: _feedbackController,
+                enabled: !_isSubmitting,
+                maxLines: 5,
+                minLines: 3,
+                cursorColor: sem.actionPrimary,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: sem.textPrimary,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
                 ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.all(16),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: sem.inputFill,
+                  hintText: _selectedPillar == 'bien'
+                      ? '¿Qué función te gustó más o te ayudó recientemente?...'
+                      : _selectedPillar == 'fallando'
+                          ? 'Describe qué ocurrió, en qué pantalla y qué esperabas ver...'
+                          : 'Escribe tu propuesta o sugerencia para mejorar la app...',
+                  hintStyle: TextStyle(
+                    color: sem.textMuted,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.all(AppSpacing.md),
+                ),
+                onChanged: (val) {
+                  final has = val.trim().isNotEmpty;
+                  if (has != _hasText) {
+                    setState(() {
+                      _hasText = has;
+                    });
+                  }
+                },
               ),
-              onChanged: (val) {
-                final has = val.trim().isNotEmpty;
-                if (has != _hasText) {
-                  setState(() {
-                    _hasText = has;
-                  });
-                }
-              },
             ),
           ),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFECACA)),
+                color: sem.emergencyCrimson.withValues(alpha: 0.1),
+                borderRadius: AppRadii.tileRadius,
+                border: Border.all(color: sem.emergencyCrimson.withValues(alpha: 0.35)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline_rounded,
-                      color: Color(0xFFDC2626), size: 18),
-                  const SizedBox(width: 8),
+                  Icon(Icons.error_outline_rounded, color: sem.emergencyCrimson, size: 18),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFFB91C1C),
-                        fontWeight: FontWeight.w500,
+                        color: sem.emergencyCrimson,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -917,46 +904,43 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             ),
           ],
 
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xl),
 
-          // Botón de Envío Vanguardista
           SizedBox(
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
               onPressed: _isSubmitting ? null : _submitFeedback,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _selectedPillar == 'bien'
-                    ? const Color(0xFF059669)
-                    : _selectedPillar == 'fallando'
-                        ? const Color(0xFFD97706)
-                        : const Color(0xFF2563EB),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 3,
-                shadowColor: const Color(0xFF2563EB).withOpacity(0.4),
-              ),
+              style: _selectedPillar == 'bien'
+                  ? ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.successColor,
+                      foregroundColor: AppColors.surfaceWhite,
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.heroRadius),
+                      elevation: 0,
+                    )
+                  : _selectedPillar == 'fallando'
+                      ? AppButtonStyles.goldButtonStyle
+                      : AppButtonStyles.primaryButtonStyle,
               child: _isSubmitting
                   ? const SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: Colors.white,
+                        color: AppColors.surfaceWhite,
                       ),
                     )
-                  : Row(
+                  : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                      children: [
+                        Icon(Icons.send_rounded, size: 20),
                         SizedBox(width: 10),
                         Text(
                           'Enviar mi sugerencia o aporte',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            fontFamily: AppTheme.displayFontFamily,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -966,20 +950,20 @@ class _FeedbackScreenState extends State<FeedbackScreen>
 
           const SizedBox(height: 14),
 
-          // Nota de privacidad y seguridad ciudadana
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.lock_outline_rounded,
-                    color: Color(0xFF94A3B8), size: 14),
-                SizedBox(width: 6),
-                Text(
-                  'Tu privacidad está protegida. Solo tu primer nombre es visible.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Color(0xFF64748B),
-                    fontWeight: FontWeight.w500,
+              children: [
+                Icon(Icons.lock_outline_rounded, color: sem.textMuted, size: 14),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Tu privacidad está protegida. Solo tu primer nombre es visible.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: sem.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -990,8 +974,9 @@ class _FeedbackScreenState extends State<FeedbackScreen>
     );
   }
 
-  // Tarjeta de Pilar (3 opciones clave)
   Widget _buildPillarCard({
+    required AppSemanticTheme sem,
+    required bool isDark,
     required String id,
     required String title,
     required String subtitle,
@@ -1010,31 +995,18 @@ class _FeedbackScreenState extends State<FeedbackScreen>
             _selectedPillar = id;
           });
         },
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AppRadii.modalRadius,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppDurations.fast,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
           decoration: BoxDecoration(
-            color: isSelected ? activeColor.withOpacity(0.08) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
+            color: isSelected ? activeColor.withValues(alpha: isDark ? 0.14 : 0.08) : sem.surfaceCard,
+            borderRadius: AppRadii.modalRadius,
             border: Border.all(
-              color: isSelected ? activeColor : const Color(0xFFE2E8F0),
-              width: isSelected ? 2 : 1,
+              color: isSelected ? activeColor : sem.borderHairline,
+              width: isSelected ? 1.8 : AppBorders.hairline,
             ),
-            boxShadow: [
-              if (isSelected)
-                BoxShadow(
-                  color: activeColor.withOpacity(0.18),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                )
-              else
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.02),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-            ],
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
           child: Column(
             children: [
@@ -1042,15 +1014,13 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  gradient: isSelected
-                      ? LinearGradient(colors: activeGradient)
-                      : null,
-                  color: isSelected ? null : const Color(0xFFF1F5F9),
+                  gradient: isSelected ? LinearGradient(colors: activeGradient) : null,
+                  color: isSelected ? null : sem.surfaceSubtle,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: isSelected
-                      ? Icon(icon, color: Colors.white, size: 22)
+                      ? Icon(icon, color: AppColors.surfaceWhite, size: 22)
                       : Text(badgeEmoji, style: const TextStyle(fontSize: 20)),
                 ),
               ),
@@ -1061,10 +1031,10 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: isSelected ? activeColor : const Color(0xFF0F172A),
+                  color: isSelected ? activeColor : sem.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
@@ -1072,7 +1042,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10,
-                  color: isSelected ? activeColor.withOpacity(0.85) : const Color(0xFF64748B),
+                  color: isSelected ? activeColor.withValues(alpha: 0.9) : sem.textSecondary,
                   fontWeight: FontWeight.w500,
                   height: 1.2,
                 ),
@@ -1085,17 +1055,18 @@ class _FeedbackScreenState extends State<FeedbackScreen>
   }
 
   // ==================== PESTAÑA 2: MIS APORTES ====================
-  Widget _buildMyFeedbackHistoryTab() {
+  Widget _buildMyFeedbackHistoryTab(AppSemanticTheme sem) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (_isLoadingHistory) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+      return Center(
+        child: CircularProgressIndicator(color: sem.goldAccent),
       );
     }
 
     if (_myFeedbackList.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1103,53 +1074,47 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: sem.actionSoftBg,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(color: sem.borderHairline),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.inbox_outlined,
                   size: 40,
-                  color: Color(0xFF3B82F6),
+                  color: sem.actionPrimary,
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 'Aún no tienes aportes enviados',
                 style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  fontWeight: FontWeight.w800,
+                  color: sem.textPrimary,
                 ),
               ),
-              const SizedBox(height: 8),
-              const Text(
+              const SizedBox(height: AppSpacing.xs),
+              Text(
                 'Tus opiniones, sugerencias e ideas de mejora aparecerán aquí con su estado de revisión.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: Color(0xFF64748B),
+                  color: sem.textSecondary,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               ElevatedButton.icon(
                 onPressed: () {
                   _tabController.animateTo(0);
                 },
-                icon: const Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text(
                   'Crear mi primer aporte',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                style: AppButtonStyles.primaryButtonStyle,
               ),
             ],
           ),
@@ -1159,7 +1124,7 @@ class _FeedbackScreenState extends State<FeedbackScreen>
 
     return ListView.builder(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xl),
       itemCount: _myFeedbackList.length,
       itemBuilder: (context, index) {
         final item = _myFeedbackList[index];
@@ -1174,48 +1139,42 @@ class _FeedbackScreenState extends State<FeedbackScreen>
         String badgeText;
 
         if (type == 'bien') {
-          badgeColor = const Color(0xFF10B981);
+          badgeColor = sem.foundEmerald;
           badgeIcon = Icons.thumb_up_alt_rounded;
           badgeText = 'Lo que hacemos bien';
         } else if (type == 'fallando') {
-          badgeColor = const Color(0xFFF59E0B);
+          badgeColor = sem.warningAmber;
           badgeIcon = Icons.warning_amber_rounded;
           badgeText = 'Reporte de fallo';
         } else {
-          badgeColor = const Color(0xFF6366F1);
+          badgeColor = sem.actionPrimary;
           badgeIcon = Icons.lightbulb_rounded;
           badgeText = 'Idea / Sugerencia';
         }
 
+        final isImplemented = status == 'implementado';
+
         return Container(
           margin: const EdgeInsets.only(bottom: 14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.modalRadius,
+            border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Fila de encabezado: Tipo y Estado
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
                       decoration: BoxDecoration(
-                        color: badgeColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(10),
+                        color: badgeColor.withValues(alpha: 0.12),
+                        borderRadius: AppRadii.inputRadius,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1234,42 +1193,35 @@ class _FeedbackScreenState extends State<FeedbackScreen>
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: 3),
                       decoration: BoxDecoration(
-                        color: status == 'implementado'
-                            ? const Color(0xFFF0FDF4)
-                            : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(8),
+                        color: isImplemented
+                            ? sem.foundEmerald.withValues(alpha: 0.10)
+                            : sem.surfaceSubtle,
+                        borderRadius: AppRadii.badgeRadius,
                         border: Border.all(
-                          color: status == 'implementado'
-                              ? const Color(0xFF86EFAC)
-                              : const Color(0xFFCBD5E1),
+                          color: isImplemented
+                              ? sem.foundEmerald.withValues(alpha: 0.4)
+                              : sem.borderHairline,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            status == 'implementado'
+                            isImplemented
                                 ? Icons.task_alt_rounded
                                 : Icons.radio_button_checked_rounded,
                             size: 11,
-                            color: status == 'implementado'
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFF64748B),
+                            color: isImplemented ? sem.foundEmerald : sem.textSecondary,
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xxs),
                           Text(
-                            status == 'implementado'
-                                ? '¡Implementado! ✨'
-                                : 'Recibido',
+                            isImplemented ? '¡Implementado! ✨' : 'Recibido',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: status == 'implementado'
-                                  ? const Color(0xFF15803D)
-                                  : const Color(0xFF475569),
+                              color: isImplemented ? sem.foundEmerald : sem.textSecondary,
                             ),
                           ),
                         ],
@@ -1280,73 +1232,70 @@ class _FeedbackScreenState extends State<FeedbackScreen>
 
                 const SizedBox(height: 10),
 
-                // Categoría
                 Row(
                   children: [
-                    const Icon(Icons.folder_outlined,
-                        color: Color(0xFF94A3B8), size: 14),
+                    Icon(Icons.folder_outlined, color: sem.textMuted, size: 14),
                     const SizedBox(width: 5),
                     Text(
                       category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
+                        color: sem.textSecondary,
                       ),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
 
-                // Mensaje del usuario
                 Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
-                    color: Color(0xFF0F172A),
+                    color: sem.textPrimary,
                     height: 1.4,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
 
-                // Respuesta del equipo / sistema
                 if (response != null && response.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.tileRadius,
+                      border: Border.all(color: sem.borderHairline),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.shield_outlined,
-                          color: Color(0xFF2563EB),
+                          color: sem.actionPrimary,
                           size: 16,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Equipo de Desarrollo Cívico:',
                                 style: TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1E40AF),
+                                  fontWeight: FontWeight.w800,
+                                  color: sem.actionPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 response,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: Color(0xFF334155),
+                                  color: sem.textSecondary,
                                   height: 1.35,
                                 ),
                               ),

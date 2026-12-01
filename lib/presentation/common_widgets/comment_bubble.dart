@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_tokens.dart';
+import '../../common/utils/geo_maps_helper.dart';
 
 class CommentBubble extends StatefulWidget {
   final String text;
@@ -11,6 +14,8 @@ class CommentBubble extends StatefulWidget {
   final bool isLastSent;
   final String? userName;
   final String? estadoModeracion;
+  final VoidCallback? onReportComment;
+  final VoidCallback? onBlockUser;
 
   String get getUserId => userId;
 
@@ -24,6 +29,8 @@ class CommentBubble extends StatefulWidget {
     this.isLastSent = false,
     this.userName,
     this.estadoModeracion,
+    this.onReportComment,
+    this.onBlockUser,
   });
 
   @override
@@ -187,30 +194,35 @@ class _CommentBubbleState extends State<CommentBubble>
   Widget _buildModerationBadge() {
     final estado = widget.estadoModeracion?.toLowerCase();
     if (estado == 'rechazado') return const SizedBox.shrink();
+    final sem = context.semantic;
+    final badgeFg = widget.isCurrentUser ? AppColors.goldLight : sem.foundEmerald;
+    final badgeBg = widget.isCurrentUser
+        ? sem.goldAccent.withValues(alpha: 0.16)
+        : sem.foundEmerald.withValues(alpha: 0.10);
 
     // Insignia estética de IA PNP para comentarios validados
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
       decoration: BoxDecoration(
-        color: const Color(0xFFECFDF5),
-        borderRadius: BorderRadius.circular(6),
+        color: badgeBg,
+        borderRadius: AppRadii.badgeRadius,
         border: Border.all(
-          color: const Color(0xFF10B981).withOpacity(0.35),
+          color: badgeFg.withValues(alpha: 0.35),
           width: 0.8,
         ),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 11, color: Color(0xFF059669)),
-          SizedBox(width: 4),
+          Icon(Icons.auto_awesome_rounded, size: 11, color: badgeFg),
+          const SizedBox(width: 4),
           Text(
-            'Validado por IA PNP',
+            'Verificado por Moderación IA',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF059669),
+              color: badgeFg,
               letterSpacing: 0.2,
             ),
           ),
@@ -221,6 +233,8 @@ class _CommentBubbleState extends State<CommentBubble>
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final formattedTimestamp = widget.timestamp != null
         ? DateFormat('dd/MM/yyyy • HH:mm').format(widget.timestamp!.toDate())
         : 'Reciente';
@@ -247,26 +261,19 @@ class _CommentBubbleState extends State<CommentBubble>
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: sem.actionSoftBg,
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0284C7).withOpacity(0.25),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: sem.goldAccent.withValues(alpha: 0.55),
+                        width: 1.2,
+                      ),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       _displayName.isNotEmpty ? _displayName[0].toUpperCase() : 'C',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
+                      style: TextStyle(
+                        color: sem.brandNavy,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -281,55 +288,40 @@ class _CommentBubbleState extends State<CommentBubble>
                     ),
                     decoration: BoxDecoration(
                       gradient: widget.isCurrentUser
-                          ? const LinearGradient(
-                              colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            )
+                          ? AppColors.policeHeroGradient
                           : null,
-                      color: widget.isCurrentUser ? null : Colors.white,
+                      color: widget.isCurrentUser ? null : sem.surfaceCard,
                       border: Border.all(
                         color: widget.isCurrentUser
-                            ? const Color(0xFF3B82F6).withOpacity(0.5)
-                            : const Color(0xFFE2E8F0),
-                        width: 1.2,
+                            ? sem.goldAccent.withValues(alpha: 0.4)
+                            : sem.borderHairline,
+                        width: AppBorders.hairline,
                       ),
                       borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(18),
-                        topRight: const Radius.circular(18),
+                        topLeft: const Radius.circular(AppRadii.modal),
+                        topRight: const Radius.circular(AppRadii.modal),
                         bottomLeft: widget.isCurrentUser
-                            ? const Radius.circular(18)
-                            : const Radius.circular(4),
+                            ? const Radius.circular(AppRadii.modal)
+                            : const Radius.circular(AppSpacing.xxs),
                         bottomRight: widget.isCurrentUser
-                            ? const Radius.circular(4)
-                            : const Radius.circular(18),
+                            ? const Radius.circular(AppSpacing.xxs)
+                            : const Radius.circular(AppRadii.modal),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: widget.isCurrentUser
-                              ? const Color(0xFF2563EB).withOpacity(0.22)
-                              : Colors.black.withOpacity(0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      boxShadow: AppShadows.card(isDark: isDark),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Moderation Badge si aplica
                         _buildModerationBadge(),
-
-                        // Nombre de autor
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: _isLoading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   height: 10,
                                   width: 60,
                                   child: LinearProgressIndicator(
-                                    backgroundColor: Color(0xFFE2E8F0),
+                                    backgroundColor: sem.borderHairline,
                                   ),
                                 )
                               : Row(
@@ -342,48 +334,159 @@ class _CommentBubbleState extends State<CommentBubble>
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.1,
                                         color: widget.isCurrentUser
-                                            ? Colors.white
-                                            : const Color(0xFF1E40AF),
+                                            ? AppColors.sidebarActiveFg
+                                            : sem.actionPrimary,
                                       ),
                                     ),
                                     if (widget.isCurrentUser) ...[
                                       const SizedBox(width: 5),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withOpacity(0.25),
-                                          borderRadius: BorderRadius.circular(6),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1.5,
                                         ),
-                                        child: const Text(
+                                        decoration: BoxDecoration(
+                                          color: sem.goldAccent.withValues(alpha: 0.22),
+                                          borderRadius: AppRadii.badgeRadius,
+                                        ),
+                                        child: Text(
                                           'Tú',
                                           style: TextStyle(
                                             fontSize: 9.5,
                                             fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                                            color: AppColors.sidebarActiveFg,
                                           ),
                                         ),
+                                      ),
+                                    ],
+                                    if (!widget.isCurrentUser &&
+                                        (widget.onReportComment != null ||
+                                            widget.onBlockUser != null)) ...[
+                                      const SizedBox(width: 6),
+                                      PopupMenuButton<String>(
+                                        tooltip: 'Opciones de moderación',
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                        iconSize: 16,
+                                        icon: Icon(
+                                          Icons.more_horiz_rounded,
+                                          size: 16,
+                                          color: sem.textMuted,
+                                        ),
+                                        onSelected: (value) {
+                                          if (value == 'report') {
+                                            widget.onReportComment?.call();
+                                          } else if (value == 'block') {
+                                            widget.onBlockUser?.call();
+                                          }
+                                        },
+                                        itemBuilder: (ctx) => [
+                                          if (widget.onReportComment != null)
+                                            const PopupMenuItem<String>(
+                                              value: 'report',
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.flag_outlined, size: 17, color: AppColors.warningColor),
+                                                  SizedBox(width: 8),
+                                                  Text('Reportar comentario', style: TextStyle(fontSize: 13)),
+                                                ],
+                                              ),
+                                            ),
+                                          if (widget.onBlockUser != null)
+                                            const PopupMenuItem<String>(
+                                              value: 'block',
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.block_rounded, size: 17, color: AppColors.errorColor),
+                                                  SizedBox(width: 8),
+                                                  Text('Bloquear usuario', style: TextStyle(fontSize: 13)),
+                                                ],
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ],
                                   ],
                                 ),
                         ),
-
-                        // Texto del comentario
-                        Text(
-                          widget.text,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w400,
-                            color: widget.isCurrentUser
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                            height: 1.4,
+                        GestureDetector(
+                          onTap: GeoMapsHelper.hasGeoreference(widget.text)
+                              ? () => GeoMapsHelper.openGoogleMaps(widget.text)
+                              : null,
+                          child: Text(
+                            widget.text,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w400,
+                              color: widget.isCurrentUser
+                                  ? Colors.white
+                                  : sem.textPrimary,
+                              height: 1.4,
+                            ),
                           ),
                         ),
-
+                        if (GeoMapsHelper.hasGeoreference(widget.text)) ...[
+                          const SizedBox(height: 8),
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () => GeoMapsHelper.openGoogleMaps(widget.text),
+                              borderRadius: AppRadii.inputRadius,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: widget.isCurrentUser
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : sem.actionSoftBg,
+                                  borderRadius: AppRadii.inputRadius,
+                                  border: Border.all(
+                                    color: widget.isCurrentUser
+                                        ? sem.goldAccent.withValues(alpha: 0.55)
+                                        : sem.actionPrimary.withValues(alpha: 0.35),
+                                    width: AppBorders.hairline,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.map_rounded,
+                                      size: 15,
+                                      color: widget.isCurrentUser
+                                          ? sem.goldAccent
+                                          : sem.actionPrimary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        GeoMapsHelper.getLabelForGeoref(widget.text),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: widget.isCurrentUser
+                                              ? Colors.white
+                                              : sem.actionPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 13,
+                                      color: widget.isCurrentUser
+                                          ? Colors.white70
+                                          : sem.actionPrimary,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
-
-                        // Fecha y hora
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -391,8 +494,8 @@ class _CommentBubbleState extends State<CommentBubble>
                               Icons.access_time_rounded,
                               size: 11,
                               color: widget.isCurrentUser
-                                ? Colors.white70
-                                : const Color(0xFF94A3B8),
+                                  ? Colors.white70
+                                  : sem.textMuted,
                             ),
                             const SizedBox(width: 3),
                             Text(
@@ -402,7 +505,7 @@ class _CommentBubbleState extends State<CommentBubble>
                                 fontWeight: FontWeight.w500,
                                 color: widget.isCurrentUser
                                     ? Colors.white70
-                                    : const Color(0xFF94A3B8),
+                                    : sem.textMuted,
                               ),
                             ),
                           ],
@@ -417,25 +520,18 @@ class _CommentBubbleState extends State<CommentBubble>
                     width: 34,
                     height: 34,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      gradient: AppColors.policeHeroGradient,
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1D4ED8).withOpacity(0.3),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: sem.goldAccent.withValues(alpha: 0.65),
+                        width: 1.2,
+                      ),
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_rounded,
-                      color: Colors.white,
-                      size: 19,
+                      color: sem.goldAccent,
+                      size: 18,
                     ),
                   ),
                 ],

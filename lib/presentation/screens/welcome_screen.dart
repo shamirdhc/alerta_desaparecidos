@@ -1,16 +1,24 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
 import '../../helpers/database_helpers.dart';
+import '../../services/fcm_notification_service.dart';
 import '../../services/gps_location_service.dart';
 import '../../services/session_service.dart';
 import '../../services/spectator_mode_service.dart';
 import '../../services/pwa_install_service.dart';
 import 'modern_login_screen.dart';
 import '../common_widgets/language_selector_toggle.dart';
+import '../common_widgets/adaptive_command_scaffold.dart';
 import '../../common/localization/app_strings.dart';
+import '../../common/styles/app_theme.dart';
+import '../../common/styles/app_tokens.dart';
+import '../../common/assets/app_assets.dart';
+import '../../core/performance/adaptive_performance_service.dart';
 
 /// Pantalla Oficial de Bienvenida y Configuración Rápida Ciudadana.
 /// Reemplaza el antiguo flujo de dos pantallas (Welcome + Login Google).
@@ -80,7 +88,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     _floatController = AnimationController(
       duration: const Duration(milliseconds: 2400),
       vsync: this,
-    )..repeat(reverse: true);
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_floatController, reverse: true);
 
     _floatAnimation = Tween<Offset>(
       begin: Offset.zero,
@@ -223,10 +232,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   ),
                 ],
               ),
-              backgroundColor: const Color(0xFF059669),
+              backgroundColor: AppColors.successColor,
               behavior: SnackBarBehavior.floating,
               duration: const Duration(seconds: 4),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.tileRadius),
             ),
           );
         }
@@ -235,7 +244,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('No se pudo obtener el GPS exacto. Selecciona tu ubicación manualmente.'),
-              backgroundColor: Color(0xFFD97706),
+              backgroundColor: AppColors.warningColor,
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -246,7 +255,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Aviso GPS: $e. Elige tu zona en los selectores.'),
-            backgroundColor: const Color(0xFFD97706),
+            backgroundColor: AppColors.warningColor,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -334,18 +343,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     final fullName = '$nombres $apellidos'.trim();
 
     try {
-      // 1. Autenticación anónima silenciosa en segundo plano
-      User? user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        try {
-          final userCred = await FirebaseAuth.instance
-              .signInAnonymously()
-              .timeout(const Duration(seconds: 6));
-          user = userCred.user;
-        } catch (authError) {
-          debugPrint('⚠️ [AUTH SILENCIOSA] Aviso o fallback offline: $authError');
-        }
-      }
+      // 1. Autenticación anónima silenciosa garantizada
+      final User? user = await SessionService.ensureFirebaseAuth();
+      try {
+        await user?.updateDisplayName(fullName);
+      } catch (_) {}
 
       final String effectiveUid = user?.uid ?? 'citizen_${DateTime.now().millisecondsSinceEpoch}';
 
@@ -365,6 +367,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
       // Guardar también en ubicación GPS para filtros del feed
       await GpsLocationService.saveLocation(depName, provName, distrito: distName);
+      unawaited(FCMNotificationService().syncCurrentSessionAndPreferences());
 
       // 3. Sincronizar en Firestore con la colección 'ciudadanos'
       try {
@@ -435,9 +438,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             ),
           ],
         ),
-        backgroundColor: const Color(0xFFDC2626),
+        backgroundColor: AppColors.errorColor,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
         duration: const Duration(seconds: 4),
       ),
     );
@@ -468,14 +471,16 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 constraints: const BoxConstraints(maxWidth: 580),
                 child: Container(
               height: MediaQuery.of(context).size.height * 0.72,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F172A),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(28),
-                  topRight: Radius.circular(28),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceDarkElevated,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadii.modal + 6),
                 ),
                 border: Border(
-                  top: BorderSide(color: Color(0x33F59E0B), width: 1.5),
+                  top: BorderSide(
+                    color: AppColors.accentColor.withValues(alpha: 0.35),
+                    width: AppBorders.hairline,
+                  ),
                 ),
               ),
               child: Column(
@@ -520,22 +525,25 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       style: const TextStyle(color: Colors.white, fontSize: 14),
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: Colors.white.withOpacity(0.08),
+                        fillColor: Colors.white.withValues(alpha: 0.08),
                         hintText: 'Buscar en la lista...',
                         hintStyle: const TextStyle(color: Colors.white54, fontSize: 13.5),
                         prefixIcon: const Icon(Icons.search_rounded, color: Colors.white70, size: 20),
                         contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.white.withOpacity(0.15)),
+                          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.white.withOpacity(0.15)),
+                          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5),
+                          borderRadius: AppRadii.heroRadius,
+                          borderSide: const BorderSide(
+                            color: AppColors.accentColor,
+                            width: AppBorders.focus,
+                          ),
                         ),
                       ),
                       onChanged: (val) {
@@ -556,7 +564,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         : ListView.separated(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                             itemCount: filteredItems.length,
-                            separatorBuilder: (_, __) => Divider(color: Colors.white.withOpacity(0.06), height: 1),
+                            separatorBuilder: (_, __) => Divider(color: Colors.white.withValues(alpha: 0.06), height: 1),
                             itemBuilder: (_, index) {
                               final item = filteredItems[index];
                               final itemName = item['name']?.toString() ?? '';
@@ -610,80 +618,267 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   Widget build(BuildContext context) {
     final strings = AppStrings.of(context);
     final isQuechua = strings.isQuechua;
+    final isDesktop = AdaptiveCommandScaffold.isDesktopViewport(context);
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: AppColors.policeHeroGradient,
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                  child: Column(
+      backgroundColor: AppColors.sidebarBottom,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isDesktop) ...[
+            Positioned.fill(
+              child: Image.asset(
+                AppAssets.imageWelcomeHeroWeb,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.22, -0.08),
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => const DecoratedBox(
+                  decoration: BoxDecoration(gradient: AppColors.sidebarGradient),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      AppColors.sidebarBottom.withValues(alpha: 0.94),
+                      const Color(0xCC091C2A),
+                      const Color(0x470E2336),
+                      AppColors.sidebarBottom.withValues(alpha: 0.86),
+                    ],
+                    stops: const [0.0, 0.34, 0.62, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppColors.sidebarBottom.withValues(alpha: 0.45),
+                      Colors.transparent,
+                      AppColors.sidebarBottom.withValues(alpha: 0.85),
+                    ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ] else
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppColors.sidebarGradient),
+              ),
+            ),
+          SafeArea(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: isDesktop
+                  ? _buildDesktopSplitWelcome(isQuechua)
+                  : _buildMobileWelcome(isQuechua),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopSplitWelcome(bool isQuechua) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+      child: Row(
+        children: [
+          // Columna Izquierda: Misión + Acceso 1-Tap de Emergencia
+          Expanded(
+            flex: 6,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const SizedBox(height: 10),
-
-                      // Insignia Institucional + Selector de Idioma (Quechua / Español)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: _buildHeaderInsignia(isQuechua),
-                          ),
-                          const SizedBox(width: 8),
-                          const LanguageSelectorToggle(),
-                        ],
+                      Flexible(child: _buildHeaderInsignia(isQuechua)),
+                      const SizedBox(width: 12),
+                      const LanguageSelectorToggle(),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'ALERTA TEMPRANA · D.L. N° 1428',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 2.2,
+                                color: AppColors.accentColor,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            RichText(
+                              text: TextSpan(
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.displayFontFamily,
+                                  fontSize: 42,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.08,
+                                  letterSpacing: -0.8,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: isQuechua ? 'CHINKASQA\n' : 'ALERTA\n',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                  TextSpan(
+                                    text: isQuechua ? 'RUNAKUNATA\n' : 'DESAPARECIDOS\n',
+                                    style: const TextStyle(color: AppColors.accentColor),
+                                  ),
+                                  TextSpan(
+                                    text: isQuechua ? 'MASKAY' : 'PERÚ 24/7',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: AppColors.sidebarBottom.withValues(alpha: 0.56),
+                                borderRadius: AppRadii.cardRadius,
+                                border: Border.all(
+                                  color: AppColors.goldSoftBorder.withValues(alpha: 0.28),
+                                  width: AppBorders.hairline,
+                                ),
+                              ),
+                              child: Text(
+                                isQuechua
+                                    ? 'Llaqtanchispi chinkasqa runakunata utqay maskanapaq, pistas apachinapaq hinaspa ayllu waqaychanapaq.'
+                                    : 'Consulta alertas AMBER en tiempo real, aporta pistas georreferenciadas y ubica tu comisaría más cercana sin demoras.',
+                                style: const TextStyle(
+                                  fontSize: 14.5,
+                                  color: AppColors.sidebarItemFg,
+                                  height: 1.48,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            _buildEmergencyOneTapButton(isQuechua),
+                          ],
+                        ),
                       ),
+                    ],
+                  ),
+                  _buildFooterAndPoliceLink(isQuechua),
+                ],
+              ),
+            ),
+          ),
 
-                      const SizedBox(height: 22),
-
-                      // Logo 3D con efecto de iluminación y halo
-                      _build3DAnimatedLogo(),
-
-                      const SizedBox(height: 20),
-
-                      // Título y propuesta de valor
-                      _buildTitleAndSubtitle(isQuechua),
-
-                      const SizedBox(height: 24),
-
-                      // Tarjeta de Formulario Rápido
+          // Columna Derecha: Emblema Renovado + Tarjeta de Registro Ciudadano Local
+          Expanded(
+            flex: 5,
+            child: Center(
+              child: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _build3DAnimatedLogo(size: 84),
+                      const SizedBox(height: 14),
                       _buildQuickRegistrationCard(isQuechua),
-
-                      const SizedBox(height: 24),
-
-                      // Botón Principal de Entrada
+                      const SizedBox(height: 16),
                       _buildEnterButton(isQuechua),
-
-                      const SizedBox(height: 16),
-
-                      // Separador O BIEN
-                      _buildDividerOr(isQuechua),
-
-                      const SizedBox(height: 16),
-
-                      // Botón Modo Explorador (Solo mirar)
-                      _buildExplorerModeButton(isQuechua),
-
-                      const SizedBox(height: 22),
-
-                      // Footer institucional y acceso policial
-                      _buildFooterAndPoliceLink(isQuechua),
-
-                      const SizedBox(height: 16),
                     ],
                   ),
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileWelcome(bool isQuechua) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(child: _buildHeaderInsignia(isQuechua)),
+                  const SizedBox(width: 8),
+                  const LanguageSelectorToggle(),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _build3DAnimatedLogo(),
+              const SizedBox(height: 14),
+              _buildTitleAndSubtitle(isQuechua),
+              const SizedBox(height: 18),
+              // Acceso de Emergencia 1-Tap arriba del formulario (Crisis UX)
+              _buildEmergencyOneTapButton(isQuechua),
+              const SizedBox(height: 16),
+              _buildDividerOr(isQuechua),
+              const SizedBox(height: 16),
+              _buildQuickRegistrationCard(isQuechua),
+              const SizedBox(height: 18),
+              _buildEnterButton(isQuechua),
+              const SizedBox(height: 20),
+              _buildFooterAndPoliceLink(isQuechua),
+              const SizedBox(height: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmergencyOneTapButton(bool isQuechua) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: _isSubmitting ? null : _enterAsExplorer,
+        icon: const Icon(Icons.campaign_rounded, size: 22),
+        label: Text(
+          isQuechua
+              ? 'UTQAY YAYKUY · CHINKASQAKUNATA QHAWAY'
+              : '¿EMERGENCIA? VER ALERTAS ACTIVAS AHORA',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.errorColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
@@ -692,23 +887,47 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
   Widget _buildHeaderInsignia(bool isQuechua) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF59E0B).withOpacity(0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.4), width: 1.2),
+        color: AppColors.sidebarBottom.withValues(alpha: 0.72),
+        borderRadius: AppRadii.pillRadius,
+        border: Border.all(
+          color: AppColors.accentColor.withValues(alpha: 0.55),
+          width: AppBorders.hairline,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.shield_rounded, color: Color(0xFFF59E0B), size: 14),
-          const SizedBox(width: 7),
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.goldLight, width: 1.0),
+            ),
+            child: ClipOval(
+              child: Image.asset(
+                AppAssets.iconAppPolice,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.shield_rounded,
+                  color: AppColors.accentColor,
+                  size: 14,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           Flexible(
             child: Text(
-              isQuechua ? 'LLAQTAP UTQAY WILLAKUYNIN • PERÚ' : 'RED CIUDADANA DE ALERTA TEMPRANA • PERÚ',
+              isQuechua
+                  ? 'LLAQTAP UTQAY WILLAKUYNIN • PERÚ'
+                  : 'RED CIUDADANA DE ALERTA TEMPRANA • PERÚ',
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                color: Color(0xFFFCD34D),
+                color: AppColors.sidebarActiveFg,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
@@ -720,71 +939,56 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     );
   }
 
-  Widget _build3DAnimatedLogo() {
+  Widget _build3DAnimatedLogo({double size = 128}) {
     return SlideTransition(
       position: _floatAnimation,
       child: Center(
         child: Container(
-          width: 130,
-          height: 130,
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF1E3A8A), // Azul institucional
-                Color(0xFF0F172A), // Slate profundo
-              ],
-            ),
+            gradient: AppColors.policeHeroGradient,
             border: Border.all(
-              color: const Color(0xFFF59E0B).withOpacity(0.85),
-              width: 3.0,
+              color: AppColors.accentColor.withValues(alpha: 0.9),
+              width: 2.2,
             ),
             boxShadow: [
-              // Halo exterior dorado/ámbar
               BoxShadow(
-                color: const Color(0xFFF59E0B).withOpacity(0.35),
-                blurRadius: 36,
-                spreadRadius: 6,
-                offset: const Offset(0, 8),
+                color: AppColors.accentColor.withValues(alpha: 0.28),
+                blurRadius: 30,
+                spreadRadius: 3,
+                offset: const Offset(0, 6),
               ),
-              // Sombra inferior 3D
               const BoxShadow(
                 color: Colors.black87,
                 blurRadius: 20,
                 offset: Offset(0, 14),
               ),
-              // Luz cenital interior 3D
-              BoxShadow(
-                color: Colors.white.withOpacity(0.25),
-                blurRadius: 10,
-                offset: const Offset(-4, -4),
-              ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
+          child: ClipOval(
             child: Image.asset(
-              'assets/icons/icon_police.png',
-              fit: BoxFit.contain,
+              AppAssets.iconAppPolice,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 if (wasSynchronouslyLoaded || frame != null) {
                   return child;
                 }
-                return const Center(
+                return Center(
                   child: Icon(
                     Icons.shield_rounded,
-                    color: Color(0xFFF59E0B),
-                    size: 56,
+                    color: AppColors.accentColor,
+                    size: size * 0.42,
                   ),
                 );
               },
-              errorBuilder: (_, __, ___) => const Center(
+              errorBuilder: (_, __, ___) => Center(
                 child: Icon(
                   Icons.shield_rounded,
-                  color: Color(0xFFF59E0B),
-                  size: 56,
+                  color: AppColors.accentColor,
+                  size: size * 0.42,
                 ),
               ),
             ),
@@ -801,8 +1005,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           isQuechua ? 'CHINKASQA RUNAKUNA WILLAY' : 'ALERTA DESAPARECIDOS',
           textAlign: TextAlign.center,
           style: const TextStyle(
+            fontFamily: AppTheme.displayFontFamily,
             fontSize: 27,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             color: Colors.white,
             letterSpacing: -0.4,
             shadows: [
@@ -810,12 +1015,16 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.xs),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(10),
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: AppRadii.inputRadius,
+            border: Border.all(
+              color: AppColors.accentColor.withValues(alpha: 0.28),
+              width: AppBorders.hairline,
+            ),
           ),
           child: Text(
             isQuechua
@@ -824,12 +1033,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF67E8F9),
+              color: AppColors.sidebarActiveFg,
               letterSpacing: 0.3,
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.sm),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
@@ -839,7 +1048,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13.5,
-              color: Colors.white.withOpacity(0.85),
+              color: Colors.white.withValues(alpha: 0.85),
               height: 1.4,
             ),
           ),
@@ -852,28 +1061,27 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withOpacity(0.88),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.14), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.4),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        gradient: AppColors.policeCardGradient,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppColors.sidebarBorder,
+          width: AppBorders.hairline,
+        ),
+        boxShadow: AppShadows.elevated(isDark: true),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Subtítulo de sección
           Row(
             children: [
-              const Icon(Icons.person_pin_rounded, color: Color(0xFFF59E0B), size: 20),
-              const SizedBox(width: 8),
+              const Icon(Icons.person_pin_rounded, color: AppColors.accentColor, size: 20),
+              const SizedBox(width: AppSpacing.xs),
               Text(
-                isQuechua ? 'Yanapaq Llaqtamasipa Willakuynin' : 'Datos del Ciudadano Colaborador',
+                isQuechua
+                    ? 'Yanapaq Llaqtamasipa Willakuynin'
+                    : 'Datos del Ciudadano Colaborador',
                 style: const TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   color: Colors.white,
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -919,7 +1127,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
 
           const SizedBox(height: 18),
-          Divider(color: Colors.white.withOpacity(0.12), height: 1),
+          Divider(color: Colors.white.withValues(alpha: 0.12), height: 1),
           const SizedBox(height: 16),
 
           // Cabecera de Ubicación Territorial con Botón GPS
@@ -928,7 +1136,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             children: [
               Row(
                 children: [
-                  const Icon(Icons.location_on_rounded, color: Color(0xFF10B981), size: 19),
+                  const Icon(Icons.location_on_rounded, color: AppColors.successColor, size: 19),
                   const SizedBox(width: 6),
                   Text(
                     isQuechua ? 'Maypi kasqayki kiti' : 'Tu Zona de Alerta',
@@ -940,16 +1148,18 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   ),
                 ],
               ),
-              // Botón Auto-detectar GPS
               InkWell(
                 onTap: _isDetectingGps ? null : _detectGpsLocation,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.tileRadius,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4), width: 1),
+                    color: AppColors.successColor.withValues(alpha: 0.16),
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(
+                      color: AppColors.successColor.withValues(alpha: 0.45),
+                      width: AppBorders.hairline,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -958,17 +1168,24 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         const SizedBox(
                           width: 13,
                           height: 13,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF34D399)),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.successLight,
+                          ),
                         )
                       else
-                        const Icon(Icons.my_location_rounded, color: Color(0xFF34D399), size: 14),
+                        const Icon(
+                          Icons.my_location_rounded,
+                          color: AppColors.successLight,
+                          size: 14,
+                        ),
                       const SizedBox(width: 6),
                       Text(
                         isQuechua ? 'GPS tariy' : 'Auto-detectar GPS',
                         style: const TextStyle(
-                          color: Color(0xFF34D399),
+                          color: AppColors.successLight,
                           fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -1062,7 +1279,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
           ),
@@ -1078,24 +1295,31 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           decoration: InputDecoration(
             counterText: '',
             filled: true,
-            fillColor: Colors.white.withOpacity(0.06),
+            fillColor: Colors.white.withValues(alpha: 0.06),
             prefixText: prefixText,
-            prefixStyle: const TextStyle(color: Color(0xFFF59E0B), fontSize: 14.5, fontWeight: FontWeight.bold),
+            prefixStyle: const TextStyle(
+              color: AppColors.accentColor,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+            ),
             prefixIcon: Icon(icon, color: Colors.white70, size: 20),
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 13.5),
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.35), fontSize: 13.5),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.14)),
+              borderRadius: AppRadii.heroRadius,
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.14)),
+              borderRadius: AppRadii.heroRadius,
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFF59E0B), width: 1.5),
+              borderRadius: AppRadii.heroRadius,
+              borderSide: const BorderSide(
+                color: AppColors.accentColor,
+                width: AppBorders.focus,
+              ),
             ),
           ),
         ),
@@ -1113,17 +1337,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }) {
     return InkWell(
       onTap: isEnabled ? onTap : null,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppRadii.cardRadius,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isEnabled ? Colors.white.withOpacity(0.06) : Colors.white.withOpacity(0.02),
-          borderRadius: BorderRadius.circular(14),
+          color: isEnabled
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.white.withValues(alpha: 0.02),
+          borderRadius: AppRadii.cardRadius,
           border: Border.all(
             color: isSelected
-                ? const Color(0xFFF59E0B).withOpacity(0.6)
-                : Colors.white.withOpacity(0.12),
-            width: isSelected ? 1.4 : 1.0,
+                ? AppColors.accentColor.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.12),
+            width: isSelected ? 1.4 : AppBorders.hairline,
           ),
         ),
         child: Row(
@@ -1132,7 +1358,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               icon,
               size: 19,
               color: isSelected
-                  ? const Color(0xFFF59E0B)
+                  ? AppColors.accentColor
                   : (isEnabled ? Colors.white70 : Colors.white24),
             ),
             const SizedBox(width: 12),
@@ -1143,7 +1369,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   Text(
                     label,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.55),
+                      color: Colors.white.withValues(alpha: 0.55),
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1179,13 +1405,12 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       child: ElevatedButton(
         onPressed: _isSubmitting ? null : _submitOnboarding,
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF0F172A),
-          elevation: 8,
-          shadowColor: const Color(0xFFF59E0B).withOpacity(0.35),
-          padding: const EdgeInsets.symmetric(vertical: 17),
+          backgroundColor: AppColors.accentColor,
+          foregroundColor: AppColors.primaryDark,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: _isSubmitting
@@ -1193,17 +1418,17 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const SizedBox(
-                    width: 22,
-                    height: 22,
+                    width: 20,
+                    height: 20,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0F172A)),
+                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryDark),
                     ),
                   ),
                   const SizedBox(width: 14),
                   Text(
-                    isQuechua ? 'Yaykuchkanmi...' : 'Ingresando a la plataforma...',
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    isQuechua ? 'Yaykuchkanmi...' : 'Ingresando al sistema...',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                 ],
               )
@@ -1211,10 +1436,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    isQuechua ? 'PLATAFORMAMAN YAYKUY' : 'INGRESAR A LA PLATAFORMA',
+                    isQuechua ? 'PLATAFORMAMAN YAYKUY' : 'INGRESAR AL SISTEMA',
                     style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -1229,164 +1454,148 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   Widget _buildDividerOr(bool isQuechua) {
     return Row(
       children: [
-        Expanded(child: Divider(color: Colors.white.withOpacity(0.18), height: 1)),
+        Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.18), height: 1)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
-            isQuechua ? 'ICHAQA' : 'O BIEN',
+            isQuechua ? 'ICHAQA' : 'O REGISTRA TUS DATOS PARA ALERTAS LOCALES',
+            textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 11,
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
+              letterSpacing: 0.8,
             ),
           ),
         ),
-        Expanded(child: Divider(color: Colors.white.withOpacity(0.18), height: 1)),
+        Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.18), height: 1)),
       ],
-    );
-  }
-
-  Widget _buildExplorerModeButton(bool isQuechua) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withOpacity(0.7),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFF38BDF8).withOpacity(0.45),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0284C7).withOpacity(0.15),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _isSubmitting ? null : _enterAsExplorer,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0284C7).withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFF38BDF8).withOpacity(0.5),
-                      width: 1,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.visibility_rounded,
-                    color: Color(0xFF38BDF8),
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              isQuechua
-                                  ? 'Qhawaylla qhaway / Maskay'
-                                  : 'Solo quiero explorar y mirar',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.1,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF59E0B).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFFF59E0B).withOpacity(0.6),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Text(
-                              isQuechua ? 'Mana sesion' : 'Sin sesión',
-                              style: const TextStyle(
-                                color: Color(0xFFFCD34D),
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        isQuechua
-                            ? 'Qhawaylla qhaway • Sapa kutim formularioman kutinki'
-                            : 'Consulta alertas ciudadanas • Sesión temporal',
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: Color(0xFF38BDF8),
-                  size: 15,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
   Widget _buildFooterAndPoliceLink(bool isQuechua) {
     return Column(
       children: [
-        // Leyenda de confidencialidad
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        // Aviso Cívico de Independencia + Ley N° 29733
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.06),
+            borderRadius: AppRadii.tileRadius,
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.14),
+              width: AppBorders.hairline,
+            ),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14, color: AppColors.accentColor),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      isQuechua
+                          ? 'Llaqtamasi yanapakuy app (Manam Estado institucionpa oficial appschu). Fuente pública: Portal de Desaparecidos.'
+                          : 'Plataforma ciudadana independiente. No representa ni es una app oficial de la PNP ni del Estado. Fuente pública de referencia: desaparecidosenperu.policia.gob.pe.',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.35,
+                        color: Colors.white.withValues(alpha: 0.78),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 13, color: Colors.white.withValues(alpha: 0.6)),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      isQuechua
+                          ? 'Willakuyniykikunaqa Ley N° 29733 kamachikuyman hinam waqaychasqa kachkan.'
+                          : 'Datos protegidos conforme a la Ley N° 29733 de Protección de Datos.',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white.withValues(alpha: 0.65),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 14,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 14, color: Colors.white.withOpacity(0.6)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                isQuechua
-                    ? 'Willakuyniykikunaqa Ley N° 29733 kamachikuyman hinam waqaychasqa kachkan.'
-                    : 'Datos protegidos conforme a la Ley N° 29733 de Protección de Datos.',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withOpacity(0.65),
+            InkWell(
+              onTap: () => launchUrl(
+                Uri.parse('https://pnpalerta.web.app/privacidad.html'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  isQuechua ? 'Pakasqa Kamachiy' : 'Política de Privacidad',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.accentColor,
+                    decoration: TextDecoration.underline,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                textAlign: TextAlign.center,
+              ),
+            ),
+            InkWell(
+              onTap: () => launchUrl(
+                Uri.parse('https://pnpalerta.web.app/terminos.html'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  isQuechua ? 'Llamkay Kamachiykuna' : 'Términos de Uso',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.accentColor,
+                    decoration: TextDecoration.underline,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: () => launchUrl(
+                Uri.parse('https://pnpalerta.web.app/eliminar-cuenta.html'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  'Eliminar Cuenta',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white.withValues(alpha: 0.72),
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
               ),
             ),
           ],
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         // Acceso Administrativo discreto
         InkWell(
@@ -1397,13 +1606,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.admin_panel_settings_rounded, size: 16, color: Color(0xFF67E8F9)),
+                const Icon(
+                  Icons.admin_panel_settings_rounded,
+                  size: 16,
+                  color: AppColors.accentColor,
+                ),
                 const SizedBox(width: 8),
                 Text(
-                  isQuechua ? '¿Kamachiqchu kanki? Administrador yaykuy' : '¿Eres Administrador? Acceso de Gestión',
+                  isQuechua
+                      ? '¿Kamachiqchu kanki? Administrador yaykuy'
+                      : '¿Eres Administrador? Acceso de Gestión',
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: Color(0xFF67E8F9),
+                    color: AppColors.sidebarActiveFg,
                     fontWeight: FontWeight.w600,
                     decoration: TextDecoration.underline,
                   ),

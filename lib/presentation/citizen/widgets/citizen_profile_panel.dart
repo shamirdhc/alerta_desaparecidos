@@ -1,11 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 import '../../../services/session_service.dart';
+import '../../../services/fcm_notification_service.dart';
 import '../../../services/gps_location_service.dart';
+import '../../../services/account_deletion_service.dart';
 import '../../../common/constants/peru_locations.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
 import '../../common_widgets/scale_on_tap.dart';
 import '../../common_widgets/tactile_surface_container.dart';
 
@@ -68,6 +76,8 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
   bool _isEditing = false;
   bool _isSaving = false;
   bool _isDetectingGps = false;
+  String _loadedNombres = '';
+  String _loadedApellidos = '';
 
   late TextEditingController _nombreCompletoController;
   late TextEditingController _celularController;
@@ -94,6 +104,21 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
 
   Future<void> _loadExistingUserData() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedNombres = (prefs.getString('user_nombres') ?? '').trim();
+      final cachedApellidos = (prefs.getString('user_apellidos') ?? '').trim();
+      if (mounted && (cachedNombres.isNotEmpty || cachedApellidos.isNotEmpty)) {
+        setState(() {
+          _loadedNombres = cachedNombres;
+          _loadedApellidos = cachedApellidos;
+          if (_nombreCompletoController.text.trim().isEmpty ||
+              _nombreCompletoController.text.trim().toLowerCase() == 'usuario') {
+            _nombreCompletoController.text =
+                '$cachedNombres $cachedApellidos'.trim().toUpperCase();
+          }
+        });
+      }
+
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
         final doc = await FirebaseFirestore.instance.collection('ciudadanos').doc(user.uid).get();
@@ -101,9 +126,11 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
           final data = doc.data();
           if (data != null) {
             setState(() {
-              final nombres = data['nombres']?.toString() ?? '';
-              final apellidos = data['apellidos']?.toString() ?? '';
-              final full = data['nombre_completo']?.toString() ?? '$nombres $apellidos'.trim();
+              final nombres = data['nombres']?.toString().trim() ?? '';
+              final apellidos = data['apellidos']?.toString().trim() ?? '';
+              if (nombres.isNotEmpty) _loadedNombres = nombres;
+              _loadedApellidos = apellidos;
+              final full = data['nombre_completo']?.toString().trim() ?? '$nombres $apellidos'.trim();
               if (full.isNotEmpty) {
                 _nombreCompletoController.text = full.toUpperCase();
               } else if (user.displayName != null && user.displayName!.isNotEmpty) {
@@ -179,19 +206,23 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
           _selectedProvincia = result.provincia;
         });
 
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF0284C7),
+            backgroundColor: sem.brandNavy,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
             content: Row(
               children: [
-                const Icon(Icons.gps_fixed_rounded, color: Colors.white, size: 20),
-                const SizedBox(width: 8),
+                Icon(Icons.gps_fixed_rounded, color: sem.goldAccent, size: 20),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     'GPS detectado: ${result.provincia}, ${result.departamento}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -236,7 +267,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
     HapticFeedback.mediumImpact();
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final User? user = await SessionService.ensureFirebaseAuth();
 
       if (user != null) {
         await FirebaseFirestore.instance.collection('ciudadanos').doc(user.uid).set({
@@ -279,6 +310,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
         distrito: prefs.getString('user_distrito'),
         markOnboardingCompleted: true,
       );
+      unawaited(FCMNotificationService().syncCurrentSessionAndPreferences());
 
       if (widget.onUserUpdated != null) {
         widget.onUserUpdated!(nombreCompleto, celular, departamento, provincia);
@@ -290,19 +322,20 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
           _isEditing = false;
         });
 
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFF059669),
+            backgroundColor: sem.foundEmerald,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            content: Row(
-              children: const [
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+            content: const Row(
+              children: [
                 Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                SizedBox(width: 8),
+                SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     '¡Datos del ciudadano actualizados correctamente!',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -313,9 +346,10 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: Colors.red.shade700,
+            backgroundColor: sem.emergencyCrimson,
             content: Text('Error al guardar cambios: $e'),
           ),
         );
@@ -325,12 +359,22 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final displayName = _nombreCompletoController.text.trim().isNotEmpty
         ? _nombreCompletoController.text.trim()
         : 'Ciudadano Registrado';
-    final initialLetter = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'C';
+    final isNameSameAsLoaded = _loadedNombres.isNotEmpty &&
+        displayName.toUpperCase() ==
+            '$_loadedNombres $_loadedApellidos'.trim().toUpperCase();
+    final initialLetter = ProfileInitialsHelper.resolve(
+      nombres: isNameSameAsLoaded ? _loadedNombres : displayName,
+      apellidos: isNameSameAsLoaded ? _loadedApellidos : '',
+      fullName: displayName,
+      authDisplayName: FirebaseAuth.instance.currentUser?.displayName,
+      emptyFallback: 'C',
+    );
 
     final deptKey = PeruLocations.departamentos.firstWhere(
       (d) => PeruLocations.normalize(d) == PeruLocations.normalize(_selectedDepartamento ?? 'LIMA'),
@@ -351,181 +395,158 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: TactileSurfaceContainer(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.modal + 6),
+            ),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : Colors.black.withValues(alpha: 0.08),
-              width: 1.2,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 28,
-            offset: const Offset(0, -6),
-          ),
-        ],
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Barra de agarre superior
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4.5,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Cabecera del Panel con Título y Botón Cerrar
-              Row(
+            boxShadow: AppShadows.elevated(isDark: isDark),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.person_rounded,
-                      color: Color(0xFF10B981),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _isEditing ? 'Editar Datos del Ciudadano' : 'Mi Perfil Ciudadano',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        Text(
-                          'Alerta Desaparecidos PNP',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Tarjeta Avatar estilo AlToque
-              Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 76,
-                      height: 76,
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.35 : 0.22),
-                            blurRadius: 18,
-                            spreadRadius: 2,
-                          ),
-                        ],
+                        color: sem.borderHairline,
+                        borderRadius: AppRadii.pillRadius,
                       ),
                     ),
-                    Container(
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.xs),
+                        decoration: BoxDecoration(
+                          color: sem.actionSoftBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: sem.goldAccent.withValues(alpha: 0.45),
+                            width: AppBorders.hairline,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: sem.eyebrowGold,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _isEditing
+                                  ? 'Editar Datos del Ciudadano'
+                                  : 'Mi Perfil Ciudadano',
+                              style: TextStyle(
+                                fontFamily: AppTheme.displayFontFamily,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: sem.textPrimary,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                            Text(
+                              'Alerta Desaparecidos Perú',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: sem.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        color: sem.textSecondary,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Center(
+                    child: Container(
                       width: 72,
                       height: 72,
                       padding: const EdgeInsets.all(2.5),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
+                        gradient: const LinearGradient(
                           colors: [
-                            Color(0xFFF59E0B),
-                            Color(0xFF10B981),
-                            Color(0xFF06B6D4),
+                            AppColors.goldBrass,
+                            AppColors.goldAmber,
+                            AppColors.sidebarActiveFg,
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
+                        boxShadow: AppShadows.card(isDark: isDark),
                       ),
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                          color: sem.brandNavy,
                         ),
                         child: Center(
                           child: Text(
                             initialLetter,
-                            style: const TextStyle(
+                            style: TextStyle(
+                              fontFamily: AppTheme.displayFontFamily,
                               fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF059669),
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.sidebarActiveFg,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Chip de Estado Activo y Ubicación
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF059669).withValues(alpha: isDark ? 0.22 : 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.40),
-                      width: 1.2,
-                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.verified_rounded,
-                        color: Color(0xFF10B981),
-                        size: 14,
+                  const SizedBox(height: AppSpacing.sm),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 5,
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Ciudadano Activo • ${_selectedProvincia ?? 'Lima'}, ${_selectedDepartamento ?? 'LIMA'}',
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
+                      decoration: BoxDecoration(
+                        color: sem.foundEmerald.withValues(alpha: 0.12),
+                        borderRadius: AppRadii.pillRadius,
+                        border: Border.all(
+                          color: sem.foundEmerald.withValues(alpha: 0.35),
+                          width: AppBorders.hairline,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified_rounded,
+                            color: sem.foundEmerald,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Ciudadano Activo • ${_selectedProvincia ?? 'Lima'}, ${_selectedDepartamento ?? 'LIMA'}',
+                            style: TextStyle(
+                              color: sem.foundEmerald,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
 
               const SizedBox(height: 18),
 
@@ -564,36 +585,30 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                   isDark: isDark,
                 ),
 
-                const SizedBox(height: 20),
-
-                // Botón Editar Datos
+                const SizedBox(height: AppSpacing.lg),
                 ScaleOnTap(
                   onTap: () => setState(() => _isEditing = true),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
+                      gradient: AppColors.primaryButtonGradient,
+                      borderRadius: AppRadii.cardRadius,
+                      border: Border.all(
+                        color: sem.goldAccent.withValues(alpha: 0.35),
+                        width: AppBorders.hairline,
                       ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      boxShadow: AppShadows.card(isDark: isDark),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.edit_rounded, color: Colors.white, size: 18),
-                        SizedBox(width: 8),
-                        Text(
+                      children: [
+                        Icon(Icons.edit_rounded, color: sem.goldAccent, size: 18),
+                        const SizedBox(width: AppSpacing.xs),
+                        const Text(
                           'Editar Datos',
                           style: TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             fontSize: 14.5,
                           ),
                         ),
@@ -601,29 +616,70 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                     ),
                   ),
                 ),
-              ] else ...[
-                // =============================================================
-                // MODO EDICIÓN: SOLO 4 CAMPOS + DETECCIÓN GPS
-                // =============================================================
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.15 : 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.3),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => AccountDeletionService.confirmAndDeleteAccount(context),
+                  icon: Icon(Icons.delete_outline_rounded, color: sem.emergencyCrimson, size: 18),
+                  label: Text(
+                    'Eliminar mi cuenta y datos',
+                    style: TextStyle(
+                      color: sem.emergencyCrimson,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
                     ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    side: BorderSide(color: sem.emergencyCrimson.withValues(alpha: 0.45)),
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  children: [
+                    TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.parse('https://pnpalerta.web.app/privacidad.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: const Text('Política de Privacidad', style: TextStyle(fontSize: 12)),
+                    ),
+                    TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.parse('https://pnpalerta.web.app/terminos.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      child: const Text('Términos de Uso', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: sem.execNoteBg,
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: sem.execNoteBorder),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded, color: Color(0xFF0284C7), size: 18),
-                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: sem.eyebrowGold,
+                        size: 18,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
                           'Solo se edita tu Nombre, Celular, Departamento y Provincia para ubicar las alertas cercanas.',
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: isDark ? Colors.white70 : const Color(0xFF0F172A),
+                            color: sem.textPrimary,
                           ),
                         ),
                       ),
@@ -658,37 +714,48 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
 
                 const SizedBox(height: 12),
 
-                // Botón para detectar ubicación por GPS
                 ScaleOnTap(
                   onTap: _isDetectingGps ? null : _detectLocationWithGps,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: AppSpacing.sm,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withValues(alpha: isDark ? 0.20 : 0.10),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.foundEmerald.withValues(alpha: 0.12),
+                      borderRadius: AppRadii.tileRadius,
                       border: Border.all(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.40),
+                        color: sem.foundEmerald.withValues(alpha: 0.38),
+                        width: AppBorders.hairline,
                       ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         _isDetectingGps
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    sem.foundEmerald,
+                                  ),
                                 ),
                               )
-                            : const Icon(Icons.my_location_rounded, color: Color(0xFF10B981), size: 18),
-                        const SizedBox(width: 8),
+                            : Icon(
+                                Icons.my_location_rounded,
+                                color: sem.foundEmerald,
+                                size: 18,
+                              ),
+                        const SizedBox(width: AppSpacing.xs),
                         Text(
-                          _isDetectingGps ? 'Detectando por GPS...' : 'Usar mi ubicación GPS actual',
-                          style: const TextStyle(
-                            color: Color(0xFF10B981),
-                            fontWeight: FontWeight.bold,
+                          _isDetectingGps
+                              ? 'Detectando por GPS...'
+                              : 'Usar mi ubicación GPS actual',
+                          style: TextStyle(
+                            color: sem.foundEmerald,
+                            fontWeight: FontWeight.w700,
                             fontSize: 12.5,
                           ),
                         ),
@@ -696,10 +763,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                     ),
                   ),
                 ),
-
-                const SizedBox(height: 12),
-
-                // 3. Selector de Departamento
+                const SizedBox(height: AppSpacing.sm),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -707,19 +771,19 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                       'Departamento',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                        fontWeight: FontWeight.w700,
+                        color: sem.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        color: sem.inputFill,
+                        borderRadius: AppRadii.inputRadius,
                         border: Border.all(
-                          color: isDark ? Colors.white24 : Colors.grey.shade300,
-                          width: 1.2,
+                          color: sem.inputBorder,
+                          width: AppBorders.hairline,
                         ),
                       ),
                       child: DropdownButtonHideUnderline(
@@ -728,7 +792,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                               ? _selectedDepartamento
                               : 'LIMA',
                           isExpanded: true,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          dropdownColor: sem.surfaceCard,
                           icon: const Icon(Icons.arrow_drop_down_rounded),
                           items: _departamentosPeru.map((dept) {
                             return DropdownMenuItem<String>(
@@ -738,7 +802,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : Colors.black87,
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             );
@@ -757,10 +821,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 12),
-
-                // 4. Selector de Provincia
+                const SizedBox(height: AppSpacing.sm),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -768,28 +829,30 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                       'Provincia',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                        fontWeight: FontWeight.w700,
+                        color: sem.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        color: sem.inputFill,
+                        borderRadius: AppRadii.inputRadius,
                         border: Border.all(
-                          color: isDark ? Colors.white24 : Colors.grey.shade300,
-                          width: 1.2,
+                          color: sem.inputBorder,
+                          width: AppBorders.hairline,
                         ),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
                           value: provinciasDisponibles.contains(_selectedProvincia)
                               ? _selectedProvincia
-                              : (provinciasDisponibles.isNotEmpty ? provinciasDisponibles.first : null),
+                              : (provinciasDisponibles.isNotEmpty
+                                  ? provinciasDisponibles.first
+                                  : null),
                           isExpanded: true,
-                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          dropdownColor: sem.surfaceCard,
                           icon: const Icon(Icons.arrow_drop_down_rounded),
                           items: provinciasDisponibles.map((prov) {
                             return DropdownMenuItem<String>(
@@ -799,7 +862,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : Colors.black87,
+                                  color: sem.textPrimary,
                                 ),
                               ),
                             );
@@ -814,55 +877,45 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 20),
-
-                // Botones Cancelar y Guardar
+                const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
                     Expanded(
                       child: ScaleOnTap(
                         onTap: () => setState(() => _isEditing = false),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white10 : Colors.grey.shade200,
-                            borderRadius: BorderRadius.circular(14),
+                            color: sem.surfaceSubtle,
+                            borderRadius: AppRadii.buttonRadius,
                             border: Border.all(
-                              color: isDark ? Colors.white24 : Colors.grey.shade300,
+                              color: sem.borderHairline,
+                              width: AppBorders.hairline,
                             ),
                           ),
                           child: Center(
                             child: Text(
                               'Cancelar',
                               style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white70 : Colors.grey.shade800,
+                                fontWeight: FontWeight.w700,
+                                color: sem.textPrimary,
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       flex: 2,
                       child: ScaleOnTap(
                         onTap: _isSaving ? null : _saveProfileChanges,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF059669), Color(0xFF047857)],
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF059669).withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
+                            color: sem.foundEmerald,
+                            borderRadius: AppRadii.buttonRadius,
+                            boxShadow: AppShadows.card(isDark: isDark),
                           ),
                           child: Center(
                             child: _isSaving
@@ -878,7 +931,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                                     'Guardar Cambios',
                                     style: TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                           ),
@@ -903,31 +956,32 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
     required String value,
     required bool isDark,
   }) {
+    final sem = context.semantic;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.7) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.grey.shade200,
-          width: 1,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
+              color: sem.actionSoftBg,
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
               size: 16,
-              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+              color: isDark ? sem.goldAccent : sem.actionPrimary,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -938,7 +992,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.6,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    color: sem.textMuted,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -947,7 +1001,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: sem.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -968,6 +1022,7 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
     TextInputType keyboardType = TextInputType.text,
     List<TextInputFormatter>? inputFormatters,
   }) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -975,8 +1030,8 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+            fontWeight: FontWeight.w700,
+            color: sem.textSecondary,
           ),
         ),
         const SizedBox(height: 5),
@@ -985,37 +1040,16 @@ class _CitizenProfilePanelState extends State<CitizenProfilePanel> {
           keyboardType: keyboardType,
           inputFormatters: inputFormatters,
           style: TextStyle(
-            color: isDark ? Colors.white : Colors.black87,
+            color: sem.textPrimary,
             fontWeight: FontWeight.w600,
             fontSize: 13.5,
           ),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-            prefixIcon: Icon(icon, size: 18, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+            fillColor: sem.inputFill,
+            prefixIcon: Icon(icon, size: 18, color: sem.textSecondary),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: isDark ? Colors.white24 : Colors.grey.shade300,
-                width: 1.2,
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: isDark ? Colors.white24 : Colors.grey.shade300,
-                width: 1.2,
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: Color(0xFF10B981),
-                width: 1.8,
-              ),
-            ),
           ),
         ),
       ],

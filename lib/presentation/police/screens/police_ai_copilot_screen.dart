@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../../common/styles/styles.dart';
 import '../../../data/models/comisaria_model.dart';
 import '../../../services/ai_guidance_chat_service.dart';
 
@@ -170,139 +171,140 @@ Mi base de conocimiento incluye:
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: context.semantic.canvasBg,
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: const Color(0xFF1E293B),
+          backgroundColor: AppColors.sidebarTop,
           foregroundColor: Colors.white,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.goldLight, size: 20),
             tooltip: 'Volver',
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           titleSpacing: 0,
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, thickness: 1, color: AppColors.goldSoftBorder),
+          ),
           title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  gradient: AppColors.loginGoldButtonGradient,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
-                    blurRadius: 8,
-                  ),
-                ],
+                child: const FaIcon(
+                  FontAwesomeIcons.shieldHalved,
+                  size: 16,
+                  color: AppColors.sidebarTop,
+                ),
               ),
-              child: const FaIcon(FontAwesomeIcons.shieldHalved, size: 17, color: Colors.white),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Copiloto Táctico PNP',
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: AppColors.successColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Text(
+                          'Doctrina & Procedimientos PNP • D.L. 1428',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.goldLight,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Copiloto Táctico PNP',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.3,
-                      color: Colors.white,
+                  Expanded(
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      itemCount: _messages.length + (_isLoading ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == _messages.length && _isLoading) {
+                          return _buildTypingIndicator();
+                        }
+                        final msg = _messages[index];
+                        return _buildMessageItem(msg);
+                      },
                     ),
                   ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const Text(
-                        'Doctrina & Procedimientos PNP • D.L. 1428',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
+                  _buildQuickChipsBar(),
+                  _buildInputArea(),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 860),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    itemCount: _messages.length + (_isLoading ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == _messages.length && _isLoading) {
-                        return _buildTypingIndicator();
-                      }
-                      final msg = _messages[index];
-                      return _buildMessageItem(msg);
-                    },
-                  ),
-                ),
-                _buildQuickChipsBar(),
-                _buildInputArea(),
-              ],
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildMessageItem(ChatGuidanceMessage msg) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     if (msg.isUser) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Flexible(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  gradient: AppColors.policeCardGradient,
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(4),
+                    topLeft: Radius.circular(AppRadii.modal),
+                    topRight: Radius.circular(AppRadii.modal),
+                    bottomLeft: Radius.circular(AppRadii.modal),
+                    bottomRight: Radius.circular(AppRadii.xs),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+                  boxShadow: AppShadows.card(isDark: isDark),
                 ),
                 child: Text(
                   msg.text,
@@ -315,15 +317,16 @@ Mi base de conocimiento incluye:
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.xs),
             Container(
               width: 32,
               height: 32,
-              decoration: const BoxDecoration(
-                color: Color(0xFF334155),
+              decoration: BoxDecoration(
+                color: sem.surfaceCard,
                 shape: BoxShape.circle,
+                border: Border.all(color: sem.borderHairline),
               ),
-              child: const Icon(Icons.badge_outlined, size: 18, color: Color(0xFF94A3B8)),
+              child: Icon(Icons.badge_outlined, size: 17, color: sem.actionPrimary),
             ),
           ],
         ),
@@ -332,7 +335,7 @@ Mi base de conocimiento incluye:
 
     // Respuesta del Copiloto Táctico
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -343,46 +346,33 @@ Mi base de conocimiento incluye:
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFB45309), Color(0xFFF59E0B)],
-                  ),
+                  gradient: AppColors.loginGoldButtonGradient,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
-                      blurRadius: 6,
-                    ),
-                  ],
+                  border: Border.all(color: AppColors.goldSoftBorder),
                 ),
                 child: const Center(
-                  child: Icon(Icons.local_police_rounded, size: 19, color: Colors.white),
+                  child: Icon(Icons.local_police_rounded, size: 18, color: AppColors.sidebarTop),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.sm),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E293B),
+                    color: sem.surfaceCard,
                     borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(4),
-                      topRight: Radius.circular(20),
-                      bottomLeft: Radius.circular(20),
-                      bottomRight: Radius.circular(20),
+                      topLeft: Radius.circular(AppRadii.xs),
+                      topRight: Radius.circular(AppRadii.modal),
+                      bottomLeft: Radius.circular(AppRadii.modal),
+                      bottomRight: Radius.circular(AppRadii.modal),
                     ),
-                    border: Border.all(color: const Color(0xFF334155), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
+                    border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+                    boxShadow: AppShadows.card(isDark: isDark),
                   ),
                   child: SelectableText(
                     msg.text,
-                    style: const TextStyle(
-                      color: Color(0xFFF1F5F9),
+                    style: TextStyle(
+                      color: sem.textPrimary,
                       fontSize: 14,
                       height: 1.45,
                     ),
@@ -394,18 +384,18 @@ Mi base de conocimiento incluye:
 
           // Comisarías encontradas
           if (msg.comisarias.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.sm),
             Padding(
               padding: const EdgeInsets.only(left: 44),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     '📍 Unidades Policiales encontradas para coordinación:',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF94A3B8),
+                      fontWeight: FontWeight.w700,
+                      color: sem.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -420,13 +410,16 @@ Mi base de conocimiento incluye:
   }
 
   Widget _buildComisariaCard(ComisariaModel c) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF475569), width: 1.2),
+        color: sem.surfaceCard,
+        borderRadius: AppRadii.cardRadius,
+        border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -436,19 +429,20 @@ Mi base de conocimiento incluye:
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.goldLight.withValues(alpha: 0.14),
+                  borderRadius: AppRadii.badgeRadius,
                 ),
-                child: const Icon(Icons.local_police, color: Color(0xFFF59E0B), size: 18),
+                child: const Icon(Icons.local_police, color: AppColors.goldBrass, size: 18),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
                   c.nombre,
-                  style: const TextStyle(
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
-                    color: Colors.white,
+                    color: sem.textPrimary,
                   ),
                 ),
               ),
@@ -458,17 +452,21 @@ Mi base de conocimiento incluye:
           if (c.direccion.isNotEmpty) ...[
             Text(
               '${c.direccion} • ${c.distrito} (${c.provincia})',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+              style: TextStyle(fontSize: 12, color: sem.textSecondary),
             ),
             const SizedBox(height: 4),
           ],
           if (c.telefono.isNotEmpty) ...[
             Text(
               'Teléfono de Guardia: ${c.telefono}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8)),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: sem.actionPrimary,
+              ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               if (c.telefono.isNotEmpty)
@@ -478,24 +476,24 @@ Mi base de conocimiento incluye:
                     icon: const Icon(Icons.phone, size: 14),
                     label: const Text('Llamar Guardia', style: TextStyle(fontSize: 11.5)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF059669),
+                      backgroundColor: sem.foundEmerald,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
                     ),
                   ),
                 ),
-              if (c.telefono.isNotEmpty) const SizedBox(width: 8),
+              if (c.telefono.isNotEmpty) const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => _launchMaps(c),
                   icon: const Icon(Icons.directions, size: 14),
                   label: const Text('Ubicación GPS', style: TextStyle(fontSize: 11.5)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF60A5FA),
-                    side: const BorderSide(color: Color(0xFF60A5FA)),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  style: AppButtonStyles.secondaryButtonStyle(isDark: isDark).copyWith(
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                    ),
+                    minimumSize: const WidgetStatePropertyAll(Size.zero),
                   ),
                 ),
               ),
@@ -507,32 +505,37 @@ Mi base de conocimiento incluye:
   }
 
   Widget _buildTypingIndicator() {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm, left: 4),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFF334155)),
+              color: sem.surfaceCard,
+              borderRadius: AppRadii.modalRadius,
+              border: Border.all(color: sem.borderHairline),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.goldBrass),
                   ),
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.xs),
                 Text(
                   'Copiloto Táctico analizando doctrina PNP...',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: sem.textSecondary,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
               ],
             ),
@@ -543,6 +546,7 @@ Mi base de conocimiento incluye:
   }
 
   Widget _buildQuickChipsBar() {
+    final sem = context.semantic;
     final lastMsg = _messages.isNotEmpty ? _messages.last : null;
     final chips = lastMsg?.suggestedChips ?? [];
 
@@ -552,20 +556,24 @@ Mi base de conocimiento incluye:
       height: 40,
       margin: const EdgeInsets.only(bottom: 6),
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         scrollDirection: Axis.horizontal,
         itemCount: chips.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.xs),
         itemBuilder: (context, index) {
           final chip = chips[index];
           return ActionChip(
             label: Text(
               chip,
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFFE2E8F0), fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: sem.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            backgroundColor: const Color(0xFF1E293B),
-            side: const BorderSide(color: Color(0xFF475569), width: 1.1),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            backgroundColor: sem.surfaceCard,
+            side: BorderSide(color: sem.borderHairline, width: AppBorders.hairline),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.pillRadius),
             onPressed: () => _handleSendMessage(chip),
           );
         },
@@ -574,42 +582,41 @@ Mi base de conocimiento incluye:
   }
 
   Widget _buildInputArea() {
+    final sem = context.semantic;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E293B),
-        border: Border(top: BorderSide(color: Color(0xFF334155))),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.md, AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: sem.topbarBg,
+        border: Border(top: BorderSide(color: sem.topbarBorder)),
       ),
       child: Row(
         children: [
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFF334155)),
+                color: sem.inputFill,
+                borderRadius: AppRadii.pillRadius,
+                border: Border.all(color: sem.inputBorder),
               ),
               child: TextField(
                 controller: _textController,
                 textInputAction: TextInputAction.send,
                 onSubmitted: _handleSendMessage,
-                style: const TextStyle(fontSize: 14, color: Colors.white),
-                decoration: const InputDecoration(
+                style: TextStyle(fontSize: 14, color: sem.textPrimary),
+                decoration: InputDecoration(
                   hintText: 'Consulta procedimiento, DL 1428 o escribe una comisaría...',
-                  hintStyle: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                  hintStyle: TextStyle(fontSize: 12.5, color: sem.textMuted),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.xs),
           Container(
             decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFD97706), Color(0xFFF59E0B)],
-              ),
+              gradient: AppColors.loginGoldButtonGradient,
               shape: BoxShape.circle,
             ),
             child: IconButton(
@@ -619,10 +626,10 @@ Mi base de conocimiento incluye:
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.sidebarTop),
                       ),
                     )
-                  : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                  : const Icon(Icons.send_rounded, color: AppColors.sidebarTop, size: 20),
               onPressed: _isLoading ? null : () => _handleSendMessage(_textController.text),
             ),
           ),

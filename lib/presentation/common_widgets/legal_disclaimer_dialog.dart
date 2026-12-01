@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_theme.dart';
+import '../../common/styles/app_tokens.dart';
 import '../../services/session_service.dart';
 
 class LegalDisclaimerDialog extends StatefulWidget {
@@ -46,11 +50,17 @@ class _LegalDisclaimerDialogState extends State<LegalDisclaimerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AlertDialog(
+      backgroundColor: sem.surfaceCard,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadii.modalRadius,
+        side: BorderSide(
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
+        ),
       ),
       titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -60,21 +70,27 @@ class _LegalDisclaimerDialogState extends State<LegalDisclaimerDialog> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.amber.shade100,
+              color: sem.goldAccent.withValues(alpha: 0.16),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: sem.goldAccent.withValues(alpha: 0.45),
+                width: AppBorders.hairline,
+              ),
             ),
             child: Icon(
               Icons.gavel_rounded,
-              color: Colors.amber.shade900,
-              size: 28,
+              color: sem.eyebrowGold,
+              size: 26,
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
               'Aviso de Responsabilidad Legal',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
+              style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
+                color: sem.textPrimary,
+                fontWeight: FontWeight.w800,
                 fontSize: 18,
               ),
             ),
@@ -86,29 +102,42 @@ class _LegalDisclaimerDialogState extends State<LegalDisclaimerDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'La información o pista que proporciones será enviada directamente a la Policía Nacional del Perú (DEPITPTIM / Comisaría a cargo) para la búsqueda de la persona desaparecida.',
-              style: TextStyle(fontSize: 14, height: 1.4),
+            Text(
+              'El comentario o pista que envíes será visible dentro de la plataforma ciudadana para apoyar en la búsqueda de la persona desaparecida.',
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                color: sem.textPrimary,
+              ),
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade200),
+                color: sem.emergencyCrimson.withValues(alpha: 0.08),
+                borderRadius: AppRadii.tileRadius,
+                border: Border.all(
+                  color: sem.emergencyCrimson.withValues(alpha: 0.35),
+                  width: AppBorders.hairline,
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 22),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: sem.emergencyCrimson,
+                    size: 22,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'El suministro de información o alertas falsas a la autoridad constituye delito tipificado en el Código Penal Peruano (Art. 368 CP).',
+                      'Tolerancia cero ante insultos, acoso, datos falsos o cualquier forma de abuso/explotación infantil (CSAE). Suministrar alertas falsas a la autoridad está penado por el Art. 368 del Código Penal Peruano.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Colors.red.shade900,
+                        color: isDark
+                            ? AppColors.emergencyLight
+                            : AppColors.dangerDark,
                         fontWeight: FontWeight.w600,
                         height: 1.35,
                       ),
@@ -117,31 +146,65 @@ class _LegalDisclaimerDialogState extends State<LegalDisclaimerDialog> {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              children: [
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://pnpalerta.web.app/terminos.html'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: const Text('Ver Términos de Uso', style: TextStyle(fontSize: 12, decoration: TextDecoration.underline)),
+                ),
+                TextButton(
+                  onPressed: () => launchUrl(
+                    Uri.parse('https://pnpalerta.web.app/privacidad.html'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  child: const Text('Política de Privacidad', style: TextStyle(fontSize: 12, decoration: TextDecoration.underline)),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             Text(
               'Tu número registrado (${widget.phoneNumber.isNotEmpty ? widget.phoneNumber : "registrado en tu cuenta"}) y tu usuario quedarán vinculados a este reporte para que los agentes puedan contactarte.',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade800, height: 1.35),
+              style: TextStyle(
+                fontSize: 13,
+                color: sem.textSecondary,
+                height: 1.35,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              '💡 Este aviso de responsabilidad solo se mostrará esta única vez.',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+              'Este aviso de responsabilidad solo se mostrará esta única vez.',
+              style: TextStyle(
+                fontSize: 12,
+                color: sem.textMuted,
+                fontStyle: FontStyle.italic,
+              ),
             ),
             const SizedBox(height: 14),
             InkWell(
               onTap: () => setState(() => _isChecked = !_isChecked),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppRadii.badgeRadius,
               child: Row(
                 children: [
                   Checkbox(
                     value: _isChecked,
                     onChanged: (val) => setState(() => _isChecked = val ?? false),
-                    activeColor: theme.colorScheme.primary,
+                    activeColor: isDark ? sem.goldAccent : sem.brandNavy,
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'He leído, comprendo y asumo la responsabilidad legal.',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sem.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -153,16 +216,13 @@ class _LegalDisclaimerDialogState extends State<LegalDisclaimerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text('Cancelar', style: TextStyle(color: Colors.grey.shade600)),
+          child: const Text('Cancelar'),
         ),
         ElevatedButton(
           onPressed: _isChecked ? () => Navigator.of(context).pop(true) : null,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
+          style: isDark
+              ? AppButtonStyles.goldButtonStyle
+              : AppButtonStyles.primaryButtonStyle,
           child: const Text('Aceptar y Enviar'),
         ),
       ],

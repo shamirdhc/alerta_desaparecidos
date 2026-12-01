@@ -1,62 +1,39 @@
 {
-  "name": "Alerta Desaparecidos Perú — Chinkasqakuna Alerta",
-  "short_name": "Alerta Desaparecidos",
+  "name": "Alerta Desaparecidos Perú",
+  "short_name": "Alerta Perú",
   "description": "Red Nacional y Comunitaria de Búsqueda Temprana de Personas Desaparecidas, Radar GPS de Comisarías y Kit Familiar Preventivo SOS.",
-  "start_url": "/?source=pwa",
+  "start_url": "/",
   "scope": "/",
-  "id": "/",
+  "id": "/app-v2",
   "display": "standalone",
-  "background_color": "#0A192F",
-  "theme_color": "#0D47A1",
+  "background_color": "#F3F6F9",
+  "theme_color": "#0E2336",
   "orientation": "portrait-primary",
-  "lang": "es-PE",
-  "categories": ["government", "security", "utilities"],
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "icons/Icon-192.png",
+      "src": "/icons/Icon-192.png?v=18",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/Icon-512.png",
+      "src": "/icons/Icon-512.png?v=18",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/Icon-maskable-192.png",
+      "src": "/icons/Icon-maskable-192.png?v=18",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/Icon-maskable-512.png",
+      "src": "/icons/Icon-maskable-512.png?v=18",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "Personas Desaparecidas en mi Zona",
-      "short_name": "Buscar Casos",
-      "description": "Ver alertas activas filtradas por departamento y provincia",
-      "url": "/?tab=desaparecidos",
-      "icons": [{ "src": "icons/shortcut-directorio-96.png", "sizes": "96x96", "type": "image/png" }]
-    },
-    {
-      "name": "Buscar Mi Comisaría (Radar GPS)",
-      "short_name": "Comisaría GPS",
-      "description": "Ubicar la comisaría o DEPINCRI más cercano por satélite",
-      "url": "/?tab=comisaria",
-      "icons": [{ "src": "icons/shortcut-comisaria-96.png", "sizes": "96x96", "type": "image/png" }]
-    },
-    {
-      "name": "Mi Familia Segura (Carnet SOS)",
-      "short_name": "Familia Segura",
-      "description": "Generar Carnet QR SOS o Afiche A4 inmediato",
-      "url": "/?tab=familia",
-      "icons": [{ "src": "icons/shortcut-sos-96.png", "sizes": "96x96", "type": "image/png" }]
     }
   ]
 }

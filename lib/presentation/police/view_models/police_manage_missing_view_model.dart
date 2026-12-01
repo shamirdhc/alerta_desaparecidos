@@ -7,6 +7,8 @@ import '../../../domain/use_cases/mark_case_as_found_usecase.dart';
 import '../../../domain/use_cases/marcar_como_encontrado_con_verificacion_use_case.dart';
 import '../../../domain/enums.dart';
 
+import '../../../core/architecture/architecture.dart';
+import '../../../core/utils/app_logger.dart';
 class PoliceManageMissingViewModel extends ChangeNotifier {
   final GetMissingCasesUseCase _getMissingCasesUseCase;
   final MarkCaseAsFoundUseCase _markCaseAsFoundUseCase;
@@ -59,6 +61,13 @@ class PoliceManageMissingViewModel extends ChangeNotifier {
 
   // Getters
   RequestState get state => _state;
+  UiState<List<Desaparecido>> get uiState => switch (_state) {
+        RequestState.Loading => const UiState.loading(),
+        RequestState.Loaded =>
+          UiState.success(List.unmodifiable(_filteredDesaparecidos)),
+        RequestState.Error => UiState.error(_message),
+        RequestState.Empty => const UiState.empty(),
+      };
   String get message => _message;
   List<Desaparecido> get desaparecidos => _desaparecidos;
   List<Desaparecido> get filteredDesaparecidos => _filteredDesaparecidos;
@@ -137,33 +146,51 @@ class PoliceManageMissingViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Cargar conteo de comentarios de forma concurrente y ligera (sin N+1)
+  // Cargar conteo de comentarios priorizando contador denormalizado (cero N+1 en casos nuevos)
   Future<void> loadCommentsCount() async {
     try {
       final validCases = _desaparecidos.where((d) => d.id != null).toList();
       if (validCases.isEmpty) return;
 
-      final futures = validCases.map((desaparecido) async {
-        try {
-          final countSnapshot = await FirebaseFirestore.instance
-              .collection('desaparecidos')
-              .doc(desaparecido.id)
-              .collection('comments')
-              .count()
-              .get();
-          return MapEntry(desaparecido.id!, countSnapshot.count ?? 0);
-        } catch (_) {
-          return MapEntry(desaparecido.id!, 0);
+      final List<Desaparecido> legacyCasesWithoutCount = [];
+      for (final caso in validCases) {
+        if (caso.commentsCount != null) {
+          _commentsCount[caso.id!] = caso.commentsCount!;
+        } else {
+          legacyCasesWithoutCount.add(caso);
         }
-      });
+      }
 
-      final results = await Future.wait(futures);
-      for (final entry in results) {
-        _commentsCount[entry.key] = entry.value;
+      if (legacyCasesWithoutCount.isEmpty) {
+        notifyListeners();
+        return;
+      }
+
+      const chunkSize = 8;
+      for (int i = 0; i < legacyCasesWithoutCount.length; i += chunkSize) {
+        final chunk = legacyCasesWithoutCount.skip(i).take(chunkSize);
+        final results = await Future.wait(
+          chunk.map((desaparecido) async {
+            try {
+              final countSnapshot = await FirebaseFirestore.instance
+                  .collection('desaparecidos')
+                  .doc(desaparecido.id)
+                  .collection('comments')
+                  .count()
+                  .get();
+              return MapEntry(desaparecido.id!, countSnapshot.count ?? 0);
+            } catch (_) {
+              return MapEntry(desaparecido.id!, 0);
+            }
+          }),
+        );
+        for (final entry in results) {
+          _commentsCount[entry.key] = entry.value;
+        }
       }
       notifyListeners();
     } catch (e) {
-      print('Error al cargar conteo de comentarios: $e');
+      AppLogger.error('PoliceManageMissingViewModel', 'Error al cargar conteo de comentarios: $e');
     }
   }
 
@@ -388,6 +415,25 @@ class PoliceManageMissingViewModel extends ChangeNotifier {
   }
 
   // Marcar caso como encontrado (con soporte para verificación e historial institucional)
+  void _onCaseMarkedFoundSuccess(String caseId, String details, String message) {
+    final index = _desaparecidos.indexWhere((caso) => caso.id == caseId);
+    if (index != -1) {
+      _desaparecidos[index] = _desaparecidos[index].copyWith(
+        estado: 'encontrado',
+        fechaEncontrado: DateTime.now(),
+        encontradoDetalles: details,
+      );
+      _applyFiltersAndSort();
+      _updateStatistics();
+    }
+    _message = message;
+    AppEventBus().fire(CasoActualizadoEvent(
+      caseId: caseId,
+      nuevoEstado: 'encontrado',
+    ));
+  }
+
+  // Marcar caso como encontrado (con registro automático en historial de encontrados y verificación)
   Future<void> markCaseAsFound(String caseId, String details) async {
     try {
       final verificacionUseCase = _marcarComoEncontradoConVerificacionUseCase;
@@ -398,42 +444,22 @@ class PoliceManageMissingViewModel extends ChangeNotifier {
           encontradoDetalles: details,
         );
         result.fold(
-          (failure) {
-            _message = failure.message;
-          },
-          (success) {
-            final index = _desaparecidos.indexWhere((caso) => caso.id == caseId);
-            if (index != -1) {
-              _desaparecidos[index] = _desaparecidos[index].copyWith(
-                estado: 'encontrado',
-                fechaEncontrado: DateTime.now(),
-                encontradoDetalles: details,
-              );
-              _applyFiltersAndSort();
-              _updateStatistics();
-            }
-            _message = 'Caso marcado como encontrado exitosamente y registrado en historial';
-          },
+          (failure) => _message = failure.message,
+          (_) => _onCaseMarkedFoundSuccess(
+            caseId,
+            details,
+            'Caso marcado como encontrado exitosamente y registrado en historial',
+          ),
         );
       } else {
         final result = await _markCaseAsFoundUseCase.execute(caseId, details);
         result.fold(
-          (failure) {
-            _message = failure.message;
-          },
-          (success) {
-            final index = _desaparecidos.indexWhere((caso) => caso.id == caseId);
-            if (index != -1) {
-              _desaparecidos[index] = _desaparecidos[index].copyWith(
-                estado: 'encontrado',
-                fechaEncontrado: DateTime.now(),
-                encontradoDetalles: details,
-              );
-              _applyFiltersAndSort();
-              _updateStatistics();
-            }
-            _message = 'Caso marcado como encontrado exitosamente';
-          },
+          (failure) => _message = failure.message,
+          (_) => _onCaseMarkedFoundSuccess(
+            caseId,
+            details,
+            'Caso marcado como encontrado exitosamente',
+          ),
         );
       }
     } catch (e) {

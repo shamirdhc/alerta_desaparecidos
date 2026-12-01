@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:alerta_desaparecidos/common/styles/app_colors.dart';
+import 'package:alerta_desaparecidos/common/styles/app_tokens.dart';
 import 'package:alerta_desaparecidos/services/mi_familia_service.dart';
 
 /// Vista previa visual e interactiva del AFICHE OFICIAL DE BÚSQUEDA A4 en Flutter puro.
@@ -29,7 +31,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
     final telSanitized = familiar.telefonoContacto.replaceAll(RegExp(r'[^0-9]'), '');
     final waNumber = telSanitized.length == 9 ? '51$telSanitized' : telSanitized;
     final qrData = telSanitized.isNotEmpty
-        ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 ALERTA CIUDADANA: Tengo pistas/información sobre ${familiar.nombreCompleto}, quien figura como desaparecido(a) en el Afiche Oficial.')}'
+        ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 ALERTA CIUDADANA: Tengo pistas/información sobre ${familiar.nombreCompleto}, quien figura en este afiche de búsqueda.')}'
         : 'ALERTA DE DESAPARECIDO(A)\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCentral Policia Nacional: 105\nLinea Desaparecidos: 114';
 
     ImageProvider? fotoProvider;
@@ -50,7 +52,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
             border: Border.all(color: const Color(0xFFDC2626), width: 3.5),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
@@ -77,7 +79,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
                         color: Colors.white,
                         border: Border.all(color: const Color(0xFFF59E0B), width: 2),
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 4),
+                          BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 4),
                         ],
                       ),
                       padding: const EdgeInsets.all(2),
@@ -125,7 +127,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.25),
+                        color: Colors.black.withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: Colors.white24),
                       ),
@@ -192,7 +194,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
                         border: Border.all(color: const Color(0xFFDC2626), width: 3),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
+                            color: Colors.black.withValues(alpha: 0.12),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
@@ -490,7 +492,7 @@ class AficheVisualPreviewWidget extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Emisión: $nowStr - Sistema PNP Alerta',
+                        Text('Emisión: $nowStr - Alerta Desaparecidos Perú',
                             style: const TextStyle(fontSize: 8.5, color: Color(0xFF6B7280))),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -510,10 +512,15 @@ class AficheVisualPreviewWidget extends StatelessWidget {
 
               // ================= BARRA DE ACCIÓN INFERIOR =================
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: AppSpacing.sm + 2,
+                ),
                 decoration: const BoxDecoration(
-                  color: Color(0xFF1E293B),
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
+                  color: AppColors.primaryColor,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(AppRadii.input),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -521,24 +528,42 @@ class AficheVisualPreviewWidget extends StatelessWidget {
                       child: ElevatedButton.icon(
                         onPressed: onCompartir,
                         icon: const Icon(Icons.share_rounded, size: 16, color: Colors.white),
-                        label: const Text('Compartir por WhatsApp', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
+                        label: const Text(
+                          'Compartir por WhatsApp',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: Colors.white,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF25D366),
+                          backgroundColor: AppColors.successColor,
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.buttonRadius,
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: ElevatedButton.icon(
                         onPressed: onDescargar,
                         icon: const Icon(Icons.download_rounded, size: 16, color: Colors.white),
-                        label: const Text('Descargar PDF A4', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white)),
+                        label: const Text(
+                          'Descargar PDF A4',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: Colors.white,
+                          ),
+                        ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0284C7),
+                          backgroundColor: AppColors.actionBlue,
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.buttonRadius,
+                          ),
                         ),
                       ),
                     ),

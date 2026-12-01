@@ -1,13 +1,18 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_theme.dart';
+import '../../common/styles/app_tokens.dart';
+import '../../core/performance/adaptive_performance_service.dart';
 import '../../services/theme_service.dart';
 import '../../services/language_service.dart';
+import '../../services/notification_preferences_service.dart';
+import 'glass_container.dart';
+import 'notification_preferences_sheet.dart';
 import 'scale_on_tap.dart';
 
-/// Modal moderno y táctil para configurar Tema (Claro/Oscuro/Sistema) e Idioma (ES/QU)
-/// en un único punto de acceso ergonómico.
+/// Modal ejecutivo para configurar Tema (Claro/Oscuro/Sistema) e Idioma (ES/QU).
 class AppQuickSettingsDialog extends StatelessWidget {
   const AppQuickSettingsDialog({super.key});
 
@@ -23,82 +28,71 @@ class AppQuickSettingsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final themeProvider = Provider.of<ThemeProvider>(context);
     final langService = Provider.of<LanguageService>(context);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
       decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF0F172A).withValues(alpha: 0.96)
-            : Colors.white.withValues(alpha: 0.98),
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.18),
-            blurRadius: 32,
-            spreadRadius: 2,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: sem.surfaceCard.withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppShadows.elevated(isDark: isDark),
         border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.14)
-              : const Color(0xFFE2E8F0),
-          width: 1.2,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        borderRadius: BorderRadius.circular(24),
+        child: AdaptiveBackdropFilter(
+          sigmaX: 16,
+          sigmaY: 16,
           child: SafeArea(
             top: false,
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Barra de agarre superior
                   Center(
                     child: Container(
                       width: 42,
-                      height: 4.5,
+                      height: 4,
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white24 : Colors.black12,
-                        borderRadius: BorderRadius.circular(3),
+                        color: sem.borderHairline,
+                        borderRadius: AppRadii.pillRadius,
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
-
-                  // Cabecera del modal
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(9),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF0284C7), Color(0xFF2563EB)],
+                          gradient: AppColors.policeHeroGradient,
+                          borderRadius: AppRadii.tileRadius,
+                          border: Border.all(
+                            color: sem.goldAccent.withValues(alpha: 0.45),
+                            width: AppBorders.hairline,
                           ),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          boxShadow: AppShadows.sidebarActivePill(),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.tune_rounded,
-                          color: Colors.white,
+                          color: sem.goldAccent,
                           size: 20,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,9 +100,10 @@ class AppQuickSettingsDialog extends StatelessWidget {
                             Text(
                               langService.isQuechua ? 'Allichaykuna' : 'Ajustes Rápidos',
                               style: TextStyle(
+                                fontFamily: AppTheme.displayFontFamily,
                                 fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontWeight: FontWeight.w800,
+                                color: sem.textPrimary,
                               ),
                             ),
                             Text(
@@ -117,7 +112,7 @@ class AppQuickSettingsDialog extends StatelessWidget {
                                   : 'Apariencia visual e idioma',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                color: sem.textSecondary,
                               ),
                             ),
                           ],
@@ -125,26 +120,22 @@ class AppQuickSettingsDialog extends StatelessWidget {
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded, size: 20),
-                        color: isDark ? Colors.white60 : Colors.black54,
+                        color: sem.textSecondary,
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
                   const SizedBox(height: 18),
-
-                  // ==========================================
-                  // SECCIÓN 1: APARIENCIA VISUAL (TEMA)
-                  // ==========================================
                   Text(
-                    langService.isQuechua ? 'Rikch\'ay (Tema)' : 'Apariencia Visual',
+                    langService.isQuechua ? 'Rikch\'ay (Tema)' : 'APARIENCIA VISUAL',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                      letterSpacing: 1.0,
+                      color: sem.eyebrowGold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       Expanded(
@@ -157,10 +148,9 @@ class AppQuickSettingsDialog extends StatelessWidget {
                             HapticFeedback.lightImpact();
                             themeProvider.setThemeMode(ThemeMode.light);
                           },
-                          isDark: isDark,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: _buildThemeOption(
                           context: context,
@@ -171,10 +161,9 @@ class AppQuickSettingsDialog extends StatelessWidget {
                             HapticFeedback.lightImpact();
                             themeProvider.setThemeMode(ThemeMode.dark);
                           },
-                          isDark: isDark,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: _buildThemeOption(
                           context: context,
@@ -185,26 +174,21 @@ class AppQuickSettingsDialog extends StatelessWidget {
                             HapticFeedback.lightImpact();
                             themeProvider.setThemeMode(ThemeMode.system);
                           },
-                          isDark: isDark,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 18),
-
-                  // ==========================================
-                  // SECCIÓN 2: IDIOMA DE LA PLATAFORMA
-                  // ==========================================
                   Text(
-                    langService.isQuechua ? 'Simi (Idioma)' : 'Idioma de la Plataforma',
+                    langService.isQuechua ? 'Simi (Idioma)' : 'IDIOMA DE LA PLATAFORMA',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                      letterSpacing: 1.0,
+                      color: sem.eyebrowGold,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.xs),
                   Row(
                     children: [
                       Expanded(
@@ -212,13 +196,12 @@ class AppQuickSettingsDialog extends StatelessWidget {
                           context: context,
                           flag: '🇵🇪',
                           title: 'Español',
-                          subtitle: 'Castellano Oficial',
+                          subtitle: 'Castellano (Perú)',
                           isSelected: !langService.isQuechua,
                           onTap: () {
                             HapticFeedback.lightImpact();
                             langService.setLanguage(AppLanguage.es);
                           },
-                          isDark: isDark,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -233,15 +216,283 @@ class AppQuickSettingsDialog extends StatelessWidget {
                             HapticFeedback.lightImpact();
                             langService.setLanguage(AppLanguage.qu);
                           },
-                          isDark: isDark,
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 18),
+                  _buildNotificationPreferenceTile(context, sem, langService.isQuechua),
+                  const SizedBox(height: 18),
+                  _buildPerformanceSection(context, sem, langService.isQuechua),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNotificationPreferenceTile(
+    BuildContext context,
+    AppSemanticTheme sem,
+    bool isQuechua,
+  ) {
+    return ListenableBuilder(
+      listenable: NotificationPreferencesService.instance,
+      builder: (context, _) {
+        final prefs = NotificationPreferencesService.instance;
+        final enabled = prefs.notificationsEnabled && prefs.scope != AlertScope.muted;
+        final summary = enabled
+            ? prefs.scope.displayLabel(isQuechua: isQuechua)
+            : (isQuechua ? 'Ch\'inyachisqa' : 'Pausadas en este dispositivo');
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isQuechua ? 'WILLAKUYKUNA' : 'ALERTAS Y NOTIFICACIONES',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.0,
+                color: sem.eyebrowGold,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ScaleOnTap(
+              onTap: () {
+                Navigator.pop(context);
+                NotificationPreferencesSheet.show(context);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: sem.surfaceSubtle,
+                  borderRadius: AppRadii.tileRadius,
+                  border: Border.all(
+                    color: enabled ? sem.goldAccent.withValues(alpha: 0.45) : sem.borderHairline,
+                    width: AppBorders.hairline,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      enabled ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                      size: 20,
+                      color: enabled ? sem.goldAccent : sem.textMuted,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isQuechua ? 'Willakuy akllanakuna' : 'Configurar alertas push',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: sem.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            summary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: sem.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: sem.textMuted),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPerformanceSection(
+    BuildContext context,
+    AppSemanticTheme sem,
+    bool isQuechua,
+  ) {
+    return ListenableBuilder(
+      listenable: AdaptivePerformanceService.instance,
+      builder: (context, _) {
+        final perfService = AdaptivePerformanceService.instance;
+        final cfg = perfService.config;
+        final snap = perfService.snapshot;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isQuechua ? 'KALLPA PURICHIY' : 'RENDIMIENTO GRÁFICO',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: sem.eyebrowGold,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: sem.actionSoftBg,
+                    borderRadius: AppRadii.badgeRadius,
+                    border: Border.all(
+                      color: sem.goldAccent.withValues(alpha: 0.45),
+                      width: AppBorders.hairline,
+                    ),
+                  ),
+                  child: Text(
+                    cfg.shortBadge,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: sem.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Equipo detectado: ${snap.hardwareSummaryLine}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: sem.textMuted,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildPerfChip(
+                    context: context,
+                    title: 'Auto',
+                    icon: Icons.auto_awesome_rounded,
+                    isSelected:
+                        perfService.overrideMode == PerformanceOverrideMode.auto,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      perfService.setOverrideMode(PerformanceOverrideMode.auto);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildPerfChip(
+                    context: context,
+                    title: 'Máxima',
+                    icon: Icons.bolt_rounded,
+                    isSelected: perfService.overrideMode ==
+                        PerformanceOverrideMode.highQuality,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      perfService.setOverrideMode(
+                        PerformanceOverrideMode.highQuality,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildPerfChip(
+                    context: context,
+                    title: 'Medio',
+                    icon: Icons.speed_rounded,
+                    isSelected: perfService.overrideMode ==
+                        PerformanceOverrideMode.balanced,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      perfService.setOverrideMode(
+                        PerformanceOverrideMode.balanced,
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildPerfChip(
+                    context: context,
+                    title: 'Ligero',
+                    icon: Icons.eco_rounded,
+                    isSelected:
+                        perfService.overrideMode == PerformanceOverrideMode.lite,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      perfService.setOverrideMode(PerformanceOverrideMode.lite);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPerfChip({
+    required BuildContext context,
+    required String title,
+    required IconData icon,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg = isDark ? sem.bottomNavActivePill : sem.brandNavy;
+    final selectedFg = sem.bottomNavActiveFg;
+
+    return ScaleOnTap(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? selectedBg : sem.surfaceSubtle,
+          borderRadius: AppRadii.tileRadius,
+          border: Border.all(
+            color: isSelected
+                ? sem.goldAccent.withValues(alpha: 0.7)
+                : sem.borderHairline,
+            width: isSelected ? 1.4 : AppBorders.hairline,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? selectedFg : sem.textSecondary,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? selectedFg : sem.textPrimary,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -253,46 +504,43 @@ class AppQuickSettingsDialog extends StatelessWidget {
     required IconData icon,
     required bool isSelected,
     required VoidCallback onTap,
-    required bool isDark,
   }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg = isDark ? sem.bottomNavActivePill : sem.brandNavy;
+    final selectedFg = sem.bottomNavActiveFg;
+
     return ScaleOnTap(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        curve: AppDurations.easeStandard,
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark
-                  ? const Color(0xFF0284C7).withValues(alpha: 0.22)
-                  : const Color(0xFFE0F2FE))
-              : (isDark
-                  ? const Color(0xFF1E293B).withValues(alpha: 0.6)
-                  : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? selectedBg : sem.surfaceSubtle,
+          borderRadius: AppRadii.cardRadius,
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF0284C7)
-                : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
-            width: isSelected ? 1.8 : 1.0,
+                ? sem.goldAccent.withValues(alpha: 0.7)
+                : sem.borderHairline,
+            width: isSelected ? 1.4 : AppBorders.hairline,
           ),
+          boxShadow: isSelected ? AppShadows.sidebarActivePill() : null,
         ),
         child: Column(
           children: [
             Icon(
               icon,
               size: 22,
-              color: isSelected
-                  ? const Color(0xFF0284C7)
-                  : (isDark ? Colors.white70 : const Color(0xFF475569)),
+              color: isSelected ? selectedFg : sem.textSecondary,
             ),
             const SizedBox(height: 6),
             Text(
               title,
               style: TextStyle(
                 fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                color: isSelected
-                    ? (isDark ? Colors.white : const Color(0xFF0369A1))
-                    : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? selectedFg : sem.textPrimary,
               ),
             ),
           ],
@@ -308,27 +556,28 @@ class AppQuickSettingsDialog extends StatelessWidget {
     required String subtitle,
     required bool isSelected,
     required VoidCallback onTap,
-    required bool isDark,
   }) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg = isDark ? sem.bottomNavActivePill : sem.brandNavy;
+    final selectedFg = sem.bottomNavActiveFg;
+
     return ScaleOnTap(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppDurations.fast,
+        curve: AppDurations.easeStandard,
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
         decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark
-                  ? const Color(0xFF0284C7).withValues(alpha: 0.22)
-                  : const Color(0xFFE0F2FE))
-              : (isDark
-                  ? const Color(0xFF1E293B).withValues(alpha: 0.6)
-                  : const Color(0xFFF1F5F9)),
-          borderRadius: BorderRadius.circular(14),
+          color: isSelected ? selectedBg : sem.surfaceSubtle,
+          borderRadius: AppRadii.cardRadius,
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF0284C7)
-                : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06)),
-            width: isSelected ? 1.8 : 1.0,
+                ? sem.goldAccent.withValues(alpha: 0.7)
+                : sem.borderHairline,
+            width: isSelected ? 1.4 : AppBorders.hairline,
           ),
+          boxShadow: isSelected ? AppShadows.sidebarActivePill() : null,
         ),
         child: Row(
           children: [
@@ -342,17 +591,17 @@ class AppQuickSettingsDialog extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                      color: isSelected
-                          ? (isDark ? Colors.white : const Color(0xFF0369A1))
-                          : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                      color: isSelected ? selectedFg : sem.textPrimary,
                     ),
                   ),
                   Text(
                     subtitle,
                     style: TextStyle(
                       fontSize: 10,
-                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.78)
+                          : sem.textMuted,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -361,9 +610,9 @@ class AppQuickSettingsDialog extends StatelessWidget {
               ),
             ),
             if (isSelected)
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
-                color: Color(0xFF0284C7),
+                color: sem.goldAccent,
                 size: 18,
               ),
           ],

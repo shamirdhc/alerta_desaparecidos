@@ -52,3 +52,4 @@ for c in CASES:
     print(f"Updated Firestore for {c['id']}")
 
 print("All Amber afiches processed and updated in Firestore!")
+

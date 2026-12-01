@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../common/state_enum.dart';
+import '../../../common/styles/styles.dart';
 import '../../../domain/entities/policia.dart';
 import '../view_models/policia_management_view_model.dart';
 import '../widgets/policia_form_dialog.dart';
@@ -41,26 +42,28 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
   }
 
   void _showAccessDeniedDialog() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: sem.surfaceCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(color: sem.borderHairline),
         ),
         title: Row(
           children: [
-            const Icon(Icons.security, color: Color(0xFFEF4444), size: 26),
-            const SizedBox(width: 10),
+            Icon(Icons.security, color: sem.emergencyCrimson, size: 26),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               'Acceso Restringido',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontFamily: AppTheme.displayFontFamily,
+                fontWeight: FontWeight.w800,
                 fontSize: 18,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: sem.textPrimary,
               ),
             ),
           ],
@@ -69,28 +72,29 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+                color: sem.emergencyCrimson.withValues(alpha: 0.08),
+                borderRadius: AppRadii.tileRadius,
                 border: Border.all(
-                  color: const Color(0xFFEF4444).withOpacity(0.3),
+                  color: sem.emergencyCrimson.withValues(alpha: 0.3),
                 ),
               ),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.admin_panel_settings_outlined,
                     size: 44,
-                    color: Color(0xFFEF4444),
+                    color: sem.emergencyCrimson,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     'Privilegios Superadmin Requeridos',
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
+                      fontFamily: AppTheme.displayFontFamily,
+                      fontWeight: FontWeight.w800,
                       fontSize: 14,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: sem.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -99,9 +103,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B),
+                      color: sem.textSecondary,
                     ),
                   ),
                 ],
@@ -115,13 +117,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
               Navigator.of(context).pop();
               Navigator.of(context).pop();
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF003366),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+            style: AppButtonStyles.primaryButtonStyle,
             child: const Text('Entendido'),
           ),
         ],
@@ -132,10 +128,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
-    final subtitleColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final sem = context.semantic;
 
     return PopScope(
       canPop: false,
@@ -146,76 +139,76 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: bgColor,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1040),
-            child: Column(
-              children: [
-                _buildHeader(isDark, textColor, subtitleColor),
-                Expanded(
-                  child: Consumer<PoliciaManagementViewModel>(
-                    builder: (context, viewModel, child) {
-                      if (viewModel.adminCheckState == RequestState.Loading) {
-                        return const Center(
-                          child: CircularProgressIndicator(
-                            color: Color(0xFF003366),
-                          ),
+        backgroundColor: sem.canvasBg,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: Column(
+                children: [
+                  _buildHeader(isDark, sem),
+                  Expanded(
+                    child: Consumer<PoliciaManagementViewModel>(
+                      builder: (context, viewModel, child) {
+                        if (viewModel.adminCheckState == RequestState.Loading) {
+                          return Center(
+                            child: CircularProgressIndicator(
+                              color: sem.actionPrimary,
+                            ),
+                          );
+                        }
+
+                        if (!viewModel.isAdmin) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return Column(
+                          children: [
+                            _buildStatsSection(viewModel),
+                            _buildSearchBar(viewModel, isDark, sem),
+                            Expanded(
+                              child: _buildPoliciasList(viewModel, sem),
+                            ),
+                          ],
                         );
-                      }
-
-                      if (!viewModel.isAdmin) {
-                        return const SizedBox.shrink();
-                      }
-
-                      return Column(
-                        children: [
-                          _buildStatsSection(viewModel),
-                          _buildSearchBar(viewModel, isDark),
-                          Expanded(
-                            child: _buildPoliciasList(viewModel, isDark),
-                          ),
-                        ],
-                      );
-                    },
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      floatingActionButton: Consumer<PoliciaManagementViewModel>(
-        builder: (context, viewModel, child) {
-          if (!viewModel.isAdmin) return const SizedBox.shrink();
+        floatingActionButton: Consumer<PoliciaManagementViewModel>(
+          builder: (context, viewModel, child) {
+            if (!viewModel.isAdmin) return const SizedBox.shrink();
 
-          return FloatingActionButton.extended(
-            onPressed: () => _showPoliciaForm(context),
-            backgroundColor: const Color(0xFF003366),
-            foregroundColor: Colors.white,
-            elevation: 3,
-            icon: const Icon(Icons.person_add, size: 20),
-            label: const Text(
-              'Nuevo Policía',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          );
-        },
+            return FloatingActionButton.extended(
+              onPressed: () => _showPoliciaForm(context),
+              backgroundColor: AppColors.sidebarTop,
+              foregroundColor: AppColors.goldLight,
+              elevation: 3,
+              icon: const Icon(Icons.person_add, size: 20),
+              label: const Text(
+                'Nuevo Policía',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            );
+          },
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _buildHeader(bool isDark, Color textColor, Color subtitleColor) {
+  Widget _buildHeader(bool isDark, AppSemanticTheme sem) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: sem.topbarBg,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-            width: 1,
+            color: sem.topbarBorder,
+            width: AppBorders.hairline,
           ),
         ),
       ),
@@ -225,18 +218,17 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
             onPressed: () => Navigator.of(context).maybePop(),
             icon: FaIcon(
               FontAwesomeIcons.arrowLeft,
-              color: isDark ? Colors.white : const Color(0xFF003366),
+              color: isDark ? Colors.white : AppColors.sidebarTop,
               size: 18,
             ),
             style: IconButton.styleFrom(
-              backgroundColor:
-                  isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+              backgroundColor: sem.inputFill,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.tileRadius,
               ),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,24 +238,25 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                     Text(
                       'CONSOLA SUPERADMIN',
                       style: TextStyle(
-                        color: textColor,
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: sem.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
+                        letterSpacing: 0.4,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.xs),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withOpacity(0.18),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.goldLight.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(AppRadii.xs),
+                        border: Border.all(color: AppColors.goldSoftBorder),
                       ),
-                      child: const Text(
+                      child: Text(
                         'PNP',
                         style: TextStyle(
-                          color: Color(0xFFD97706),
+                          color: isDark ? AppColors.goldLight : AppColors.goldBrass,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                         ),
@@ -274,7 +267,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                 Text(
                   'Gestión y control de cuentas policiales autorizadas',
                   style: TextStyle(
-                    color: subtitleColor,
+                    color: sem.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -290,7 +283,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
 
   Widget _buildStatsSection(PoliciaManagementViewModel viewModel) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 6),
       child: Row(
         children: [
           Expanded(
@@ -298,25 +291,25 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
               title: 'Total Oficiales',
               value: viewModel.totalPolicias.toString(),
               icon: Icons.badge,
-              color: const Color(0xFF0284C7),
+              color: AppColors.kpiSteelBlue,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: PoliciaStatsCard(
               title: 'Superadmins',
               value: viewModel.adminPolicias.toString(),
               icon: Icons.shield,
-              color: const Color(0xFFD97706),
+              color: AppColors.goldBrass,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: PoliciaStatsCard(
               title: 'Operativos',
               value: viewModel.regularPolicias.toString(),
               icon: Icons.local_police,
-              color: const Color(0xFF10B981),
+              color: AppColors.successColor,
             ),
           ),
         ],
@@ -325,43 +318,38 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
   }
 
   Widget _buildSearchBar(
-      PoliciaManagementViewModel viewModel, bool isDark) {
+    PoliciaManagementViewModel viewModel,
+    bool isDark,
+    AppSemanticTheme sem,
+  ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          color: sem.surfaceCard,
+          borderRadius: AppRadii.cardRadius,
           border: Border.all(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-            width: 1,
+            color: sem.borderHairline,
+            width: AppBorders.hairline,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.2 : 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
         child: TextField(
           controller: _searchController,
           onChanged: viewModel.searchPolicias,
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: sem.textPrimary,
             fontSize: 14,
           ),
           decoration: InputDecoration(
             hintText: 'Buscar por nombre, CIP, unidad o teléfono...',
             hintStyle: TextStyle(
-              color: isDark
-                  ? const Color(0xFF64748B)
-                  : const Color(0xFF94A3B8),
+              color: sem.textMuted,
               fontSize: 13.5,
             ),
-            prefixIcon: const Icon(
+            prefixIcon: Icon(
               Icons.search,
-              color: Color(0xFF003366),
+              color: sem.actionPrimary,
               size: 20,
             ),
             suffixIcon: _searchController.text.isNotEmpty
@@ -373,15 +361,12 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                     icon: Icon(
                       Icons.clear,
                       size: 18,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B),
+                      color: sem.textSecondary,
                     ),
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
           ),
         ),
       ),
@@ -389,57 +374,52 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
   }
 
   Widget _buildPoliciasList(
-      PoliciaManagementViewModel viewModel, bool isDark) {
+    PoliciaManagementViewModel viewModel,
+    AppSemanticTheme sem,
+  ) {
     if (viewModel.state == RequestState.Loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF003366)),
+      return Center(
+        child: CircularProgressIndicator(color: sem.actionPrimary),
       );
     }
 
     if (viewModel.state == RequestState.Error) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline,
                 size: 48,
-                color: Color(0xFFEF4444),
+                color: sem.emergencyCrimson,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.sm),
               Text(
                 'Error al cargar la nómina policial',
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: sem.textPrimary,
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 viewModel.errorMessage,
                 style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
+                  color: sem.textSecondary,
                   fontSize: 13,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
               ElevatedButton.icon(
                 onPressed: viewModel.loadPolicias,
                 icon: const Icon(Icons.refresh, size: 18),
                 label: const Text('Reintentar'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF003366),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+                style: AppButtonStyles.primaryButtonStyle,
               ),
             ],
           ),
@@ -453,26 +433,27 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                color: const Color(0xFF003366).withOpacity(0.08),
+                color: sem.actionSoftBg,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.people_outline,
                 size: 48,
-                color: Color(0xFF003366),
+                color: sem.actionPrimary,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.md),
             Text(
               viewModel.searchQuery.isEmpty
                   ? 'No hay oficiales registrados'
                   : 'Sin resultados de búsqueda',
               style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontFamily: AppTheme.displayFontFamily,
+                color: sem.textPrimary,
                 fontSize: 16,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 6),
@@ -481,9 +462,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                   ? 'Agregue el primer oficial autorizado con el botón inferior.'
                   : 'Intente con otro término o número de CIP.',
               style: TextStyle(
-                color: isDark
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF64748B),
+                color: sem.textSecondary,
                 fontSize: 13,
               ),
               textAlign: TextAlign.center,
@@ -494,10 +473,10 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
     }
 
     return RefreshIndicator(
-      color: const Color(0xFF003366),
+      color: sem.actionPrimary,
       onRefresh: () async => viewModel.loadPolicias(),
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xxs, AppSpacing.md, 80),
         itemCount: viewModel.policias.length,
         itemBuilder: (context, index) {
           final policia = viewModel.policias[index];
@@ -521,40 +500,41 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
   }
 
   void _showDeleteConfirmation(BuildContext context, Policia policia) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        backgroundColor: sem.surfaceCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.modalRadius,
+          side: BorderSide(color: sem.borderHairline),
         ),
         title: Text(
           'Confirmar Retiro de Cuenta',
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            fontWeight: FontWeight.bold,
+            fontFamily: AppTheme.displayFontFamily,
+            color: sem.textPrimary,
+            fontWeight: FontWeight.w800,
           ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded,
-                color: Color(0xFFEF4444), size: 44),
-            const SizedBox(height: 12),
+            Icon(Icons.warning_amber_rounded, color: sem.emergencyCrimson, size: 44),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               '¿Está seguro de que desea eliminar la cuenta policial de ${policia.nombreCompleto}?',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                color: sem.textPrimary,
                 fontSize: 14,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Esta acción revocará inmediatamente su acceso a los expedientes reservados.',
-              style: TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+              style: TextStyle(color: sem.emergencyCrimson, fontSize: 12),
               textAlign: TextAlign.center,
             ),
           ],
@@ -564,9 +544,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'Cancelar',
-              style: TextStyle(
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-              ),
+              style: TextStyle(color: sem.textSecondary),
             ),
           ),
           ElevatedButton(
@@ -576,13 +554,7 @@ class _PoliciaManagementScreenState extends State<PoliciaManagementScreen> {
                     policia.uid,
                   );
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
+            style: AppButtonStyles.dangerButtonStyle,
             child: const Text('Eliminar'),
           ),
         ],

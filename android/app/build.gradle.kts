@@ -18,16 +18,16 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.shamirdhc.alerta_desaparecidos"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
-    // Configuración de lint - DESHABILITAR TEMPORALMENTE
+    // Configuración de lint en producción
     lint {
-        checkReleaseBuilds = false
-        abortOnError = false
+        checkReleaseBuilds = true
+        abortOnError = true
         disable.addAll(listOf("InvalidPackage", "MissingTranslation", "ExtraTranslation"))
-        quiet = true
-        ignoreWarnings = true
+        quiet = false
+        ignoreWarnings = false
     }
 
     compileOptions {
@@ -53,7 +53,7 @@ android {
     defaultConfig {
         applicationId = "com.shamirdhc.alerta_desaparecidos"
         minSdk = 23
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         
@@ -62,13 +62,23 @@ android {
         multiDexEnabled = true
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("directOta") {
+            dimension = "distribution"
+        }
+        create("playStore") {
+            dimension = "distribution"
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
             
             // Configuraciones de optimización
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             isDebuggable = false
             
             // Usar ProGuard optimizado
@@ -101,7 +111,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:$appcompatVersion")
     implementation("androidx.appcompat:appcompat-resources:$appcompatVersion")
     
-    implementation("com.google.firebase:firebase-appcheck-debug")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
     implementation("com.google.firebase:firebase-storage-ktx")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     

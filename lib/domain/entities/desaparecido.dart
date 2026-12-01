@@ -25,12 +25,15 @@ class Desaparecido extends Equatable {
   final DateTime? fechaCreacion;
   final DateTime? fechaActualizacion;
   final String? tipoAlerta; // 'AMBER', 'NOTA_MENOR', 'NOTA_MUJER', 'NOTA_HOMBRE', etc.
+  final DateTime? amberActivadaEn;
+  final DateTime? amberExpiraEn;
   // Campos de Jerarquía Policial y Unidad a Cargo
   final String? unidadACargo;
   final String? depitptimId;
   final String? depitptimNombre;
   final String? unidadRegistradora;
   final DateTime? fechaReasignacionDepitptim;
+  final int? commentsCount;
 
   const Desaparecido({
     this.id,
@@ -56,11 +59,14 @@ class Desaparecido extends Equatable {
     this.fechaCreacion,
     this.fechaActualizacion,
     this.tipoAlerta,
+    this.amberActivadaEn,
+    this.amberExpiraEn,
     this.unidadACargo,
     this.depitptimId,
     this.depitptimNombre,
     this.unidadRegistradora,
     this.fechaReasignacionDepitptim,
+    this.commentsCount,
   }) : _estado = estado ?? 'activo';
 
   String? get estado => _estado;
@@ -83,6 +89,36 @@ class Desaparecido extends Equatable {
       }
     }
     return false;
+  }
+
+  /// Indica si el género registrado es estrictamente femenino.
+  bool get isFemenino {
+    final s = (sexo ?? '').trim().toLowerCase();
+    return s == 'femenino' || s == 'f' || s == 'mujer';
+  }
+
+  /// Indica si el género registrado es estrictamente masculino.
+  bool get isMasculino {
+    final s = (sexo ?? '').trim().toLowerCase();
+    return s == 'masculino' || s == 'm' || s == 'hombre';
+  }
+
+  /// Indica si la Alerta AMBER está activa (no ubicada) y dentro de su vigencia de 3 días.
+  bool get isAmberVigente {
+    if (!isAlertaAmber) return false;
+    final st = (_estado ?? 'activo').trim().toLowerCase();
+    if (st != 'activo') return false;
+    final now = DateTime.now();
+    if (amberExpiraEn != null) {
+      return !now.isAfter(amberExpiraEn!);
+    }
+    if (amberActivadaEn != null) {
+      return now.difference(amberActivadaEn!).inHours <= 72;
+    }
+    if (fechaDesaparicion != null) {
+      return now.difference(fechaDesaparicion!).inDays <= 3;
+    }
+    return true;
   }
 
   /// Indica si es menor de edad cronológico (menor de 18 años).
@@ -182,11 +218,14 @@ class Desaparecido extends Equatable {
     DateTime? fechaCreacion,
     DateTime? fechaActualizacion,
     String? tipoAlerta,
+    DateTime? amberActivadaEn,
+    DateTime? amberExpiraEn,
     String? unidadACargo,
     String? depitptimId,
     String? depitptimNombre,
     String? unidadRegistradora,
     DateTime? fechaReasignacionDepitptim,
+    int? commentsCount,
   }) {
     return Desaparecido(
       id: id ?? this.id,
@@ -213,12 +252,15 @@ class Desaparecido extends Equatable {
       fechaCreacion: fechaCreacion ?? this.fechaCreacion,
       fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
       tipoAlerta: tipoAlerta ?? this.tipoAlerta,
+      amberActivadaEn: amberActivadaEn ?? this.amberActivadaEn,
+      amberExpiraEn: amberExpiraEn ?? this.amberExpiraEn,
       unidadACargo: unidadACargo ?? this.unidadACargo,
       depitptimId: depitptimId ?? this.depitptimId,
       depitptimNombre: depitptimNombre ?? this.depitptimNombre,
       unidadRegistradora: unidadRegistradora ?? this.unidadRegistradora,
       fechaReasignacionDepitptim:
           fechaReasignacionDepitptim ?? this.fechaReasignacionDepitptim,
+      commentsCount: commentsCount ?? this.commentsCount,
     );
   }
 
@@ -249,6 +291,10 @@ class Desaparecido extends Equatable {
       'portal_url': portalUrl,
       'nota_alerta_url': notaAlertaUrl,
       'tipo_alerta': tipoAlerta,
+      if (amberActivadaEn != null)
+        'amber_activada_en': Timestamp.fromDate(amberActivadaEn!),
+      if (amberExpiraEn != null)
+        'amber_expira_en': Timestamp.fromDate(amberExpiraEn!),
       'fecha_creacion':
           fechaCreacion != null ? Timestamp.fromDate(fechaCreacion!) : null,
       'fecha_actualizacion':
@@ -263,6 +309,7 @@ class Desaparecido extends Equatable {
           fechaReasignacionDepitptim != null
               ? Timestamp.fromDate(fechaReasignacionDepitptim!)
               : null,
+      if (commentsCount != null) 'commentsCount': commentsCount,
     };
   }
 
@@ -393,11 +440,22 @@ class Desaparecido extends Equatable {
       fechaCreacion: _parseDateTime(map['fecha_creacion'] ?? map['fechaCreacion']),
       fechaActualizacion: _parseDateTime(map['fecha_actualizacion'] ?? map['fechaActualizacion']),
       tipoAlerta: _parseString(map['tipo_alerta'] ?? map['tipoAlerta']),
+      amberActivadaEn: _parseDateTime(
+        map['amber_activada_en'] ?? map['amberActivadaEn'],
+      ),
+      amberExpiraEn: _parseDateTime(
+        map['amber_expira_en'] ??
+            map['amberExpiraEn'] ??
+            map['fecha_expiracion_amber'],
+      ),
       unidadACargo: parsedUnidad,
       depitptimId: _parseString(map['depitptim_id'] ?? map['depitptimId']),
       depitptimNombre: _parseString(map['depitptim_nombre'] ?? map['depitptimNombre']),
       unidadRegistradora: _parseString(map['unidad_registradora'] ?? map['unidadRegistradora']),
       fechaReasignacionDepitptim: _parseDateTime(map['fecha_reasignacion_depitptim'] ?? map['fechaReasignacionDepitptim']),
+      commentsCount: map['commentsCount'] is num
+          ? (map['commentsCount'] as num).toInt()
+          : int.tryParse(map['commentsCount']?.toString() ?? ''),
     );
   }
 
@@ -424,6 +482,8 @@ class Desaparecido extends Equatable {
     portalUrl,
     notaAlertaUrl,
     tipoAlerta,
+    amberActivadaEn,
+    amberExpiraEn,
     fechaCreacion,
     fechaActualizacion,
     unidadACargo,
@@ -431,5 +491,6 @@ class Desaparecido extends Equatable {
     depitptimNombre,
     unidadRegistradora,
     fechaReasignacionDepitptim,
+    commentsCount,
   ];
 }

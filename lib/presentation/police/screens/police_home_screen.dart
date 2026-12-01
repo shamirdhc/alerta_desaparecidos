@@ -2,8 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:provider/provider.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../common_widgets/adaptive_command_scaffold.dart';
 import '../../../domain/use_cases/policia_management_use_cases.dart';
 import '../../../domain/entities/policia.dart';
 import 'manage_reports_selection_screen.dart';
@@ -34,7 +37,22 @@ import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../../services/pwa_install_service.dart';
+import '../../../services/app_update_service.dart';
+import '../../../core/config/app_distribution.dart';
+import '../../../core/architecture/app_health_monitor.dart';
+import '../../../core/utils/executive_and_duplicate_helpers.dart';
+import '../../common_widgets/executive_dashboard_components.dart';
+import '../../common_widgets/sintrap_textured_card.dart';
 
+/// ============================================================================
+/// 👮 POLICE HOME SCREEN: CENTRO DE COMANDO Y OPERACIONES PNP
+/// ============================================================================
+/// Consola operativa para efectivos de la Policía Nacional del Perú:
+/// 1. Gestión de Casos: Registro y actualización de Notas de Alerta y Alertas AMBER.
+/// 2. Moderación de Pistas: Aprobación y descarte de colaboraciones ciudadanas.
+/// 3. Copiloto IA PNP: Asistente forense para extracción de datos fisonómicos y redacción.
+/// 4. Monitoreo Superadmin: Estadísticas analíticas y sincronización a nivel nacional.
+/// 5. Bóveda Documental: Emisión de actas oficiales de entrega y fichas de búsqueda en PDF.
 class PoliceHomeScreen extends StatefulWidget {
   const PoliceHomeScreen({super.key});
 
@@ -44,6 +62,7 @@ class PoliceHomeScreen extends StatefulWidget {
 
 class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     with TickerProviderStateMixin {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
@@ -82,6 +101,15 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         context,
         delay: const Duration(seconds: 3),
       );
+
+      // Verificación automática de actualizaciones OTA exclusiva del canal directOta
+      if (AppDistribution.supportsInAppApkOta) {
+        Future.delayed(const Duration(seconds: 4), () {
+          if (mounted) {
+            AppUpdateService.checkAndPromptIfAvailable(context);
+          }
+        });
+      }
     });
   }
 
@@ -95,17 +123,23 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sem = context.semantic;
+    final isSuper = SessionService.isKnownSuperAdminEmail(
+      FirebaseAuth.instance.currentUser?.email,
+    );
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        // 1. Si hay alguna ruta o modal abierto sobre el panel policial, cerrarlo de forma segura
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
           return;
         }
-        // 2. Solo desde la raíz, requerir confirmación de doble toque para salir
+        if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+          _scaffoldKey.currentState?.closeDrawer();
+          return;
+        }
         final now = DateTime.now();
         if (_lastBackPressed == null ||
             now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
@@ -119,7 +153,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   Text('Presione nuevamente para salir de Alerta Desaparecidos PNP'),
                 ],
               ),
-              backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+              backgroundColor: AppColors.primaryColor,
               duration: const Duration(seconds: 2),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -129,151 +163,316 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         }
         SystemNavigator.pop();
       },
-      child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? const [
-                      Color(0xFF0F172A),
-                      Color(0xFF1E293B),
-                      Color(0xFF0B132B),
-                    ]
-                  : const [
-                      Color(0xFFF8FAFC),
-                      Color(0xFFF1F5F9),
-                      Color(0xFFEFF6FF),
-                    ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              stops: const [0.0, 0.5, 1.0],
+      child: PoliceSessionInactivityGuard(
+        onTimeoutLogout: _performLogout,
+        child: AdaptiveCommandScaffold(
+          scaffoldKey: _scaffoldKey,
+          eyebrow: 'PANEL DE GESTIÓN',
+          pageTitle: 'Dashboard Operativo',
+          brandTitle: 'GESTIÓN ALERTAS',
+          brandSubtitle: 'Búsqueda de Desaparecidos',
+          securityNoticeSubtitle: 'Acceso restringido para administradores de la plataforma.',
+          navSections: _buildPoliceNavSections(isDark, isSuper),
+          topBarActions: [
+            if (AdaptiveCommandScaffold.isDesktopViewport(context))
+              _buildNotificationBellIconButton(sem),
+          ],
+          profileChip: _buildProfileButton(isDark),
+          body: FadeTransition(
+            opacity: _fadeAnimation,
+            child: SlideTransition(
+              position: _slideAnimation,
+              child: _buildDashboardContent(isDark),
             ),
           ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildModernAppBar(isDark),
-                Expanded(
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: _buildDashboardContent(isDark),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          mobileBottomBar: _buildModernBottomBar(isDark),
+          mobileFloatingActionButton: _buildFloatingActionButton(),
+          mobileFloatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         ),
-        floatingActionButton: _buildFloatingActionButton(),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        bottomNavigationBar: _buildModernBottomBar(isDark),
       ),
     );
   }
 
-  Widget _buildModernAppBar(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B).withOpacity(0.4) : Colors.white.withOpacity(0.8),
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.06),
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF004D40), Color(0xFF00796B)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+  Widget _buildNotificationBellIconButton(AppSemanticTheme sem) {
+    final counterService = PoliceNotificationService().counterService;
+    return Semantics(
+      button: true,
+      label: 'Centro de notificaciones policiales',
+      child: IconButton(
+        tooltip: 'Notificaciones y Pistas',
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        onPressed: _handleNotificationsTap,
+        icon: counterService == null
+            ? FaIcon(FontAwesomeIcons.bell, color: sem.textPrimary, size: 18)
+            : ValueListenableBuilder<int>(
+                valueListenable: counterService.unreadCount,
+                builder: (context, unreadCount, _) {
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      FaIcon(FontAwesomeIcons.bell, color: sem.textPrimary, size: 18),
+                      if (unreadCount > 0)
+                        Positioned(
+                          right: -7,
+                          top: -5,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: sem.emergencyCrimson,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              unreadCount > 99 ? '99+' : '$unreadCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF004D40).withOpacity(0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: const FaIcon(
-              FontAwesomeIcons.shieldHalved,
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedTextKit(
-                  animatedTexts: [
-                    TypewriterAnimatedText(
-                      'COMANDO POLICIAL PNP',
-                      textStyle: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                      ),
-                      speed: const Duration(milliseconds: 90),
-                    ),
-                  ],
-                  totalRepeatCount: 1,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Sistema Operativo de Desaparecidos',
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const ThemeSunMoonToggle(compact: true),
-          const SizedBox(width: 8),
-          _buildProfileButton(isDark),
-        ],
       ),
     );
+  }
+
+  List<CommandNavSection> _buildPoliceNavSections(bool isDark, bool isSuper) {
+    return [
+      CommandNavSection(
+        title: 'Operaciones',
+        items: [
+          CommandNavItem(
+            id: 'dashboard',
+            label: 'Dashboard Operativo',
+            icon: Icons.dashboard_rounded,
+            isSelected: true,
+            onTap: () {},
+          ),
+          CommandNavItem(
+            id: 'add_case',
+            label: 'Registrar Desaparecido',
+            icon: Icons.person_add_alt_1_rounded,
+            badgeText: 'NUEVO',
+            badgeColor: AppColors.errorColor,
+            onTap: _navigateToAddCase,
+          ),
+          CommandNavItem(
+            id: 'manage_missing',
+            label: 'Gestionar Casos',
+            icon: Icons.folder_shared_rounded,
+            onTap: _navigateToManageMissing,
+          ),
+          CommandNavItem(
+            id: 'manage_found',
+            label: 'Personas Ubicadas',
+            icon: Icons.verified_user_rounded,
+            onTap: _navigateToManageFound,
+          ),
+          CommandNavItem(
+            id: 'reports',
+            label: 'Pistas y Reportes',
+            icon: Icons.comment_bank_rounded,
+            onTap: _navigateToManageReports,
+          ),
+        ],
+      ),
+      CommandNavSection(
+        title: 'Inteligencia y Soporte',
+        items: [
+          CommandNavItem(
+            id: 'copilot',
+            label: 'Copiloto IA Táctico',
+            icon: Icons.smart_toy_rounded,
+            onTap: _navigateToPoliceAiCopilot,
+          ),
+          CommandNavItem(
+            id: 'agenda',
+            label: 'Agenda Policial',
+            icon: Icons.contact_phone_rounded,
+            onTap: _navigateToPoliceAgenda,
+          ),
+          CommandNavItem(
+            id: 'cem',
+            label: 'Directorio CEM (MIMP)',
+            icon: Icons.support_agent_rounded,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DirectorioCemScreen()),
+            ),
+          ),
+          CommandNavItem(
+            id: 'tutorials',
+            label: 'Biblioteca Normativa',
+            icon: Icons.menu_book_rounded,
+            onTap: _navigateToTutorials,
+          ),
+          CommandNavItem(
+            id: 'transfer',
+            label: 'Transferir Archivos',
+            icon: Icons.upload_file_rounded,
+            onTap: _navigateToFileTransferTutorials,
+          ),
+        ],
+      ),
+      CommandNavSection(
+        title: 'Administración',
+        items: [
+          if (isSuper)
+            CommandNavItem(
+              id: 'sync_monitor',
+              label: 'Monitor de Sincronización',
+              icon: Icons.sync_rounded,
+              badgeText: 'LIVE',
+              badgeColor: AppColors.accentColor,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
+              ),
+            ),
+          if (isSuper)
+            CommandNavItem(
+              id: 'analytics',
+              label: 'Analítica y PDFs',
+              icon: Icons.bar_chart_rounded,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SuperAdminAnalyticsScreen()),
+              ),
+            ),
+          CommandNavItem(
+            id: 'officers',
+            label: 'Gestión Oficiales',
+            icon: Icons.admin_panel_settings_rounded,
+            onTap: _navigateToPoliceManagement,
+          ),
+          CommandNavItem(
+            id: 'preview_citizen',
+            label: 'Vista Ciudadano',
+            icon: Icons.visibility_rounded,
+            onTap: () => PolicePreviewModeService.enterPreviewMode(context),
+          ),
+          CommandNavItem(
+            id: 'profile',
+            label: 'Mi Perfil',
+            icon: Icons.badge_rounded,
+            onTap: _navigateToProfile,
+          ),
+          CommandNavItem(
+            id: 'about',
+            label: 'Acerca de',
+            icon: Icons.info_outline_rounded,
+            onTap: _navigateToAbout,
+          ),
+          CommandNavItem(
+            id: 'logout',
+            label: 'Cerrar Sesión',
+            icon: Icons.logout_rounded,
+            isDestructive: true,
+            onTap: _showLogoutDialog,
+          ),
+        ],
+      ),
+    ];
   }
 
   Widget _buildProfileButton(bool isDark) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _showProfileMenu(isDark),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.04),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? Colors.white.withOpacity(0.15) : Colors.black.withOpacity(0.08),
-              width: 1,
+    final sem = context.semantic;
+    final authDisplay = FirebaseAuth.instance.currentUser?.displayName;
+    final counterService = PoliceNotificationService().counterService;
+    return FutureBuilder<Policia?>(
+      future: _policeInfoFuture,
+      builder: (context, snapshot) {
+        final pol = snapshot.data;
+        final initials = ProfileInitialsHelper.resolve(
+          nombres: pol?.nombre,
+          apellidos: pol?.apellido,
+          fullName: pol?.nombreCompleto,
+          authDisplayName: authDisplay,
+        );
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _showProfileMenu(isDark),
+            borderRadius: AppRadii.pillRadius,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppColors.policeCardGradient,
+                    border: Border.all(
+                      color: sem.goldAccent,
+                      width: 1.6,
+                    ),
+                    boxShadow: AppShadows.card(isDark: isDark),
+                  ),
+                  child: initials.isNotEmpty
+                      ? Text(
+                          initials,
+                          style: const TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: AppColors.goldLight,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        )
+                      : const FaIcon(
+                          FontAwesomeIcons.userTie,
+                          color: AppColors.goldLight,
+                          size: 16,
+                        ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: sem.surfaceCard,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: sem.goldAccent, width: 1.1),
+                    ),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 11,
+                      color: sem.textPrimary,
+                    ),
+                  ),
+                ),
+                if (counterService != null)
+                  ValueListenableBuilder<int>(
+                    valueListenable: counterService.unreadCount,
+                    builder: (_, unread, __) {
+                      if (unread <= 0) return const SizedBox.shrink();
+                      return Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: sem.emergencyCrimson,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: sem.topbarBg, width: 1.4),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
             ),
           ),
-          child: FaIcon(
-            FontAwesomeIcons.userTie,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            size: 18,
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -305,8 +504,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildSuperAdminSyncHeroBanner(bool isDark) {
-    final userEmail = (FirebaseAuth.instance.currentUser?.email ?? '').trim().toLowerCase();
-    final isSuperEmail = userEmail == 'shamirdhc2022@gmail.com';
+    final isSuperEmail = SessionService.isKnownSuperAdminEmail(
+      FirebaseAuth.instance.currentUser?.email,
+    );
+    final sem = context.semantic;
 
     return FutureBuilder<Policia?>(
       future: _policeInfoFuture,
@@ -317,43 +518,29 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
 
         return Container(
           width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 20),
+          margin: const EdgeInsets.only(bottom: AppSpacing.lg),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? const [Color(0xFF1E293B), Color(0xFF0F172A)]
-                  : const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(18),
+            color: sem.execNoteBg,
+            borderRadius: AppRadii.heroRadius,
             border: Border.all(
-              color: const Color(0xFFF59E0B).withOpacity(0.6),
-              width: 1.5,
+              color: sem.goldAccent.withValues(alpha: 0.65),
+              width: AppBorders.focus,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFF59E0B).withOpacity(isDark ? 0.15 : 0.2),
-                blurRadius: 15,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
           child: Material(
             color: Colors.transparent,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFB300), Color(0xFFF59E0B)],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: AppColors.loginGoldButtonGradient,
+                      borderRadius: AppRadii.tileRadius,
                     ),
-                    child: const Icon(Icons.bolt_rounded, color: Colors.black, size: 24),
+                    child: const Icon(Icons.bolt_rounded, color: AppColors.obsidianNavy, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -365,14 +552,14 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B).withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: const Color(0xFFF59E0B), width: 0.8),
+                                color: sem.goldAccent.withValues(alpha: 0.16),
+                                borderRadius: AppRadii.badgeRadius,
+                                border: Border.all(color: sem.goldAccent, width: AppBorders.hairline),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'SUPERADMIN PNP',
                                 style: TextStyle(
-                                  color: Color(0xFFB45309),
+                                  color: sem.eyebrowGold,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.8,
@@ -385,15 +572,16 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         Text(
                           'Sincronización Total del Portal PNP',
                           style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: sem.textPrimary,
                             fontSize: 14,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           'Descarga notas de alerta y concilia personas ubicadas',
                           style: TextStyle(
-                            color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                            color: sem.textSecondary,
                             fontSize: 11,
                           ),
                         ),
@@ -408,23 +596,18 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         MaterialPageRoute(builder: (_) => const SuperAdminSyncMonitorScreen()),
                       );
                     },
-                    icon: const Icon(Icons.sync_rounded, color: Colors.black, size: 16),
+                    icon: const Icon(Icons.sync_rounded, size: 16),
                     label: const Text(
                       'SINCRONIZAR',
                       style: TextStyle(
-                        color: Colors.black,
                         fontWeight: FontWeight.w900,
                         fontSize: 12,
                         letterSpacing: 0.5,
                       ),
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFB300),
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                    style: AppButtonStyles.goldButtonStyle.copyWith(
+                      padding: const WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                     ),
                   ),
@@ -438,18 +621,21 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildPoliceInfoCard(bool isDark) {
+    final sem = context.semantic;
     return FutureBuilder<Policia?>(
       future: _policeInfoFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              color: sem.surfaceCard,
+              borderRadius: AppRadii.cardRadius,
               border: Border.all(
-                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                color: sem.borderHairline,
+                width: AppBorders.hairline,
               ),
+              boxShadow: AppShadows.card(isDark: isDark),
             ),
             child: const Center(
               child: SizedBox(
@@ -464,65 +650,42 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         final policia = snapshot.data;
         if (policia == null) {
           return Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              color: sem.surfaceCard,
+              borderRadius: AppRadii.cardRadius,
               border: Border.all(
-                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
+                color: sem.borderHairline,
+                width: AppBorders.hairline,
               ),
+              boxShadow: AppShadows.card(isDark: isDark),
             ),
             child: Center(
               child: Text(
                 'Personal Policial en Servicio',
-                style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                style: TextStyle(color: sem.textSecondary),
               ),
             ),
           );
         }
 
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark
-                  ? const Color(0xFF004D40).withOpacity(0.5)
-                  : const Color(0xFF004D40).withOpacity(0.2),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-                blurRadius: 15,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
+        return SintrapTexturedCard(
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF004D40), Color(0xFF00796B)],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF004D40).withOpacity(0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      gradient: AppColors.policeCardGradient,
+                      borderRadius: AppRadii.tileRadius,
+                      border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                     ),
                     child: const FaIcon(
                       FontAwesomeIcons.userShield,
-                      color: Colors.white,
+                      color: AppColors.goldLight,
                       size: 20,
                     ),
                   ),
@@ -534,9 +697,9 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         Text(
                           'OFICIAL AL MANDO',
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF34D399) : const Color(0xFF00796B),
+                            color: sem.eyebrowGold,
                             fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: 1.1,
                           ),
                         ),
@@ -544,9 +707,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         Text(
                           policia.nombreCompleto,
                           style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: sem.textPrimary,
                             fontSize: 17,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -556,20 +720,18 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFB300), Color(0xFFF59E0B)],
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                        gradient: AppColors.loginGoldButtonGradient,
+                        borderRadius: AppRadii.badgeRadius,
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.stars_rounded, color: Colors.black, size: 14),
+                          Icon(Icons.stars_rounded, color: AppColors.obsidianNavy, size: 14),
                           SizedBox(width: 4),
                           Text(
                             'SUPERADMIN',
                             style: TextStyle(
-                              color: Colors.black,
+                              color: AppColors.obsidianNavy,
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.5,
@@ -582,14 +744,14 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF0284C7)),
+                        color: sem.actionSoftBg,
+                        borderRadius: AppRadii.badgeRadius,
+                        border: Border.all(color: sem.actionPrimary, width: AppBorders.hairline),
                       ),
-                      child: const Text(
+                      child: Text(
                         'ADMIN',
                         style: TextStyle(
-                          color: Color(0xFF0284C7),
+                          color: sem.actionPrimary,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -646,33 +808,33 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () => PolicePreviewModeService.enterPreviewMode(context),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.tileRadius,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withOpacity(isDark ? 0.15 : 0.08),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.actionSoftBg,
+                      borderRadius: AppRadii.tileRadius,
                       border: Border.all(
-                        color: const Color(0xFF0284C7).withOpacity(0.4),
-                        width: 1,
+                        color: sem.actionPrimary.withValues(alpha: 0.35),
+                        width: AppBorders.hairline,
                       ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const FaIcon(FontAwesomeIcons.eye, color: Color(0xFF0284C7), size: 14),
+                        FaIcon(FontAwesomeIcons.eye, color: sem.actionPrimary, size: 14),
                         const SizedBox(width: 8),
                         Text(
                           'Modo Vista: Ver como Ciudadano',
                           style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0369A1),
+                            color: sem.textPrimary,
                             fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.3,
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF0284C7), size: 12),
+                        Icon(Icons.arrow_forward_ios_rounded, color: sem.actionPrimary, size: 12),
                       ],
                     ),
                   ),
@@ -686,14 +848,15 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildInfoItem(String label, String value, IconData icon, bool isDark) {
+    final sem = context.semantic;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(12),
+        color: sem.surfaceSubtle,
+        borderRadius: AppRadii.tileRadius,
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.08) : Colors.black.withOpacity(0.04),
-          width: 1,
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
         ),
       ),
       child: Column(
@@ -703,14 +866,14 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
             children: [
               FaIcon(
                 icon,
-                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                color: sem.textMuted,
                 size: 11,
               ),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: sem.textMuted,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
@@ -721,7 +884,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
           Text(
             value,
             style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: sem.textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -745,6 +908,12 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         final casosActivos = totalFirestore > 0 && totalUbicados > 0
             ? (totalFirestore - totalUbicados > 0 ? totalFirestore - totalUbicados : totalFirestore)
             : totalFirestore;
+        final insight = ExecutiveSummaryHelper.generate(
+          activos: casosActivos,
+          localizados: totalUbicados,
+          nuevos: nuevosCasos,
+          titleContext: 'Operatividad Nacional PNP',
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,7 +924,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 Text(
                   'PANEL OPERATIVO EN TIEMPO REAL',
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: context.semantic.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
@@ -764,9 +933,9 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.15),
+                    color: AppColors.successColor.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFF10B981), width: 0.8),
+                    border: Border.all(color: AppColors.successColor, width: 0.8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -775,7 +944,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         width: 6,
                         height: 6,
                         decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
+                          color: AppColors.successColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -783,7 +952,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                       const Text(
                         'EN VIVO PNP',
                         style: TextStyle(
-                          color: Color(0xFF10B981),
+                          color: AppColors.successColor,
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.5,
@@ -796,6 +965,49 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
             ),
             const SizedBox(height: 12),
             LayoutBuilder(
+              builder: (context, execConstraints) {
+                final wide = execConstraints.maxWidth >= 820;
+                final donut = PeruInteractiveDonutCard(
+                  kicker: 'BALANCE OPERATIVO NACIONAL',
+                  total: casosActivos + totalUbicados,
+                  totalCaption: 'EXPEDIENTES CONSOLIDADOS',
+                  segments: [
+                    ExecutiveSegment(
+                      label: 'Alertas vigentes',
+                      count: casosActivos,
+                      color: AppColors.errorColor,
+                    ),
+                    ExecutiveSegment(
+                      label: 'Ubicados',
+                      count: totalUbicados,
+                      color: AppColors.successColor,
+                    ),
+                  ],
+                  actionLabel: 'Gestionar casos',
+                  onActionTap: _navigateToManageMissing,
+                );
+                final lectura = ExecutiveReadingCallout(insight: insight);
+                if (wide) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 4, child: donut),
+                      const SizedBox(width: 14),
+                      Expanded(flex: 6, child: lectura),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    donut,
+                    const SizedBox(height: 12),
+                    lectura,
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth > 650;
                 if (isWide) {
@@ -807,7 +1019,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                           value: casosActivos > 0 ? NumberFormat('#,###').format(casosActivos) : 'En línea',
                           subtitle: 'Alertas vigentes',
                           icon: FontAwesomeIcons.personCircleExclamation,
-                          color: const Color(0xFFE11D48),
+                          color: AppColors.errorColor,
                           isDark: isDark,
                           onTap: _navigateToManageMissing,
                         ),
@@ -819,7 +1031,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                           value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
                           subtitle: 'Última conciliación',
                           icon: FontAwesomeIcons.bell,
-                          color: const Color(0xFFF59E0B),
+                          color: AppColors.kpiBronzeGold,
                           isDark: isDark,
                           onTap: _navigateToManageReports,
                         ),
@@ -831,7 +1043,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                           value: totalUbicados > 0 ? NumberFormat('#,###').format(totalUbicados) : 'Ver casos',
                           subtitle: 'Resueltos con éxito',
                           icon: FontAwesomeIcons.circleCheck,
-                          color: const Color(0xFF10B981),
+                          color: AppColors.successColor,
                           isDark: isDark,
                           onTap: _navigateToManageFound,
                         ),
@@ -850,7 +1062,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                             value: casosActivos > 0 ? NumberFormat('#,###').format(casosActivos) : 'En línea',
                             subtitle: 'Alertas vigentes',
                             icon: FontAwesomeIcons.personCircleExclamation,
-                            color: const Color(0xFFE11D48),
+                            color: AppColors.errorColor,
                             isDark: isDark,
                             onTap: _navigateToManageMissing,
                           ),
@@ -862,7 +1074,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                             value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
                             subtitle: 'Última conciliación',
                             icon: FontAwesomeIcons.bell,
-                            color: const Color(0xFFF59E0B),
+                            color: AppColors.kpiBronzeGold,
                             isDark: isDark,
                             onTap: _navigateToManageReports,
                           ),
@@ -875,7 +1087,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                       value: totalUbicados > 0 ? NumberFormat('#,###').format(totalUbicados) : 'Consultar historial',
                       subtitle: 'Reincorporadas a sus hogares por la PNP',
                       icon: FontAwesomeIcons.circleCheck,
-                      color: const Color(0xFF10B981),
+                      color: AppColors.successColor,
                       isDark: isDark,
                       onTap: _navigateToManageFound,
                       isFullWidth: true,
@@ -900,37 +1112,32 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     required VoidCallback onTap,
     bool isFullWidth = false,
   }) {
+    final sem = context.semantic;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.cardRadius,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.cardRadius,
             border: Border.all(
-              color: color.withOpacity(isDark ? 0.35 : 0.25),
-              width: 1.2,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: color.withOpacity(isDark ? 0.08 : 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: AppRadii.tileRadius,
                 ),
-                child: FaIcon(icon, color: color, size: 20),
+                child: FaIcon(icon, color: color, size: 19),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -940,19 +1147,20 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Text(
                       value,
                       style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: sem.textPrimary,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       title,
                       style: TextStyle(
-                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                        color: sem.textPrimary,
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -960,8 +1168,8 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        fontSize: 10,
+                        color: sem.textSecondary,
+                        fontSize: 10.5,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -971,7 +1179,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
               ),
               Icon(
                 Icons.arrow_forward_ios_rounded,
-                color: isDark ? Colors.white24 : Colors.black26,
+                color: sem.textMuted,
                 size: 12,
               ),
             ],
@@ -985,46 +1193,33 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? const [Color(0xFF1E1B4B), Color(0xFF0F172A)]
-              : const [Color(0xFFEEF2FF), Color(0xFFE0E7FF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
+        gradient: AppColors.policeHeroGradient,
+        borderRadius: AppRadii.heroRadius,
         border: Border.all(
-          color: const Color(0xFF6366F1).withOpacity(0.4),
-          width: 1.5,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6366F1).withOpacity(isDark ? 0.15 : 0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.heroRadius,
           onTap: _navigateToPoliceAiCopilot,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
+                    color: AppColors.accentColor.withValues(alpha: 0.16),
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                   ),
                   child: const FaIcon(
                     FontAwesomeIcons.robot,
-                    color: Colors.white,
+                    color: AppColors.goldLight,
                     size: 22,
                   ),
                 ),
@@ -1035,26 +1230,31 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     children: [
                       Row(
                         children: [
-                          Text(
+                          const Text(
                             'COPILOTO TÁCTICO IA',
                             style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF1E1B4B),
+                              fontFamily: AppTheme.displayFontFamily,
+                              color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: 1.1,
+                              letterSpacing: 1.0,
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withOpacity(0.2),
-                              borderRadius: BorderRadius.circular(6),
+                              color: AppColors.successColor.withValues(alpha: 0.22),
+                              borderRadius: AppRadii.badgeRadius,
+                              border: Border.all(
+                                color: AppColors.successColor.withValues(alpha: 0.55),
+                                width: AppBorders.hairline,
+                              ),
                             ),
                             child: const Text(
                               'EN LÍNEA 24/7',
                               style: TextStyle(
-                                color: Color(0xFF059669),
+                                color: AppColors.successLight,
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1063,10 +1263,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         ],
                       ),
                       const SizedBox(height: 3),
-                      Text(
+                      const Text(
                         'Protocolos DL 1428 • Geolocalización Art. 13 • Directorio Operativo',
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          color: AppColors.sidebarMutedFg,
                           fontSize: 11,
                           height: 1.3,
                         ),
@@ -1078,12 +1278,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    color: Colors.white.withValues(alpha: 0.10),
+                    borderRadius: AppRadii.buttonRadius,
+                    border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                   ),
                   child: const Icon(
                     Icons.arrow_forward_ios_rounded,
-                    color: Color(0xFF6366F1),
+                    color: AppColors.goldLight,
                     size: 14,
                   ),
                 ),
@@ -1096,16 +1297,18 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildQuickActions(bool isDark) {
+    final sem = context.semantic;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'HERRAMIENTAS OPERATIVAS PNP',
           style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            fontSize: 14,
+            fontFamily: AppTheme.displayFontFamily,
+            color: sem.textPrimary,
+            fontSize: 13.5,
             fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
+            letterSpacing: 1.0,
           ),
         ),
         const SizedBox(height: 14),
@@ -1129,35 +1332,35 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 _buildActionCard(
                   'Gestionar\nCasos PNP',
                   FontAwesomeIcons.folderOpen,
-                  const Color(0xFF0284C7),
+                  AppColors.kpiSteelBlue,
                   isDark,
                   _navigateToManageMissing,
                 ),
                 _buildActionCard(
                   'Personas\nUbicadas',
                   FontAwesomeIcons.circleCheck,
-                  const Color(0xFF10B981),
+                  AppColors.successColor,
                   isDark,
                   _navigateToManageFound,
                 ),
                 _buildActionCard(
                   'Copiloto IA\nTáctico',
                   FontAwesomeIcons.robot,
-                  const Color(0xFF6366F1),
+                  AppColors.kpiSlateNavy,
                   isDark,
                   _navigateToPoliceAiCopilot,
                 ),
                 _buildActionCard(
                   'Agenda\nPolicial',
                   FontAwesomeIcons.addressBook,
-                  const Color(0xFF059669),
+                  AppColors.primaryColor,
                   isDark,
                   _navigateToPoliceAgenda,
                 ),
                 _buildActionCard(
                   'Directorio\nCEM (MIMP)',
                   FontAwesomeIcons.personDress,
-                  const Color(0xFFEC4899),
+                  AppColors.kpiTerracotta,
                   isDark,
                   () => Navigator.push(
                     context,
@@ -1167,35 +1370,35 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 _buildActionCard(
                   'Transferir\nArchivos',
                   FontAwesomeIcons.fileArrowUp,
-                  const Color(0xFFF59E0B),
+                  AppColors.kpiBronzeGold,
                   isDark,
                   _navigateToFileTransferTutorials,
                 ),
                 _buildActionCard(
                   'Biblioteca\nTutoriales',
                   FontAwesomeIcons.bookOpen,
-                  const Color(0xFF8B5CF6),
+                  AppColors.kpiMutedPurple,
                   isDark,
                   _navigateToTutorials,
                 ),
                 _buildActionCard(
                   'Gestión\nPolicías',
                   FontAwesomeIcons.userShield,
-                  const Color(0xFFD97706),
+                  AppColors.accentColor,
                   isDark,
                   _navigateToPoliceManagement,
                 ),
                 _buildActionCard(
                   'Vista\nCiudadano',
                   FontAwesomeIcons.eye,
-                  const Color(0xFF06B6D4),
+                  AppColors.actionBlue,
                   isDark,
                   () => PolicePreviewModeService.enterPreviewMode(context),
                 ),
                 _buildActionCard(
                   'Acerca de',
                   FontAwesomeIcons.circleInfo,
-                  const Color(0xFF64748B),
+                  AppColors.textColorSecondary,
                   isDark,
                   _navigateToAbout,
                 ),
@@ -1214,26 +1417,21 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     bool isDark,
     VoidCallback onTap,
   ) {
+    final sem = context.semantic;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadii.cardRadius,
         child: Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.cardRadius,
             border: Border.all(
-              color: color.withOpacity(isDark ? 0.35 : 0.25),
-              width: 1.2,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: AppShadows.card(isDark: isDark),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1241,7 +1439,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: FaIcon(icon, color: color, size: 20),
@@ -1250,9 +1448,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
               Text(
                 title,
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: sem.textPrimary,
                   fontSize: 12,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
                 ),
                 textAlign: TextAlign.center,
@@ -1267,20 +1466,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   Widget _buildFloatingActionButton() {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFFE11D48),
-            Color(0xFFBE123C),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFE11D48).withOpacity(0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        gradient: AppColors.emergencyCardGradient,
+        borderRadius: AppRadii.pillRadius,
+        border: Border.all(color: AppColors.goldLight.withValues(alpha: 0.4), width: 1.2),
+        boxShadow: AppShadows.elevated(isDark: false),
       ),
       child: FloatingActionButton(
         tooltip: 'Registrar Caso Desaparecido PNP',
@@ -1297,23 +1486,18 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildModernBottomBar(bool isDark) {
+    final sem = context.semantic;
     return Container(
-      height: 72,
+      height: AppSpacing.bottomNavHeight + 4,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: sem.bottomNavBg,
         border: Border(
           top: BorderSide(
-            color: isDark ? Colors.white10 : Colors.black.withOpacity(0.06),
-            width: 1,
+            color: sem.bottomNavBorder,
+            width: AppBorders.hairline,
           ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.05),
-            blurRadius: 15,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        boxShadow: AppShadows.bottomBar(isDark: isDark),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1347,6 +1531,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildNotificationBellItem(bool isDark) {
+    final sem = context.semantic;
     final notificationService = PoliceNotificationService();
     final counterService = notificationService.counterService;
 
@@ -1354,23 +1539,23 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
       return Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadii.navItemRadius,
           onTap: _handleNotificationsTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 FaIcon(
                   FontAwesomeIcons.bell,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: sem.bottomNavInactiveFg,
                   size: 18,
                 ),
                 const SizedBox(height: 3),
                 Text(
                   'Alertas',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: sem.bottomNavInactiveFg,
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1388,10 +1573,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         return Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadii.navItemRadius,
             onTap: _handleNotificationsTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -1400,14 +1585,14 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     children: [
                       FaIcon(
                         FontAwesomeIcons.bell,
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: sem.bottomNavInactiveFg,
                         size: 18,
                       ),
                       const SizedBox(height: 3),
                       Text(
                         'Alertas',
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: sem.bottomNavInactiveFg,
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1421,15 +1606,8 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE11D48),
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFE11D48).withOpacity(0.4),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          color: sem.emergencyCrimson,
+                          borderRadius: AppRadii.pillRadius,
                         ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
@@ -1484,31 +1662,47 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     bool isDark, {
     VoidCallback? onTap,
   }) {
-    final activeColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF00796B);
-    final inactiveColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final sem = context.semantic;
+    final activeFg = sem.bottomNavActiveFg;
+    final inactiveFg = sem.bottomNavInactiveFg;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        borderRadius: AppRadii.navItemRadius,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: isActive ? sem.bottomNavActivePill : Colors.transparent,
+            borderRadius: AppRadii.navItemRadius,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              if (isActive)
+                Container(
+                  width: 24,
+                  height: 3,
+                  margin: const EdgeInsets.only(bottom: 4),
+                  decoration: BoxDecoration(
+                    color: sem.bottomNavActiveIndicator,
+                    borderRadius: AppRadii.pillRadius,
+                  ),
+                ),
               FaIcon(
                 icon,
-                color: isActive ? activeColor : inactiveColor,
-                size: 18,
+                color: isActive ? activeFg : inactiveFg,
+                size: 17,
               ),
               const SizedBox(height: 3),
               Text(
                 label,
                 style: TextStyle(
-                  color: isActive ? activeColor : inactiveColor,
+                  color: isActive ? activeFg : inactiveFg,
                   fontSize: 10,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
                 ),
               ),
             ],
@@ -1529,6 +1723,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   void _showProfileMenu(bool isDark) {
+    final sem = context.semantic;
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -1537,18 +1732,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         child: Container(
           constraints: const BoxConstraints(maxWidth: 420),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.modalRadius,
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08),
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.4 : 0.12),
-                blurRadius: 25,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
           padding: const EdgeInsets.all(22),
           child: SingleChildScrollView(
@@ -1560,14 +1750,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF004D40), Color(0xFF00796B)],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
+                        gradient: AppColors.policeCardGradient,
+                        borderRadius: AppRadii.tileRadius,
+                        border: Border.all(color: AppColors.goldSoftBorder, width: AppBorders.hairline),
                       ),
                       child: const FaIcon(
                         FontAwesomeIcons.userShield,
-                        color: Colors.white,
+                        color: AppColors.goldLight,
                         size: 18,
                       ),
                     ),
@@ -1576,10 +1765,11 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                       child: Text(
                         'MENÚ POLICIAL PNP',
                         style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          fontFamily: AppTheme.displayFontFamily,
+                          color: sem.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.1,
+                          letterSpacing: 1.0,
                         ),
                       ),
                     ),
@@ -1587,19 +1777,61 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                       onPressed: () => Navigator.pop(context),
                       icon: Icon(
                         Icons.close,
-                        color: isDark ? Colors.white70 : Colors.black54,
+                        color: sem.textSecondary,
                         size: 20,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                if (FirebaseAuth.instance.currentUser?.email == 'shamirdhc2022@gmail.com') ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: sem.surfaceSubtle,
+                    borderRadius: AppRadii.tileRadius,
+                    border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                        color: sem.goldAccent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isDark ? 'Apariencia: Modo Oscuro' : 'Apariencia: Modo Claro',
+                          style: TextStyle(
+                            color: sem.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const ThemeSunMoonToggle(compact: true),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildModernMenuOption(
+                  icon: FontAwesomeIcons.bell,
+                  title: 'Notificaciones y Pistas',
+                  subtitle: 'Alertas operativas e historial de pistas',
+                  color: AppColors.errorColor,
+                  isDark: isDark,
+                  onTap: () {
+                    Navigator.pop(context);
+                    _handleNotificationsTap();
+                  },
+                ),
+                const SizedBox(height: 10),
+                if (SessionService.isKnownSuperAdminEmail(FirebaseAuth.instance.currentUser?.email)) ...[
                   _buildModernMenuOption(
                     icon: FontAwesomeIcons.arrowsRotate,
                     title: 'Centro de Sincronización PNP',
                     subtitle: 'Casos nuevos, ubicados y telemetría en vivo',
-                    color: const Color(0xFF0284C7),
+                    color: AppColors.kpiSteelBlue,
                     isDark: isDark,
                     onTap: () {
                       Navigator.pop(context);
@@ -1614,7 +1846,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     icon: FontAwesomeIcons.chartLine,
                     title: 'Métricas & Reportes SuperAdmin',
                     subtitle: 'Adopción ciudadana y reportes en PDF',
-                    color: const Color(0xFF0D9488),
+                    color: AppColors.kpiBronzeGold,
                     isDark: isDark,
                     onTap: () {
                       Navigator.pop(context);
@@ -1630,7 +1862,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   icon: FontAwesomeIcons.userShield,
                   title: 'Gestión de Oficiales',
                   subtitle: 'Administrar credenciales y comisarías',
-                  color: const Color(0xFF1E3E62),
+                  color: AppColors.primaryColor,
                   isDark: isDark,
                   onTap: () {
                     Navigator.pop(context);
@@ -1642,7 +1874,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   icon: FontAwesomeIcons.idCard,
                   title: 'Mi Perfil Institucional',
                   subtitle: 'CIP, rango y datos de servicio',
-                  color: const Color(0xFF6B21A8),
+                  color: AppColors.kpiSlateNavy,
                   isDark: isDark,
                   onTap: () {
                     Navigator.pop(context);
@@ -1650,11 +1882,37 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   },
                 ),
                 const SizedBox(height: 10),
+                if (AppDistribution.supportsInAppApkOta) ...[
+                  _buildModernMenuOption(
+                    icon: FontAwesomeIcons.arrowsRotate,
+                    title: 'Buscar Actualizaciones',
+                    subtitle: 'Verificar nueva versión del aplicativo',
+                    color: AppColors.actionBlue,
+                    isDark: isDark,
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppUpdateService.checkAndPromptIfAvailable(context, isManualCheck: true);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                _buildModernMenuOption(
+                  icon: FontAwesomeIcons.chartPie,
+                  title: 'Salud & Telemetría del Sistema',
+                  subtitle: 'Diagnóstico de memoria, caché y resiliencia',
+                  color: AppColors.successColor,
+                  isDark: isDark,
+                  onTap: () {
+                    Navigator.pop(context);
+                    AppHealthMonitor.showDiagnosticsSheet(context);
+                  },
+                ),
+                const SizedBox(height: 10),
                 _buildModernMenuOption(
                   icon: FontAwesomeIcons.eye,
                   title: 'Modo Vista Ciudadano',
                   subtitle: 'Explorar la app con perfil ciudadano',
-                  color: const Color(0xFF0284C7),
+                  color: AppColors.kpiSteelBlue,
                   isDark: isDark,
                   onTap: () {
                     Navigator.pop(context);
@@ -1666,7 +1924,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   icon: FontAwesomeIcons.circleInfo,
                   title: 'Acerca del Sistema',
                   subtitle: 'Decreto Legislativo N° 1428 y normativas',
-                  color: const Color(0xFF00796B),
+                  color: AppColors.textColorSecondary,
                   isDark: isDark,
                   onTap: () {
                     Navigator.pop(context);
@@ -1674,13 +1932,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   },
                 ),
                 const SizedBox(height: 14),
-                Divider(color: isDark ? Colors.white12 : Colors.black12),
+                Divider(color: sem.borderHairline),
                 const SizedBox(height: 8),
                 _buildModernMenuOption(
                   icon: FontAwesomeIcons.rightFromBracket,
                   title: 'Cerrar Sesión Policial',
                   subtitle: 'Salir del sistema de forma segura',
-                  color: const Color(0xFFE11D48),
+                  color: AppColors.errorColor,
                   isDark: isDark,
                   onTap: () {
                     Navigator.pop(context);
@@ -1705,19 +1963,20 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
+    final sem = context.semantic;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadii.tileRadius,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(14),
+            color: sem.surfaceSubtle,
+            borderRadius: AppRadii.tileRadius,
             border: Border.all(
-              color: isDark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.05),
-              width: 1,
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
           ),
           child: Row(
@@ -1725,8 +1984,8 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: AppRadii.buttonRadius,
                 ),
                 child: FaIcon(icon, color: color, size: 16),
               ),
@@ -1738,18 +1997,16 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     Text(
                       title,
                       style: TextStyle(
-                        color: isDestructive
-                            ? const Color(0xFFE11D48)
-                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                        color: isDestructive ? sem.emergencyCrimson : sem.textPrimary,
                         fontSize: 13,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        color: sem.textSecondary,
                         fontSize: 11,
                       ),
                     ),
@@ -1758,7 +2015,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
               ),
               Icon(
                 Icons.arrow_forward_ios_rounded,
-                color: isDark ? Colors.white24 : Colors.black26,
+                color: sem.textMuted,
                 size: 12,
               ),
             ],
@@ -1769,6 +2026,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   void _showSettingsDialog(bool isDark) {
+    final sem = context.semantic;
     HapticFeedback.lightImpact();
     showDialog(
       context: context,
@@ -1777,18 +2035,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
         child: Container(
           constraints: const BoxConstraints(maxWidth: 420),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            color: sem.surfaceCard,
+            borderRadius: AppRadii.modalRadius,
             border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black.withOpacity(0.08),
+              color: sem.borderHairline,
+              width: AppBorders.hairline,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.4 : 0.12),
-                blurRadius: 25,
-                offset: const Offset(0, 10),
-              ),
-            ],
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
           padding: const EdgeInsets.all(22),
           child: Column(
@@ -1799,12 +2052,12 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.actionSoftBg,
+                      borderRadius: AppRadii.tileRadius,
                     ),
-                    child: const FaIcon(
+                    child: FaIcon(
                       FontAwesomeIcons.gear,
-                      color: Color(0xFF0284C7),
+                      color: sem.actionPrimary,
                       size: 18,
                     ),
                   ),
@@ -1816,16 +2069,17 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         Text(
                           'CONFIGURACIÓN TÁCTICA',
                           style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: sem.textPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 1.1,
+                            letterSpacing: 1.0,
                           ),
                         ),
                         Text(
                           'Ajustes del sistema policial',
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            color: sem.textSecondary,
                             fontSize: 11,
                           ),
                         ),
@@ -1836,7 +2090,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     onPressed: () => Navigator.pop(context),
                     icon: Icon(
                       Icons.close,
-                      color: isDark ? Colors.white70 : Colors.black54,
+                      color: sem.textSecondary,
                       size: 20,
                     ),
                   ),
@@ -1848,15 +2102,15 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    color: sem.foundEmerald.withValues(alpha: 0.12),
+                    borderRadius: AppRadii.buttonRadius,
                   ),
-                  child: const Icon(Icons.notifications_active_outlined, color: Color(0xFF10B981), size: 18),
+                  child: Icon(Icons.notifications_active_outlined, color: sem.foundEmerald, size: 18),
                 ),
                 title: Text(
                   'Alertas de Casos Urgentes',
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: sem.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1864,17 +2118,26 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 subtitle: Text(
                   'Notificación inmediata de menores y N.A. emitidas',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: sem.textSecondary,
                     fontSize: 11,
                   ),
                 ),
                 trailing: Switch(
                   value: true,
-                  activeColor: const Color(0xFF10B981),
+                  thumbColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? sem.foundEmerald
+                        : null,
+                  ),
+                  trackColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? sem.foundEmerald.withValues(alpha: 0.45)
+                        : null,
+                  ),
                   onChanged: (val) {},
                 ),
               ),
-              Divider(color: isDark ? Colors.white12 : Colors.black12),
+              Divider(color: sem.borderHairline),
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection('system_status').doc('sync_pnp').snapshots(),
                 builder: (context, snapshot) {
@@ -1893,16 +2156,16 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                     fechaStr = DateFormat('dd/MM HH:mm').format(fechaSinc.toLocal());
                   }
 
+                  final statusColor = isOnline ? sem.foundEmerald : sem.emergencyCrimson;
                   return Container(
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
+                      color: sem.surfaceSubtle,
+                      borderRadius: AppRadii.tileRadius,
                       border: Border.all(
-                        color: isOnline
-                            ? const Color(0xFF10B981).withOpacity(0.3)
-                            : const Color(0xFFE11D48).withOpacity(0.3),
+                        color: statusColor.withValues(alpha: 0.35),
+                        width: AppBorders.hairline,
                       ),
                     ),
                     child: Column(
@@ -1913,12 +2176,12 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: (isOnline ? const Color(0xFF10B981) : const Color(0xFFE11D48)).withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(8),
+                                color: statusColor.withValues(alpha: 0.12),
+                                borderRadius: AppRadii.badgeRadius,
                               ),
                               child: Icon(
                                 Icons.sync,
-                                color: isOnline ? const Color(0xFF10B981) : const Color(0xFFE11D48),
+                                color: statusColor,
                                 size: 16,
                               ),
                             ),
@@ -1930,7 +2193,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                                   Text(
                                     'Sincronización Portal PNP',
                                     style: TextStyle(
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: sem.textPrimary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -1938,7 +2201,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                                   Text(
                                     'Última: $fechaStr | Nuevos: $casosNuevos',
                                     style: TextStyle(
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      color: sem.textSecondary,
                                       fontSize: 10,
                                     ),
                                   ),
@@ -1948,13 +2211,13 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: (isOnline ? const Color(0xFF10B981) : const Color(0xFFE11D48)).withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
+                                color: statusColor.withValues(alpha: 0.14),
+                                borderRadius: AppRadii.badgeRadius,
                               ),
                               child: Text(
                                 isOnline ? 'EN LÍNEA' : 'ERROR',
                                 style: TextStyle(
-                                  color: isOnline ? const Color(0xFF10B981) : const Color(0xFFE11D48),
+                                  color: statusColor,
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -1966,7 +2229,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                         Text(
                           'Canal: $origen',
                           style: TextStyle(
-                            color: isDark ? Colors.white38 : Colors.black38,
+                            color: sem.textMuted,
                             fontSize: 10,
                           ),
                         ),
@@ -1975,21 +2238,21 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   );
                 },
               ),
-              Divider(color: isDark ? Colors.white12 : Colors.black12),
+              Divider(color: sem.borderHairline),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    color: sem.goldAccent.withValues(alpha: 0.14),
+                    borderRadius: AppRadii.buttonRadius,
                   ),
-                  child: const Icon(Icons.cleaning_services_outlined, color: Color(0xFFF59E0B), size: 18),
+                  child: Icon(Icons.cleaning_services_outlined, color: sem.eyebrowGold, size: 18),
                 ),
                 title: Text(
                   'Limpiar Caché Local',
                   style: TextStyle(
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: sem.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1997,7 +2260,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 subtitle: Text(
                   'Refresca imágenes y fichas descargadas',
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: sem.textSecondary,
                     fontSize: 11,
                   ),
                 ),
@@ -2006,9 +2269,9 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: const Text('Caché táctica optimizada y actualizada'),
-                      backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+                      backgroundColor: sem.brandNavy,
                       behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius),
                     ),
                   );
                 },
@@ -2018,12 +2281,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF004D40),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
+                  style: AppButtonStyles.primaryButtonStyle,
                   child: const Text('Entendido'),
                 ),
               ),
@@ -2035,45 +2293,49 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   void _showLogoutDialog() {
+    final sem = context.semantic;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
+          backgroundColor: sem.surfaceCard,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadii.modalRadius,
+            side: BorderSide(color: sem.borderHairline),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.logout, color: Color(0xFFE11D48)),
-              SizedBox(width: 8),
-              Text('Cerrar Sesión Policial'),
+              Icon(Icons.logout, color: sem.emergencyCrimson),
+              const SizedBox(width: 8),
+              Text(
+                'Cerrar Sesión Policial',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  color: sem.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
-          content: const Text(
+          content: Text(
             '¿Está seguro de cerrar sesión?\n\nDeberá volver a identificarse con su CIP y credenciales institucionales.',
-            style: TextStyle(height: 1.4),
+            style: TextStyle(color: sem.textSecondary, height: 1.4),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(
                 'Cancelar',
-                style: TextStyle(color: Colors.grey.shade600),
+                style: TextStyle(color: sem.textSecondary),
               ),
             ),
             ElevatedButton(
               onPressed: () async {
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
                 await _performLogout();
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE11D48),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
+              style: AppButtonStyles.dangerButtonStyle,
               child: const Text('Cerrar Sesión'),
             ),
           ],
@@ -2130,10 +2392,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
                 ),
               ],
             ),
-            backgroundColor: const Color(0xFFE11D48),
+            backgroundColor: context.semantic.emergencyCrimson,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadii.buttonRadius,
             ),
             margin: const EdgeInsets.all(16),
           ),

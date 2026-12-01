@@ -1,54 +1,55 @@
+import '../core/utils/app_logger.dart';
 // Servicio de logout para POLICÍA (mantiene el comportamiento actual)
 class PoliceLogoutService {
   static bool _isManualLogout = false;
   static DateTime? _lastResetTime;
   
   static void markManualLogout() {
-    print('👮 [POLICE-LOGOUT] ========== MARCANDO LOGOUT MANUAL ==========');
-    print('👮 [POLICE-LOGOUT] Estado anterior: $_isManualLogout');
-    print('👮 [POLICE-LOGOUT] Timestamp: ${DateTime.now()}');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] ========== MARCANDO LOGOUT MANUAL ==========');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Estado anterior: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Timestamp: ${DateTime.now()}');
     
     _isManualLogout = true;
     
-    print('👮 [POLICE-LOGOUT] Estado nuevo: $_isManualLogout');
-    print('👮 [POLICE-LOGOUT] ✅ Logout manual marcado exitosamente');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Estado nuevo: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] ✅ Logout manual marcado exitosamente');
     
     // Stack trace para ver desde dónde se llama
     final stackTrace = StackTrace.current;
     final lines = stackTrace.toString().split('\n');
-    print('👮 [POLICE-LOGOUT] Llamado desde:');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Llamado desde:');
     for (int i = 1; i < lines.length && i < 4; i++) {
-      print('👮 [POLICE-LOGOUT]   $i: ${lines[i].trim()}');
+      AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT]   $i: ${lines[i].trim()}');
     }
-    print('👮 [POLICE-LOGOUT] ========================================');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] ========================================');
   }
   
   static bool isManualLogout() {
     final result = _isManualLogout;
-    print('🔍 [POLICE-LOGOUT] Consultando estado: $result');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] Consultando estado: $result');
     return result;
   }
   
   static void resetLogoutFlag() {
-    print('👮 [POLICE-LOGOUT] ========== RESETEANDO FLAG ==========');
-    print('👮 [POLICE-LOGOUT] Estado anterior: $_isManualLogout');
-    print('👮 [POLICE-LOGOUT] Timestamp: ${DateTime.now()}');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] ========== RESETEANDO FLAG ==========');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Estado anterior: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Timestamp: ${DateTime.now()}');
     
     _isManualLogout = false;
     _lastResetTime = DateTime.now();
     
-    print('👮 [POLICE-LOGOUT] Estado nuevo: $_isManualLogout');
-    print('👮 [POLICE-LOGOUT] Último reseteo: $_lastResetTime');
-    print('👮 [POLICE-LOGOUT] ✅ Flag reseteado exitosamente');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Estado nuevo: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] Último reseteo: $_lastResetTime');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] ✅ Flag reseteado exitosamente');
     
     // Stack trace detallado para debug
     final stackTrace = StackTrace.current;
     final lines = stackTrace.toString().split('\n');
-    print('👮 [POLICE-LOGOUT] STACK TRACE COMPLETO:');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] STACK TRACE COMPLETO:');
     for (int i = 1; i < lines.length && i < 8; i++) {
-      print('👮 [POLICE-LOGOUT]   $i: ${lines[i].trim()}');
+      AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT]   $i: ${lines[i].trim()}');
     }
-    print('👮 [POLICE-LOGOUT] =====================================');
+    AppLogger.debug('LogoutService', '👮 [POLICE-LOGOUT] =====================================');
   }
   
   static bool wasRecentlyReset({int secondsThreshold = 60}) {
@@ -58,11 +59,11 @@ class PoliceLogoutService {
     final difference = now.difference(_lastResetTime!).inSeconds;
     final wasRecent = difference <= secondsThreshold;
     
-    print('🔍 [POLICE-LOGOUT] Verificando reseteo reciente:');
-    print('🔍 [POLICE-LOGOUT] Último reseteo: $_lastResetTime');
-    print('🔍 [POLICE-LOGOUT] Tiempo actual: $now');
-    print('🔍 [POLICE-LOGOUT] Diferencia: ${difference}s');
-    print('🔍 [POLICE-LOGOUT] ¿Fue reciente? $wasRecent (umbral: ${secondsThreshold}s)');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] Verificando reseteo reciente:');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] Último reseteo: $_lastResetTime');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] Tiempo actual: $now');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] Diferencia: ${difference}s');
+    AppLogger.debug('LogoutService', '🔍 [POLICE-LOGOUT] ¿Fue reciente? $wasRecent (umbral: ${secondsThreshold}s)');
     
     return wasRecent;
   }
@@ -74,51 +75,51 @@ class CitizenLogoutService {
   static DateTime? _lastResetTime;
   
   static void markManualLogout() {
-    print('👤 [CITIZEN-LOGOUT] ========== MARCANDO LOGOUT MANUAL ==========');
-    print('👤 [CITIZEN-LOGOUT] Estado anterior: $_isManualLogout');
-    print('👤 [CITIZEN-LOGOUT] Timestamp: ${DateTime.now()}');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] ========== MARCANDO LOGOUT MANUAL ==========');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Estado anterior: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Timestamp: ${DateTime.now()}');
     
     _isManualLogout = true;
     
-    print('👤 [CITIZEN-LOGOUT] Estado nuevo: $_isManualLogout');
-    print('👤 [CITIZEN-LOGOUT] ✅ Logout manual marcado exitosamente');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Estado nuevo: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] ✅ Logout manual marcado exitosamente');
     
     // Stack trace para ver desde dónde se llama
     final stackTrace = StackTrace.current;
     final lines = stackTrace.toString().split('\n');
-    print('👤 [CITIZEN-LOGOUT] Llamado desde:');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Llamado desde:');
     for (int i = 1; i < lines.length && i < 4; i++) {
-      print('👤 [CITIZEN-LOGOUT]   $i: ${lines[i].trim()}');
+      AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT]   $i: ${lines[i].trim()}');
     }
-    print('👤 [CITIZEN-LOGOUT] ========================================');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] ========================================');
   }
   
   static bool isManualLogout() {
     final result = _isManualLogout;
-    print('🔍 [CITIZEN-LOGOUT] Consultando estado: $result');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] Consultando estado: $result');
     return result;
   }
   
   static void resetLogoutFlag() {
-    print('👤 [CITIZEN-LOGOUT] ========== RESETEANDO FLAG ==========');
-    print('👤 [CITIZEN-LOGOUT] Estado anterior: $_isManualLogout');
-    print('👤 [CITIZEN-LOGOUT] Timestamp: ${DateTime.now()}');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] ========== RESETEANDO FLAG ==========');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Estado anterior: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Timestamp: ${DateTime.now()}');
     
     _isManualLogout = false;
     _lastResetTime = DateTime.now();
     
-    print('👤 [CITIZEN-LOGOUT] Estado nuevo: $_isManualLogout');
-    print('👤 [CITIZEN-LOGOUT] Último reseteo: $_lastResetTime');
-    print('👤 [CITIZEN-LOGOUT] ✅ Flag reseteado exitosamente');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Estado nuevo: $_isManualLogout');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] Último reseteo: $_lastResetTime');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] ✅ Flag reseteado exitosamente');
     
     // Stack trace detallado para debug
     final stackTrace = StackTrace.current;
     final lines = stackTrace.toString().split('\n');
-    print('👤 [CITIZEN-LOGOUT] STACK TRACE COMPLETO:');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] STACK TRACE COMPLETO:');
     for (int i = 1; i < lines.length && i < 8; i++) {
-      print('👤 [CITIZEN-LOGOUT]   $i: ${lines[i].trim()}');
+      AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT]   $i: ${lines[i].trim()}');
     }
-    print('👤 [CITIZEN-LOGOUT] =====================================');
+    AppLogger.debug('LogoutService', '👤 [CITIZEN-LOGOUT] =====================================');
   }
   
   static bool wasRecentlyReset({int secondsThreshold = 60}) {
@@ -128,11 +129,11 @@ class CitizenLogoutService {
     final difference = now.difference(_lastResetTime!).inSeconds;
     final wasRecent = difference <= secondsThreshold;
     
-    print('🔍 [CITIZEN-LOGOUT] Verificando reseteo reciente:');
-    print('🔍 [CITIZEN-LOGOUT] Último reseteo: $_lastResetTime');
-    print('🔍 [CITIZEN-LOGOUT] Tiempo actual: $now');
-    print('🔍 [CITIZEN-LOGOUT] Diferencia: ${difference}s');
-    print('🔍 [CITIZEN-LOGOUT] ¿Fue reciente? $wasRecent (umbral: ${secondsThreshold}s)');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] Verificando reseteo reciente:');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] Último reseteo: $_lastResetTime');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] Tiempo actual: $now');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] Diferencia: ${difference}s');
+    AppLogger.debug('LogoutService', '🔍 [CITIZEN-LOGOUT] ¿Fue reciente? $wasRecent (umbral: ${secondsThreshold}s)');
     
     return wasRecent;
   }

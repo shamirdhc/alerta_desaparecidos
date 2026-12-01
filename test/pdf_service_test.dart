@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alerta_desaparecidos/services/mi_familia_service.dart';
 import 'package:alerta_desaparecidos/services/mi_familia_pdf_service.dart';
@@ -25,15 +26,15 @@ void main() {
       ropaDelDia: 'Buzo escolar azul',
     );
 
-    print('Testing construirAficheBytes...');
+    debugPrint('Testing construirAficheBytes...');
     final aficheBytes = await MiFamiliaPdfService.construirAficheBytes(familiar, ultimaUbicacion: 'Lima, Perú');
     expect(aficheBytes.isNotEmpty, true);
-    print('Afiche generated successfully: ${aficheBytes.length} bytes');
+    debugPrint('Afiche generated successfully: ${aficheBytes.length} bytes');
 
-    print('Testing construirCarnetBytes...');
+    debugPrint('Testing construirCarnetBytes...');
     final carnetBytes = await MiFamiliaPdfService.construirCarnetBytes(familiar);
     expect(carnetBytes.isNotEmpty, true);
-    print('Carnet generated successfully: ${carnetBytes.length} bytes');
+    debugPrint('Carnet generated successfully: ${carnetBytes.length} bytes');
   });
 
   test('MiFamiliaPdfService handles familiar with photoBase64 without crash', () async {

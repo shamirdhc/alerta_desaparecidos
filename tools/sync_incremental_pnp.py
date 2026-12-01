@@ -8,11 +8,27 @@ import os
 import sys
 import time
 import subprocess
+import threading
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from PIL import Image
 import shutil
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+try:
+    from scripts.nota_alerta_builder import (
+        validate_captured_nota_image,
+        is_valid_storage_nota_url,
+    )
+except Exception:
+    validate_captured_nota_image = None
+    is_valid_storage_nota_url = lambda u, f="": bool(u and "firebasestorage.googleapis.com" in str(u))
+
+_BROWSER_SEM = threading.Semaphore(2)
 
 try:
     from tools.comisaria_matcher import find_comisaria_phone
@@ -550,57 +566,95 @@ def upload_photo_to_storage(token, photo_url, case_id):
         print(f"⚠️ Error al subir foto para {case_id}: {e}")
         return photo_url, "ERR"
 
-def capture_and_upload_nota_alerta(token, detail_url, case_id):
-    """Captura la Nota de Alerta oficial (#idContenedor) vía headless browser, la recorta y la sube a Firebase Storage."""
+def _has_populated_pnp_nota_html(detail_url):
+    """Verifica que el HTML PNP de detalle contenga datos reales y no una plantilla vacía."""
+    if not detail_url or not str(detail_url).startswith("http"):
+        return False
+    try:
+        req = urllib.request.Request(detail_url, headers=HEADERS)
+        with urllib.request.urlopen(req, context=ctx, timeout=12) as resp:
+            html = resp.read().decode("utf-8", errors="ignore")
+        if "NOTA DE ALERTA" not in html:
+            return False
+        m_ape = re.search(r"APELLIDOS\s*:\s*</b>\s*<b[^>]*>([^<]*)</b>", html, re.IGNORECASE)
+        m_nom = re.search(r"NOMBRES\s*:\s*</b>\s*<b[^>]*>([^<]*)</b>", html, re.IGNORECASE)
+        return bool((m_ape and m_ape.group(1).strip()) or (m_nom and m_nom.group(1).strip()))
+    except Exception:
+        return None
+
+
+def capture_and_upload_nota_alerta(token, detail_url, case_id, fallback_case_data=None, photo_bytes=None):
+    """Captura únicamente la Nota de Alerta oficial (#idContenedor) vía headless browser y la sube a Storage."""
+    del fallback_case_data, photo_bytes  # Nunca generar afiches sintéticos locales.
     if not BROWSER_PATH or not detail_url:
         return None
-        
+
+    if _has_populated_pnp_nota_html(detail_url) is False:
+        return None
+
     temp_png = os.path.abspath(f"tools/temp_nota_{case_id}_{uuid.uuid4().hex[:6]}.png")
     temp_jpg = os.path.abspath(f"tools/temp_nota_{case_id}_{uuid.uuid4().hex[:6]}.jpg")
     temp_profile_dir = os.path.abspath(f"tools/profile_sync_{uuid.uuid4().hex[:6]}")
-    os.makedirs(temp_profile_dir, exist_ok=True)
-    
+    img_bytes = None
+
+    for attempt in range(1, 3):
+        os.makedirs(temp_profile_dir, exist_ok=True)
+        try:
+            cmd = [
+                BROWSER_PATH,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-background-networking",
+                "--disable-sync",
+                "--disable-extensions",
+                f"--user-data-dir={temp_profile_dir}",
+                "--ignore-certificate-errors",
+                "--window-size=1200,2250",
+                "--hide-scrollbars",
+                f"--screenshot={temp_png}",
+                detail_url,
+            ]
+            with _BROWSER_SEM:
+                res = subprocess.run(cmd, capture_output=True, timeout=35)
+            if os.path.exists(temp_png) and os.path.getsize(temp_png) >= 4000:
+                with Image.open(temp_png) as img:
+                    w, h = img.size
+                    left = 20
+                    top = 260
+                    right = min(1180, w)
+                    bottom = min(2200, h)
+                    cropped = img.crop((left, top, right, bottom))
+                    cropped.convert("RGB").save(temp_jpg, "JPEG", quality=92, optimize=True)
+                with open(temp_jpg, 'rb') as f:
+                    candidate = f.read()
+                if validate_captured_nota_image is None or validate_captured_nota_image(candidate):
+                    img_bytes = candidate
+                    break
+            else:
+                if attempt >= 2:
+                    print(f"⚠️ Captura de navegador vacía para {case_id} (exit: {res.returncode if 'res' in locals() else 'N/A'})")
+        except Exception as e:
+            if attempt >= 2:
+                print(f"⚠️ Error capturando Nota de Alerta en navegador para {case_id}: {e}")
+        finally:
+            for p in (temp_png, temp_jpg):
+                if os.path.exists(p):
+                    try:
+                        os.remove(p)
+                    except Exception:
+                        pass
+            shutil.rmtree(temp_profile_dir, ignore_errors=True)
+
+    if not img_bytes:
+        return None
+
     try:
-        cmd = [
-            BROWSER_PATH,
-            "--headless=new",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-background-networking",
-            "--disable-sync",
-            "--disable-extensions",
-            f"--user-data-dir={temp_profile_dir}",
-            "--ignore-certificate-errors",
-            "--window-size=1200,2250",
-            "--hide-scrollbars",
-            f"--screenshot={temp_png}",
-            detail_url
-        ]
-        res = subprocess.run(cmd, capture_output=True, timeout=40)
-        if not os.path.exists(temp_png) or os.path.getsize(temp_png) == 0:
-            print(f"⚠️ No se pudo capturar screenshot de Nota de Alerta para {case_id} (exit code: {res.returncode})")
-            return None
-            
-        with Image.open(temp_png) as img:
-            w, h = img.size
-            # Recorte 100% íntegro de la Nota de Alerta oficial PNP (1160 x 2050 px)
-            # Salta el menú/navbar superior (y=260) e incluye el escudo completo a la izquierda (x=20),
-            # datos, fotografía, señas particulares y pie de página oficial con teléfonos de emergencia (y=2200)
-            left = 20
-            top = 260
-            right = min(1180, w)
-            bottom = min(2200, h)
-            cropped = img.crop((left, top, right, bottom))
-            cropped.convert("RGB").save(temp_jpg, "JPEG", quality=92, optimize=True)
-            
-        with open(temp_jpg, 'rb') as f:
-            img_bytes = f.read()
-            
         file_path = f"desaparecidos/fichas/{case_id}_nota.jpg"
         encoded_path = urllib.parse.quote(file_path, safe='')
         download_token = str(uuid.uuid4())
-        
+
         # 1. Subir archivo a Storage
         upload_url = f"https://storage.googleapis.com/upload/storage/v1/b/{STORAGE_BUCKET}/o?uploadType=media&name={encoded_path}"
         upload_req = urllib.request.Request(
@@ -610,7 +664,7 @@ def capture_and_upload_nota_alerta(token, detail_url, case_id):
         )
         with urllib.request.urlopen(upload_req, timeout=25):
             pass
-            
+
         # 2. Patch metadata con token de descarga pública
         meta_url = f"https://storage.googleapis.com/storage/v1/b/{STORAGE_BUCKET}/o/{encoded_path}"
         meta_body = json.dumps({'metadata': {'firebaseStorageDownloadTokens': download_token}}).encode('utf-8')
@@ -622,20 +676,12 @@ def capture_and_upload_nota_alerta(token, detail_url, case_id):
         )
         with urllib.request.urlopen(meta_req, timeout=25):
             pass
-            
+
         public_url = f"https://firebasestorage.googleapis.com/v0/b/{STORAGE_BUCKET}/o/{encoded_path}?alt=media&token={download_token}"
-        return public_url
+        return public_url if is_valid_storage_nota_url(public_url) else None
     except Exception as e:
-        print(f"⚠️ Error generando Nota de Alerta para {case_id}: {e}")
+        print(f"⚠️ Error subiendo Nota de Alerta para {case_id}: {e}")
         return None
-    finally:
-        if os.path.exists(temp_png):
-            try: os.remove(temp_png)
-            except: pass
-        if os.path.exists(temp_jpg):
-            try: os.remove(temp_jpg)
-            except: pass
-        shutil.rmtree(temp_profile_dir, ignore_errors=True)
 
 def patch_ficha_firestore_doc(token, doc_id, ficha_url):
     """Actualiza el campo imagen_ficha_url en Firestore para un documento existente."""
@@ -795,14 +841,19 @@ def process_and_save_case(token, case_info):
         # 1. Subir foto de rostro
         photo_to_upload = case_info['hd_photo'] or case_info['card_photo']
         uploaded_photo_url, _ = upload_photo_to_storage(token, photo_to_upload, case_info['id'])
-        
-        # 2. Capturar y subir Nota de Alerta oficial
-        uploaded_ficha_url = capture_and_upload_nota_alerta(token, detail_url, case_info['id'])
-        if uploaded_ficha_url:
+
+        # 2. Capturar y subir Nota de Alerta oficial directamente del portal PNP
+        uploaded_ficha_url = capture_and_upload_nota_alerta(
+            token,
+            detail_url,
+            case_info['id'],
+        )
+        if uploaded_ficha_url and is_valid_storage_nota_url(uploaded_ficha_url, uploaded_photo_url):
             record_ficha_in_cache(case_info['id'], uploaded_ficha_url)
             print(f"   📄 Nota de Alerta generada con éxito para {case_info['id']}")
         else:
-            print(f"   ⚠️ Nota de Alerta no disponible para {case_info['id']}, continuará con foto de rostro.")
+            uploaded_ficha_url = None
+            print(f"   ⚠️ Nota de Alerta no disponible para {case_info['id']}, marcado para remediación.")
         
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         fecha_desaparicion_iso = parse_date_to_iso(f_hecho) or now_iso
@@ -826,6 +877,11 @@ def process_and_save_case(token, case_info):
             'detalles_adicionales': {'stringValue': detalles_adicionales},
             'estado': {'stringValue': estado_val},
             'foto_url': {'stringValue': uploaded_photo_url},
+            'fotoUrl': {'stringValue': uploaded_photo_url},
+            'imagen_ficha_url': {'stringValue': uploaded_ficha_url or ''},
+            'imagenFichaUrl': {'stringValue': uploaded_ficha_url or ''},
+            'tiene_ficha': {'booleanValue': bool(uploaded_ficha_url)},
+            'necesita_nota_alerta': {'booleanValue': not bool(uploaded_ficha_url)},
             'fecha_desaparicion': {'timestampValue': fecha_desaparicion_iso},
             'fecha_creacion': {'timestampValue': now_iso},
             'fecha_actualizacion': {'timestampValue': now_iso},
@@ -838,8 +894,6 @@ def process_and_save_case(token, case_info):
             doc_fields['fecha_encontrado'] = {'timestampValue': now_iso}
             doc_fields['encontradoDetalles'] = {'stringValue': encontrado_detalles}
             
-        if uploaded_ficha_url:
-            doc_fields['imagen_ficha_url'] = {'stringValue': uploaded_ficha_url}
         if fecha_nacimiento_iso:
             doc_fields['fecha_nacimiento'] = {'timestampValue': fecha_nacimiento_iso}
         if denuncia:

@@ -2,7 +2,7 @@ name: alerta_desaparecidos
 description: "Aplicación ciudadana independiente para reportar y buscar personas desaparecidas en Perú"
 publish_to: 'none'
 
-version: 1.0.2+3
+version: 1.1.8+18
 
 environment:
   sdk: ^3.7.2
@@ -29,23 +29,18 @@ dependencies:
   firebase_crashlytics: ^4.3.5
   firebase_auth: ^5.5.2
   cloud_firestore: ^5.6.6
-  flutter_bloc: ^9.1.0
   equatable: ^2.0.7
   shared_preferences: ^2.5.3
   provider: ^6.1.4
   url_launcher: ^6.3.1
   font_awesome_flutter: ^10.8.0
   dartz: ^0.10.1
-  fl_chart: ^0.71.0
   percent_indicator: ^4.2.5
   intl: ^0.20.2
   geolocator: ^14.0.0
-  geocoding: ^3.0.0
-  google_maps_flutter: ^2.12.1
   image_picker: ^1.1.2
   sqflite: ^2.4.2
   path: ^1.9.1
-  image_cropper: ^9.1.0
   path_provider: ^2.1.5
   flutter_image_compress: ^2.4.0
   cached_network_image: ^3.4.1
@@ -53,19 +48,13 @@ dependencies:
   share_plus: ^11.0.0
   http: ^1.4.0
   flutter_launcher_icons: ^0.14.3
-  intl_phone_field: ^3.2.0
-  pinput: ^5.0.1
   file_picker: ^10.1.9
-  lottie: ^3.3.1
   animated_text_kit: ^4.2.3
   flutter_animate: ^4.5.2
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
-  glassmorphism: ^3.0.0
-  crop_your_image: ^2.0.0
   crop_image: ^1.0.16
   video_player: ^2.10.0
-  chewie: ^1.12.1
   device_info_plus: ^11.5.0
   package_info_plus: ^8.3.0
   firebase_app_check: ^0.3.2+10
@@ -73,13 +62,13 @@ dependencies:
   crypto: ^3.0.6
   pdfrx: ^2.1.2
   flutter_local_notifications: ^19.4.0
-  permission_handler: ^12.0.1
   firebase_messaging: ^15.2.10
   google_sign_in: 6.2.2
   google_generative_ai: ^0.4.7
   qr_flutter: ^4.1.0
   pdf: ^3.11.3
   printing: ^5.14.3
+  ota_update: ^7.1.0
 
 dev_dependencies:
   flutter_test:
@@ -96,13 +85,30 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+    - family: LibreFranklin
+      fonts:
+        - asset: assets/fonts/LibreFranklin-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/LibreFranklin-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/LibreFranklin-ExtraBold.ttf
+          weight: 800
   assets:
     - assets/ubigeo_peru.sql
     - assets/icons/
     - assets/tutorial_web/
-    - assets/tutorial_policia/
-    - assets/PRONTUARIO.csv
-    - assets/data/  # Agregar esta línea
+    - assets/data/
     - assets/icons/badges/
     - assets/images/
     - assets/images/textures/

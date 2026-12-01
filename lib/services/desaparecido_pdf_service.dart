@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import '../common/styles/app_pdf_fonts.dart';
 import '../domain/entities/desaparecido.dart';
 import 'comisaria_matcher_service.dart';
 
@@ -14,10 +15,10 @@ class DesaparecidoPdfService {
     Desaparecido desaparecido, {
     ComisariaMatchResult? comisariaInfo,
   }) async {
-    final pdf = pw.Document();
-
-    final fontRegular = pw.Font.helvetica();
-    final fontBold = pw.Font.helveticaBold();
+    final pdfFonts = await AppPdfFonts.load();
+    final pdf = pw.Document(theme: pdfFonts.themeData);
+    final fontRegular = pdfFonts.regular;
+    final fontBold = pdfFonts.bold;
 
     final logoAppBytes = await _obtenerLogoAppBytes();
     final fotoBytes = await _obtenerFotoBytes(desaparecido.fotoUrl);
@@ -174,9 +175,9 @@ class DesaparecidoPdfService {
                                     child: pw.Column(
                                       mainAxisAlignment: pw.MainAxisAlignment.center,
                                       children: [
-                                        pw.Text('FOTO OFICIAL', style: pw.TextStyle(font: fontBold, fontSize: 13, color: PdfColors.grey700)),
+                                        pw.Text('FOTO DE REFERENCIA', style: pw.TextStyle(font: fontBold, fontSize: 13, color: PdfColors.grey700)),
                                         pw.SizedBox(height: 6),
-                                        pw.Text('EN NOTA DE ALERTA', style: pw.TextStyle(font: fontRegular, fontSize: 9, color: PdfColors.grey600)),
+                                        pw.Text('FICHA DE BÚSQUEDA', style: pw.TextStyle(font: fontRegular, fontSize: 9, color: PdfColors.grey600)),
                                       ],
                                     ),
                                   ),
@@ -217,7 +218,7 @@ class DesaparecidoPdfService {
                                   _sanitizarTextoPdf(
                                     desaparecido.detallesAdicionales != null && desaparecido.detallesAdicionales!.trim().isNotEmpty
                                         ? desaparecido.detallesAdicionales!
-                                        : 'Ver Nota de Alerta Oficial adjunta en el portal o consultar con la dependencia policial.',
+                                        : 'Ver ficha adjunta o consultar con la dependencia policial de la jurisdicción.',
                                   ),
                                   style: pw.TextStyle(font: fontRegular, fontSize: 8.5, color: PdfColors.grey800),
                                   maxLines: 6,

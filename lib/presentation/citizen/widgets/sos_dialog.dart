@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../services/gps_location_service.dart';
 import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
 import '../../../common/assets/app_assets.dart';
 import '../../../core/services/analytics_telemetry_service.dart';
 
@@ -90,10 +92,11 @@ class _SosDialogState extends State<SosDialog> {
       }
     } catch (e) {
       if (mounted) {
+        final sem = context.semantic;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('No se pudo obtener la ubicación GPS: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: sem.emergencyCrimson,
           ),
         );
       }
@@ -106,232 +109,276 @@ class _SosDialogState extends State<SosDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sirenBg = _sirenColorState
-        ? const Color(0xFFDC2626) // Rojo vivo
-        : const Color(0xFF1D4ED8); // Azul patrulla
+        ? sem.emergencyCrimson
+        : AppColors.primaryColor;
 
-    final baseBg = _isSirenActive ? sirenBg : (isDark ? const Color(0xFF0F172A) : Colors.white);
+    final baseBg = _isSirenActive ? sirenBg : sem.surfaceCard;
 
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 580),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppDurations.fast,
           decoration: BoxDecoration(
             color: baseBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.red.withOpacity(_isSirenActive ? 0.6 : 0.25),
-            blurRadius: 30,
-            spreadRadius: _isSirenActive ? 10 : 2,
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Barra de agarre
-          Center(
-            child: Container(
-              width: 48,
-              height: 5,
-              decoration: BoxDecoration(
-                color: _isSirenActive ? Colors.white70 : Colors.grey.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(10),
-              ),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.modal + 6),
             ),
+            border: Border.all(
+              color: _isSirenActive
+                  ? Colors.white.withValues(alpha: 0.35)
+                  : sem.borderHairline,
+              width: AppBorders.hairline,
+            ),
+            boxShadow: AppShadows.elevated(isDark: isDark),
           ),
-          const SizedBox(height: 16),
-
-          // Cabecera SOS
-          Row(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _isSirenActive ? Colors.white24 : const Color(0xFFEF4444).withOpacity(0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.emergency_rounded,
-                  color: _isSirenActive ? Colors.white : const Color(0xFFEF4444),
-                  size: 28,
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _isSirenActive
+                        ? Colors.white70
+                        : sem.borderHairline,
+                    borderRadius: AppRadii.pillRadius,
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'CENTRAL DE AUXILIO SOS',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: _isSirenActive ? Colors.white : (isDark ? Colors.white : AppColors.textColorPrimary),
-                        letterSpacing: 0.5,
-                      ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _isSirenActive
+                          ? Colors.white24
+                          : sem.emergencyCrimson.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
                     ),
-                    Text(
-                      'Marcación inmediata y auxilio ciudadano',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _isSirenActive ? Colors.white70 : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                      ),
+                    child: Icon(
+                      Icons.emergency_rounded,
+                      color: _isSirenActive
+                          ? Colors.white
+                          : sem.emergencyCrimson,
+                      size: 26,
                     ),
-                  ],
-                ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: Icon(Icons.close_rounded, color: _isSirenActive ? Colors.white : Colors.grey),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // Botón Sirena Disuasiva
-          GestureDetector(
-            onTap: _toggleSiren,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: _isSirenActive
-                      ? [Colors.white, const Color(0xFFF1F5F9)]
-                      : [const Color(0xFFDC2626), const Color(0xFFB91C1C)],
-                ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: (_isSirenActive ? Colors.black : const Color(0xFFDC2626)).withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'CENTRAL DE AUXILIO SOS',
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: _isSirenActive
+                                ? Colors.white
+                                : sem.textPrimary,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        Text(
+                          'Marcación inmediata y auxilio ciudadano',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: _isSirenActive
+                                ? Colors.white70
+                                : sem.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: _isSirenActive ? Colors.white : sem.textSecondary,
+                    ),
                   ),
                 ],
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              const SizedBox(height: AppSpacing.lg),
+              GestureDetector(
+                onTap: _toggleSiren,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: _isSirenActive
+                        ? LinearGradient(
+                            colors: [
+                              AppColors.surfaceWhite,
+                              AppColors.surfaceSubtle,
+                            ],
+                          )
+                        : AppColors.emergencyCardGradient,
+                    borderRadius: AppRadii.heroRadius,
+                    boxShadow: AppShadows.card(isDark: isDark),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        _isSirenActive
+                            ? Icons.volume_off_rounded
+                            : Icons.campaign_rounded,
+                        color: _isSirenActive
+                            ? sem.emergencyCrimson
+                            : Colors.white,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          _isSirenActive
+                              ? 'APAGAR ALARMA DESTELLANTE'
+                              : 'ACTIVAR ALARMA DESTELLANTE SOS',
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: _isSirenActive
+                                ? sem.emergencyCrimson
+                                : Colors.white,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: _isGettingLocation ? null : _shareCurrentLocation,
+                icon: _isGettingLocation
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.share_location_rounded,
+                        color: Colors.white,
+                      ),
+                label: Text(
+                  _isGettingLocation
+                      ? 'Obteniendo GPS...'
+                      : 'Enviar Mi Ubicación Exacta por WhatsApp',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: sem.foundEmerald,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadii.buttonRadius,
+                  ),
+                  elevation: 0,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'LLAMADA DIRECTA DE EMERGENCIA (GRATIS):',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: _isSirenActive
+                        ? Colors.white.withValues(alpha: 0.85)
+                        : sem.eyebrowGold,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  Icon(
-                    _isSirenActive ? Icons.volume_off_rounded : Icons.campaign_rounded,
-                    color: _isSirenActive ? const Color(0xFFDC2626) : Colors.white,
-                    size: 24,
+                  Expanded(
+                    child: _buildEmergencyPhoneCard(
+                      context: context,
+                      number: '105',
+                      assetIcon: AppAssets.iconLinea105,
+                      title: 'Central PNP 105',
+                      subtitle: 'Emergencias Nacional',
+                      icon: Icons.local_police_rounded,
+                      color: sem.actionPrimary,
+                      onTap: () => _makeCall('105'),
+                    ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    _isSirenActive ? 'APAGAR ALARMA DESTELLANTE' : 'ACTIVAR ALARMA DESTELLANTE SOS',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: _isSirenActive ? const Color(0xFFDC2626) : Colors.white,
-                      letterSpacing: 0.5,
+                  Expanded(
+                    child: _buildEmergencyPhoneCard(
+                      context: context,
+                      number: '114',
+                      assetIcon: AppAssets.iconLinea114,
+                      title: 'Desaparecidos',
+                      subtitle: 'Línea Gratuita 24/7',
+                      icon: Icons.person_search_rounded,
+                      color: sem.emergencyCrimson,
+                      onTap: () => _makeCall('114'),
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Botón Enviar Ubicación GPS por WhatsApp
-          ElevatedButton.icon(
-            onPressed: _isGettingLocation ? null : _shareCurrentLocation,
-            icon: _isGettingLocation
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.share_location_rounded, color: Colors.white),
-            label: Text(
-              _isGettingLocation ? 'Obteniendo GPS...' : 'Enviar Mi Ubicación Exacta por WhatsApp',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981), // Verde WhatsApp
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              elevation: 3,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Grid de teléfonos de auxilio 105, 114, 116, 106
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Llamada Directa de Emergencia (Gratis):',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildEmergencyPhoneCard(
-                  number: '105',
-                  assetIcon: AppAssets.iconLinea105,
-                  title: 'Central de Emergencias 105',
-                  subtitle: 'Central de Emergencias',
-                  icon: Icons.local_police_rounded,
-                  color: const Color(0xFF1E3A8A),
-                  onTap: () => _makeCall('105'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildEmergencyPhoneCard(
-                  number: '114',
-                  assetIcon: AppAssets.iconLinea114,
-                  title: 'Desaparecidos',
-                  subtitle: 'Central Telefónica 105',
-                  icon: Icons.person_search_rounded,
-                  color: const Color(0xFFDC2626),
-                  onTap: () => _makeCall('114'),
-                ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildEmergencyPhoneCard(
+                      context: context,
+                      number: '116',
+                      title: 'Bomberos',
+                      subtitle: 'Incendios y Rescate',
+                      icon: Icons.fire_truck_rounded,
+                      color: sem.warningAmber,
+                      onTap: () => _makeCall('116'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _buildEmergencyPhoneCard(
+                      context: context,
+                      number: '100',
+                      assetIcon: AppAssets.iconLinea100,
+                      title: 'Línea 100',
+                      subtitle: 'Violencia Familiar / MIMP',
+                      icon: Icons.volunteer_activism_rounded,
+                      color: sem.kpiTerracotta,
+                      onTap: () => _makeCall('100'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildEmergencyPhoneCard(
-                  number: '116',
-                  title: 'Bomberos',
-                  subtitle: 'Incendios y Rescate',
-                  icon: Icons.fire_truck_rounded,
-                  color: const Color(0xFFD97706),
-                  onTap: () => _makeCall('116'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildEmergencyPhoneCard(
-                  number: '100',
-                  assetIcon: AppAssets.iconLinea100,
-                  title: 'Línea 100',
-                  subtitle: 'Violencia Familiar / MIMP',
-                  icon: Icons.volunteer_activism_rounded,
-                  color: const Color(0xFFDB2777),
-                  onTap: () => _makeCall('100'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
-    ),
-  ),
-);
+    );
   }
 
   Widget _buildEmergencyPhoneCard({
+    required BuildContext context,
     required String number,
     required String title,
     required String subtitle,
@@ -340,6 +387,9 @@ class _SosDialogState extends State<SosDialog> {
     required Color color,
     required VoidCallback onTap,
   }) {
+    final sem = context.semantic;
+    final onCardFg = _isSirenActive ? Colors.white : sem.textPrimary;
+    final subFg = _isSirenActive ? Colors.white70 : sem.textSecondary;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -347,18 +397,28 @@ class _SosDialogState extends State<SosDialog> {
           HapticFeedback.mediumImpact();
           onTap();
         },
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadii.cardRadius,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withOpacity(0.35), width: 1.2),
+            color: _isSirenActive
+                ? Colors.white.withValues(alpha: 0.14)
+                : sem.surfaceSubtle,
+            borderRadius: AppRadii.cardRadius,
+            border: Border.all(
+              color: _isSirenActive
+                  ? Colors.white.withValues(alpha: 0.3)
+                  : sem.borderHairline,
+              width: AppBorders.hairline,
+            ),
           ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
@@ -376,20 +436,26 @@ class _SosDialogState extends State<SosDialog> {
                         Text(
                           number,
                           style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: color,
+                            fontWeight: FontWeight.w800,
+                            color: _isSirenActive ? Colors.white : color,
                           ),
                         ),
                         const Spacer(),
-                        Icon(Icons.phone_in_talk_rounded, color: color, size: 14),
+                        Icon(
+                          Icons.phone_in_talk_rounded,
+                          color: _isSirenActive ? Colors.white : color,
+                          size: 14,
+                        ),
                       ],
                     ),
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        color: onCardFg,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -398,7 +464,7 @@ class _SosDialogState extends State<SosDialog> {
                       subtitle,
                       style: TextStyle(
                         fontSize: 9.5,
-                        color: Colors.grey[600],
+                        color: subFg,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

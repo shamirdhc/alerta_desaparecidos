@@ -1,0 +1,27 @@
+{
+  "version": "1.1.8",
+  "build_number": 18,
+  "min_supported_version": 1,
+  "title": "Actualización Alerta Desaparecidos v1.1.8",
+  "release_notes": "• Motor Adaptativo de Última Generación: detecta gama del equipo (RAM, CPU, Hz, Performance Class, batería y FPS en vivo) para liberar máxima calidad en gama alta y máxima fluidez en gama básica.\n• Control manual opcional de rendimiento gráfico (Auto / Máxima / Medio / Ligero) desde Ajustes Rápidos.\n• Incluye el rediseño cromático del Directorio y barra superior despejada.",
+  "apk_url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
+  "force_update": false,
+  "sha256": "151e64d043f2909ba320efa6da257e48fdc6072d40b08cc6d43f7aa9bdcbacaf",
+  "abi_artifacts": {
+    "arm64-v8a": {
+      "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_arm64-v8a.apk",
+      "sha256": "aeb88ab255916d8237d6e3b4b60a84d6830f44f826d73afa0bcaff910d8b5fb7",
+      "size_bytes": 48308812
+    },
+    "armeabi-v7a": {
+      "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_armeabi-v7a.apk",
+      "sha256": "c451d7d006fe7f4ecf3188800118899f38036f35a287dab28e73badd5ac161c0",
+      "size_bytes": 44928609
+    },
+    "x86_64": {
+      "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_x86_64.apk",
+      "sha256": "8eff02badb02d084e4e4947391ae46b20d49eb8d1e5951d43d7978481d4f9f81",
+      "size_bytes": 49746848
+    }
+  }
+}

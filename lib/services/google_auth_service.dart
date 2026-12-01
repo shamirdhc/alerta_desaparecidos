@@ -3,9 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'fcm_notification_service.dart';
 import 'session_service.dart';
 import '../common/constants/peru_locations.dart';
 
+import '../core/utils/app_logger.dart';
 class GoogleAuthService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn();
 
@@ -33,22 +35,22 @@ class GoogleAuthService {
               msg.contains('popup has been closed') ||
               msg.contains('cancelled') ||
               msg.contains('canceled')) {
-            print('ℹ️ [GOOGLE_AUTH] El usuario cerró la ventana de Google sin seleccionar cuenta.');
+            AppLogger.debug('GoogleAuthService', 'ℹ️ [GOOGLE_AUTH] El usuario cerró la ventana de Google sin seleccionar cuenta.');
             return null;
           }
 
           // Solo si fue bloqueado activamente por el navegador, intentar redirección con salvaguarda
           if (code.contains('popup-blocked')) {
-            print('⚠️ [GOOGLE_AUTH] Popup bloqueado por el navegador. Usando redirección...');
+            AppLogger.warn('GoogleAuthService', '⚠️ [GOOGLE_AUTH] Popup bloqueado por el navegador. Usando redirección...');
             try {
               await FirebaseAuth.instance.signInWithRedirect(googleProvider);
             } catch (redirErr) {
-              print('⚠️ [GOOGLE_AUTH] Redirección no disponible o cancelada: $redirErr');
+              AppLogger.warn('GoogleAuthService', '⚠️ [GOOGLE_AUTH] Redirección no disponible o cancelada: $redirErr');
             }
             return null;
           }
 
-          print('❌ [GOOGLE_AUTH] FirebaseAuthException en Web: ${e.code} - ${e.message}');
+          AppLogger.error('GoogleAuthService', '❌ [GOOGLE_AUTH] FirebaseAuthException en Web: ${e.code} - ${e.message}');
           rethrow;
         } catch (popupError) {
           final errorStr = popupError.toString().toLowerCase();
@@ -60,10 +62,10 @@ class GoogleAuthService {
               errorStr.contains('user-cancelled') ||
               errorStr.contains('dismissed') ||
               errorStr.contains('aborted')) {
-            print('ℹ️ [GOOGLE_AUTH] Ventana de Google cerrada voluntariamente: $errorStr');
+            AppLogger.debug('GoogleAuthService', 'ℹ️ [GOOGLE_AUTH] Ventana de Google cerrada voluntariamente: $errorStr');
             return null;
           }
-          print('❌ [GOOGLE_AUTH] Error no controlado en popup: $popupError');
+          AppLogger.error('GoogleAuthService', '❌ [GOOGLE_AUTH] Error no controlado en popup: $popupError');
           rethrow;
         }
       } else {
@@ -71,7 +73,7 @@ class GoogleAuthService {
         try {
           final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
           if (googleUser == null) {
-            print('ℹ️ [GOOGLE_AUTH] Selección de cuenta cancelada por el usuario en móvil.');
+            AppLogger.debug('GoogleAuthService', 'ℹ️ [GOOGLE_AUTH] Selección de cuenta cancelada por el usuario en móvil.');
             return null;
           }
 
@@ -91,10 +93,10 @@ class GoogleAuthService {
               errStr.contains('12501') ||
               errStr.contains('12502') ||
               errStr.contains('12500')) {
-            print('ℹ️ [GOOGLE_AUTH] Autenticación cancelada por el usuario en móvil: $mobileError');
+            AppLogger.error('GoogleAuthService', 'ℹ️ [GOOGLE_AUTH] Autenticación cancelada por el usuario en móvil: $mobileError');
             return null;
           }
-          print('❌ [GOOGLE_AUTH] Error en móvil: $mobileError');
+          AppLogger.error('GoogleAuthService', '❌ [GOOGLE_AUTH] Error en móvil: $mobileError');
           rethrow;
         }
       }
@@ -108,10 +110,10 @@ class GoogleAuthService {
           errStr.contains('sign_in_canceled') ||
           errStr.contains('12501') ||
           errStr.contains('12502')) {
-        print('ℹ️ [GOOGLE_AUTH] Cancelación detectada en nivel general.');
+        AppLogger.debug('GoogleAuthService', 'ℹ️ [GOOGLE_AUTH] Cancelación detectada en nivel general.');
         return null;
       }
-      print('❌ [GOOGLE_AUTH] Error en inicio de sesión con Google: $e');
+      AppLogger.error('GoogleAuthService', '❌ [GOOGLE_AUTH] Error en inicio de sesión con Google: $e');
       rethrow;
     }
   }
@@ -177,6 +179,7 @@ class GoogleAuthService {
         departamento: canonicalDept,
         provincia: canonicalProv,
       );
+      FCMNotificationService().syncCurrentSessionAndPreferences();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('userRole', 'citizen');
@@ -201,9 +204,9 @@ class GoogleAuthService {
         await user.updateDisplayName(effectiveName);
       } catch (_) {}
 
-      print('✅ [GOOGLE_AUTH] Perfil de ciudadano sincronizado con éxito: $canonicalProv, $canonicalDept');
+      AppLogger.debug('GoogleAuthService', '✅ [GOOGLE_AUTH] Perfil de ciudadano sincronizado con éxito: $canonicalProv, $canonicalDept');
     } catch (e) {
-      print('❌ [GOOGLE_AUTH] Error sincronizando perfil: $e');
+      AppLogger.error('GoogleAuthService', '❌ [GOOGLE_AUTH] Error sincronizando perfil: $e');
       rethrow;
     }
   }
@@ -217,7 +220,7 @@ class GoogleAuthService {
       await FirebaseAuth.instance.signOut();
       await SessionService.clearUserSession();
     } catch (e) {
-      print('⚠️ [GOOGLE_AUTH] Error en cierre de sesión: $e');
+      AppLogger.error('GoogleAuthService', '⚠️ [GOOGLE_AUTH] Error en cierre de sesión: $e');
     }
   }
 }

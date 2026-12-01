@@ -1,144 +1,468 @@
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const crypto = require("crypto");
+const {onDocumentCreated, onDocumentUpdated, onDocumentWritten} = require("firebase-functions/v2/firestore");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
-const {onCall, onRequest} = require("firebase-functions/v2/https");
+const {onCall, onRequest, HttpsError} = require("firebase-functions/v2/https");
+const {defineSecret} = require("firebase-functions/params");
 const admin = require("firebase-admin");
 
 // Inicializar Firebase Admin
 admin.initializeApp();
 
+const geminiApiKeySecret = defineSecret("GEMINI_API_KEY");
+const syncApiSecret = defineSecret("SYNC_API_SECRET");
+
+const SUPERADMIN_EMAIL = "shamirdhc2022@gmail.com";
+const GEMINI_PROXY_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+];
+
+function maskPhone(phone) {
+    if (!phone || typeof phone !== "string") return "***";
+    const clean = phone.trim();
+    if (clean.length <= 4) return "****";
+    return `${"*".repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
+}
+
+function safeTimingEqual(a, b) {
+    if (typeof a !== "string" || typeof b !== "string") return false;
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function isPoliceUser(uid, tokenClaims = {}) {
+    if (!uid) return false;
+    if (tokenClaims?.police === true || tokenClaims?.admin === true || tokenClaims?.rol === "superadmin") {
+        return true;
+    }
+    const email = String(tokenClaims?.email || "").trim().toLowerCase();
+    if (email === SUPERADMIN_EMAIL && tokenClaims?.email_verified === true) {
+        return true;
+    }
+    const doc = await admin.firestore().collection("policias").doc(uid).get();
+    return doc.exists;
+}
+
+async function isPoliceAdminUser(uid, tokenClaims = {}) {
+    if (!uid) return false;
+    if (tokenClaims?.admin === true || tokenClaims?.rol === "superadmin") {
+        return true;
+    }
+    const email = String(tokenClaims?.email || "").trim().toLowerCase();
+    if (email === SUPERADMIN_EMAIL && tokenClaims?.email_verified === true) {
+        return true;
+    }
+    const doc = await admin.firestore().collection("policias").doc(uid).get();
+    return doc.exists && doc.data()?.admin === true;
+}
+
+async function verifyBearerToken(req) {
+    const authHeader = String(req.headers.authorization || "");
+    if (!authHeader.startsWith("Bearer ")) {
+        return null;
+    }
+    const token = authHeader.slice(7).trim();
+    if (!token) return null;
+    try {
+        return await admin.auth().verifyIdToken(token);
+    } catch {
+        return null;
+    }
+}
+
+function toStringDataMap(rawData = {}) {
+    const out = {};
+    for (const [key, value] of Object.entries(rawData)) {
+        if (value !== undefined && value !== null) {
+            out[key] = typeof value === "string" ? value : String(value);
+        } else {
+            out[key] = "";
+        }
+    }
+    return out;
+}
+
+async function sendChunkedMulticast(tokens, baseMessage) {
+    const chunkSize = 450;
+    let totalSuccess = 0;
+    let totalFailure = 0;
+    const failedTokens = [];
+
+    for (let i = 0; i < tokens.length; i += chunkSize) {
+        const chunk = tokens.slice(i, i + chunkSize);
+        const payload = {
+            ...baseMessage,
+            data: baseMessage.data ? toStringDataMap(baseMessage.data) : undefined,
+            tokens: chunk,
+        };
+        const response = await admin.messaging().sendEachForMulticast(payload);
+        totalSuccess += response.successCount;
+        totalFailure += response.failureCount;
+        if (response.failureCount > 0) {
+            response.responses.forEach((resp, idx) => {
+                if (!resp.success) {
+                    failedTokens.push({
+                        token: chunk[idx],
+                        code: resp.error?.code || "unknown",
+                        message: resp.error?.message || "Unknown FCM error",
+                    });
+                }
+            });
+        }
+    }
+
+    return {
+        successCount: totalSuccess,
+        failureCount: totalFailure,
+        failedTokens,
+    };
+}
+
+function isPermanentFcmError(errorCode) {
+    return errorCode === "messaging/registration-token-not-registered" ||
+        errorCode === "messaging/invalid-registration-token" ||
+        errorCode === "messaging/invalid-argument" ||
+        errorCode === "messaging/mismatched-credential";
+}
+
+function normalizeDeptKey(raw) {
+    return String(raw || "")
+        .trim()
+        .toUpperCase()
+        .replace(/Á/g, "A")
+        .replace(/É/g, "E")
+        .replace(/Í/g, "I")
+        .replace(/Ó/g, "O")
+        .replace(/Ú/g, "U")
+        .replace(/Ñ/g, "N")
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+}
+
+function shouldSendCitizenAlert(citizenData, {caseDepartamento, isAmber, eventType}) {
+    if (!citizenData || citizenData.notif_enabled === false) {
+        return false;
+    }
+    const scope = String(citizenData.notif_scope || "my_department").trim().toLowerCase();
+    if (scope === "muted") {
+        return false;
+    }
+    if (eventType === "case_found") {
+        if (citizenData.notif_found === false) return false;
+        if (scope === "amber_only" && !isAmber) return false;
+    } else if (isAmber || eventType === "amber_alert") {
+        if (citizenData.notif_amber === false && scope !== "amber_only") return false;
+        return true;
+    } else {
+        if (scope === "amber_only") return false;
+    }
+
+    if (scope === "all_peru") {
+        return true;
+    }
+    const userDept = normalizeDeptKey(citizenData.departamento || "");
+    const targetDept = normalizeDeptKey(caseDepartamento || "");
+    if (!userDept || userDept === "TODOS" || userDept === "TODAS" || !targetDept) {
+        return true;
+    }
+    return userDept === targetDept;
+}
+
+function isCaseFreshForPush(caseData, maxAgeDays = 21) {
+    const rawDate = caseData?.fecha_desaparicion || caseData?.fechaDesaparicion;
+    let parsedDate = null;
+    if (rawDate && typeof rawDate.toDate === "function") {
+        parsedDate = rawDate.toDate();
+    } else if (typeof rawDate === "string" && rawDate.trim()) {
+        const d = new Date(rawDate);
+        if (!Number.isNaN(d.getTime())) parsedDate = d;
+    }
+    if (!parsedDate) return true;
+    const ageMs = Date.now() - parsedDate.getTime();
+    return ageMs <= maxAgeDays * 86400000;
+}
+
+async function collectNotificationRecipients({
+    caseDepartamento = "",
+    isAmber = false,
+    eventType = "new_missing_person",
+    includePolice = true,
+}) {
+    const [policiasSnapshot, ciudadanosSnapshot] = await Promise.all([
+        includePolice ?
+            admin.firestore().collection("policias").where("fcmToken", "!=", null).get() :
+            Promise.resolve(null),
+        admin.firestore().collection("ciudadanos").where("fcmToken", "!=", null).get(),
+    ]);
+
+    const tokenRefMap = new Map();
+    let policeCount = 0;
+    let citizenCount = 0;
+
+    if (policiasSnapshot) {
+        policiasSnapshot.forEach((doc) => {
+            const pData = doc.data() || {};
+            const token = typeof pData.fcmToken === "string" ? pData.fcmToken.trim() : "";
+            if (token && !tokenRefMap.has(token)) {
+                tokenRefMap.set(token, doc.ref);
+                policeCount++;
+            }
+        });
+    }
+
+    ciudadanosSnapshot.forEach((doc) => {
+        const cData = doc.data() || {};
+        const token = typeof cData.fcmToken === "string" ? cData.fcmToken.trim() : "";
+        if (!token) return;
+        if (!shouldSendCitizenAlert(cData, {caseDepartamento, isAmber, eventType})) {
+            return;
+        }
+        if (!tokenRefMap.has(token)) {
+            tokenRefMap.set(token, doc.ref);
+            citizenCount++;
+        }
+    });
+
+    return {
+        tokens: Array.from(tokenRefMap.keys()),
+        tokenRefMap,
+        policeCount,
+        citizenCount,
+    };
+}
+
+async function cleanupPermanentInvalidTokens(failedTokens, tokenRefMap) {
+    if (!Array.isArray(failedTokens) || failedTokens.length === 0) return 0;
+    const toDelete = failedTokens.filter((item) => isPermanentFcmError(item.code));
+    if (toDelete.length === 0) return 0;
+
+    const batch = admin.firestore().batch();
+    let count = 0;
+    for (const item of toDelete) {
+        const ref = tokenRefMap.get(item.token);
+        if (ref) {
+            batch.update(ref, {fcmToken: admin.firestore.FieldValue.delete()});
+            count++;
+        }
+    }
+    if (count > 0) {
+        await batch.commit();
+        console.log("🧹 Tokens permanentemente inválidos limpiados:", count);
+    }
+    return count;
+}
+
+function buildCasePushPayload(missingPersonId, missingPersonData, {isAmber = false, eventType = "new_missing_person"} = {}) {
+    const nombreCompleto = `${missingPersonData.nombres || ""} ${missingPersonData.apellidos || ""}`.trim() ||
+        String(missingPersonData.nombre || "Persona Desaparecida").trim();
+    const edad = missingPersonData.edad || "";
+    const genero = missingPersonData.genero || "";
+    const departamento = missingPersonData.departamento || "Perú";
+    const provincia = missingPersonData.provincia || "";
+    const distrito = missingPersonData.distrito || "";
+    let ubicacion = departamento;
+    if (provincia) ubicacion += `, ${provincia}`;
+    if (distrito) ubicacion += `, ${distrito}`;
+
+    const casoFotoUrl = missingPersonData.foto_url || missingPersonData.photoUrl || "";
+    const isFound = eventType === "case_found";
+
+    let title = "🆘 NUEVA PERSONA DESAPARECIDA";
+    let body = `👤 ${nombreCompleto}${edad ? ` (${edad} años)` : ""}\n📍 ${ubicacion}\n⚠️ Tu ayuda compartiendo es vital`;
+    let androidChannel = "missing_person_alerts";
+    let accentColor = "#FF6B35";
+
+    if (isFound) {
+        title = "💚 PERSONA LOCALIZADA";
+        body = `✅ ${nombreCompleto} (${ubicacion}) fue reportada como encontrada. Gracias por ayudar a difundir.`;
+        androidChannel = "case_found_updates";
+        accentColor = "#059669";
+    } else if (isAmber) {
+        title = "🚨 ALERTA AMBER PRIORITARIA";
+        body = `🆘 ${nombreCompleto}${edad ? ` (${edad} años)` : ""} · 📍 ${ubicacion}\n⚠️ Caso urgente de búsqueda. ¡Comparte ahora!`;
+        androidChannel = "amber_critical_alerts";
+        accentColor = "#C62828";
+    }
+
+    const ahora = new Date();
+    const fechaHora = ahora.toLocaleString("es-PE", {
+        timeZone: "America/Lima",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+
+    return {
+        notification: {
+            title,
+            body,
+            imageUrl: casoFotoUrl || null,
+        },
+        data: {
+            missingPersonId,
+            type: eventType,
+            isAmber: String(isAmber),
+            tipo_alerta: isAmber ? "AMBER" : String(missingPersonData.tipo_alerta || "DESAPARECIDO"),
+            nombreCompleto,
+            nombres: missingPersonData.nombres || "",
+            apellidos: missingPersonData.apellidos || "",
+            edad: String(edad),
+            genero: String(genero),
+            departamento: String(departamento),
+            provincia: String(provincia),
+            distrito: String(distrito),
+            ubicacion,
+            fechaNotificacion: fechaHora,
+            photoUrl: casoFotoUrl,
+        },
+        android: {
+            notification: {
+                icon: "ic_stat_alerta",
+                color: accentColor,
+                channelId: androidChannel,
+                priority: isFound ? "default" : "high",
+                defaultSound: true,
+                defaultVibrateTimings: true,
+                tag: `${eventType}_${missingPersonId}`,
+                clickAction: "FLUTTER_NOTIFICATION_CLICK",
+            },
+            priority: isFound ? "normal" : "high",
+            ttl: isFound ? 43200000 : 86400000,
+        },
+        apns: {
+            payload: {
+                aps: {
+                    alert: {title, body},
+                    badge: 1,
+                    sound: "default",
+                    category: isFound ? "FOUND_CASE_CATEGORY" : "MISSING_PERSON_CATEGORY",
+                    threadId: androidChannel,
+                    interruptionLevel: isFound ? "active" : "timeSensitive",
+                },
+            },
+            headers: {
+                "apns-priority": isFound ? "5" : "10",
+                "apns-push-type": "alert",
+            },
+        },
+        webpush: {
+            notification: {
+                title,
+                body,
+                icon: "/icons/Icon-192.png",
+                badge: "/favicon.png",
+                image: casoFotoUrl || undefined,
+                tag: `case_${missingPersonId}`,
+                requireInteraction: !isFound,
+                actions: [{action: "open_case", title: "🔍 Ver Caso"}],
+            },
+            fcmOptions: {link: `/?caso=${encodeURIComponent(missingPersonId)}`},
+        },
+    };
+}
+
 // Función que se ejecuta cuando se crea un nuevo comentario
 exports.sendCommentNotification = onDocumentCreated(
-    "missing_persons/{missingPersonId}/comments/{commentId}",
+    "desaparecidos/{missingPersonId}/comments/{commentId}",
     async (event) => {
         try {
             console.log("🚀 Iniciando envío de notificación para nuevo comentario");
-            
+
             const commentData = event.data.data();
             const missingPersonId = event.params.missingPersonId;
             const commentId = event.params.commentId;
-            
-            console.log("📝 Comentario ID:", commentId);
-            console.log("👤 Persona desaparecida ID:", missingPersonId);
-            
-            // Obtener datos de la persona desaparecida
+
             const missingPersonDoc = await admin.firestore()
-                .collection("missing_persons")
+                .collection("desaparecidos")
                 .doc(missingPersonId)
                 .get();
-            
+
             if (!missingPersonDoc.exists) {
-                console.log("❌ Persona desaparecida no encontrada");
                 return null;
             }
-            
-            const missingPersonData = missingPersonDoc.data();
-            const departamento = missingPersonData.departamento;
-            
+
+            const missingPersonData = missingPersonDoc.data() || {};
+            const departamento = missingPersonData.departamento || "";
             if (!departamento) {
-                console.log("❌ Departamento no especificado en el caso");
                 return null;
             }
-            
-            console.log("🏢 Departamento del caso:", departamento);
-            
-            // Obtener policías del departamento con tokens FCM
+
             const policiasSnapshot = await admin.firestore()
                 .collection("policias")
                 .where("departamento", "==", departamento)
                 .where("fcmToken", "!=", null)
                 .get();
-            
+
             if (policiasSnapshot.empty) {
-                console.log("❌ No hay policías con tokens FCM en el departamento:", departamento);
                 return null;
             }
-            
-            console.log("👮 Encontrados", policiasSnapshot.size, "policías con tokens FCM");
-            
-            // Recopilar tokens válidos
-            const tokens = [];
-            
+
+            const tokenRefMap = new Map();
             policiasSnapshot.forEach((doc) => {
-                const policiaData = doc.data();
-                const token = policiaData.fcmToken;
-                
-                if (token && typeof token === "string" && token.trim().length > 0) {
-                    tokens.push(token.trim());
-                    console.log("👮 Policía:", policiaData.nombre, policiaData.apellido, "- Departamento:", policiaData.departamento);
+                const pData = doc.data() || {};
+                const token = typeof pData.fcmToken === "string" ? pData.fcmToken.trim() : "";
+                if (token && !tokenRefMap.has(token)) {
+                    tokenRefMap.set(token, doc.ref);
                 }
             });
-            
-            if (tokens.length === 0) {
-                console.log("❌ No hay tokens FCM válidos");
-                return null;
-            }
-            
-            console.log("📱 Tokens válidos encontrados:", tokens.length);
-            
-            // Preparar datos del mensaje
-            const nombreCompleto = (missingPersonData.nombres || "") + " " + (missingPersonData.apellidos || "");
-            const phoneNumber = commentData.phoneNumber || "Número desconocido";
-            const comentarioTexto = commentData.text || "Sin texto";
+            const tokens = Array.from(tokenRefMap.keys());
+            if (tokens.length === 0) return null;
+
+            const nombreCompleto = `${missingPersonData.nombres || ""} ${missingPersonData.apellidos || ""}`.trim();
+            const maskedPhone = maskPhone(commentData.phoneNumber || "");
+            const comentarioTexto = commentData.text || "Nueva pista registrada";
             const ubicacion = commentData.location || "Ubicación no especificada";
-            
-            // Formatear fecha y hora
-            const ahora = new Date();
-            const fechaHora = ahora.toLocaleString("es-PE", {
+
+            const fechaHora = new Date().toLocaleString("es-PE", {
                 timeZone: "America/Lima",
                 day: "2-digit",
                 month: "2-digit",
                 year: "numeric",
                 hour: "2-digit",
-                minute: "2-digit"
+                minute: "2-digit",
             });
-            
-            // Truncar texto si es muy largo para el cuerpo
+
             const textoTruncado = comentarioTexto.length > 60 ?
                 comentarioTexto.substring(0, 60) + "..." :
                 comentarioTexto;
-            
-            // Crear mensaje de notificación mejorado
-            const message = {
+
+            const casoFotoUrl = missingPersonData.foto_url || missingPersonData.photoUrl || "";
+            const baseMessage = {
                 notification: {
-                    title: "🚨 NUEVO COMENTARIO - CASO ACTIVO",
-                    body: `👤 ${nombreCompleto}\n📱 ${phoneNumber}\n💬 "${textoTruncado}"`,
-                    imageUrl: missingPersonData.photoUrl || null,
+                    title: "💬 NUEVA PISTA REGISTRADA",
+                    body: `👤 ${nombreCompleto}\n📱 ${maskedPhone}\n💬 "${textoTruncado}"`,
+                    imageUrl: casoFotoUrl || null,
                 },
                 data: {
-                    missingPersonId: missingPersonId,
-                    commentId: commentId,
+                    missingPersonId,
+                    commentId,
                     type: "comment",
-                    departamento: departamento,
-                    nombreCompleto: nombreCompleto,
-                    phoneNumber: phoneNumber,
+                    departamento,
+                    nombreCompleto,
+                    maskedPhone,
                     comentarioCompleto: comentarioTexto,
-                    ubicacion: ubicacion,
-                    fechaHora: fechaHora,
-                    photoUrl: missingPersonData.photoUrl || "",
+                    ubicacion,
+                    fechaHora,
+                    photoUrl: casoFotoUrl,
                     edad: missingPersonData.edad?.toString() || "",
                     genero: missingPersonData.genero || "",
                 },
                 android: {
                     notification: {
-                        icon: "ic_launcher",
+                        icon: "ic_stat_alerta",
                         color: "#D32F2F",
                         channelId: "police_notifications",
                         priority: "high",
                         defaultSound: true,
                         defaultVibrateTimings: true,
-                        defaultLightSettings: true,
-                        sticky: true,
-                        localOnly: false,
                         tag: `comment_${missingPersonId}`,
                         clickAction: "FLUTTER_NOTIFICATION_CLICK",
-                        bodyLocKey: "comment_notification_body",
-                        bodyLocArgs: [nombreCompleto, phoneNumber, textoTruncado],
-                        titleLocKey: "comment_notification_title",
-                        style: {
-                            type: "bigText",
-                            bigText: `📋 CASO: ${nombreCompleto}\n📱 CONTACTO: ${phoneNumber}\n📍 UBICACIÓN: ${ubicacion}\n💬 COMENTARIO: ${comentarioTexto}\n🕐 HORA: ${fechaHora}`,
-                            summaryText: `Departamento: ${departamento}`,
-                        },
                     },
                     priority: "high",
                     ttl: 3600000,
@@ -147,9 +471,9 @@ exports.sendCommentNotification = onDocumentCreated(
                     payload: {
                         aps: {
                             alert: {
-                                title: "🚨 NUEVO COMENTARIO - CASO ACTIVO",
+                                title: "💬 NUEVA PISTA REGISTRADA",
                                 subtitle: `Caso: ${nombreCompleto}`,
-                                body: `📱 ${phoneNumber}: "${textoTruncado}"`,
+                                body: `📱 ${maskedPhone}: "${textoTruncado}"`,
                             },
                             badge: 1,
                             sound: "default",
@@ -165,72 +489,30 @@ exports.sendCommentNotification = onDocumentCreated(
                 },
                 webpush: {
                     notification: {
-                        title: "🚨 NUEVO COMENTARIO - CASO ACTIVO",
+                        title: "💬 NUEVA PISTA REGISTRADA",
                         body: `${nombreCompleto}: "${textoTruncado}"`,
                         icon: "/icons/Icon-192.png",
                         badge: "/favicon.png",
-                        image: missingPersonData.photoUrl || undefined,
+                        image: casoFotoUrl || undefined,
                         tag: `comment_${missingPersonId}`,
                         requireInteraction: true,
-                        actions: [
-                            { action: "open_case", title: "🚨 Ver Pista" }
-                        ]
+                        actions: [{action: "open_case", title: "🚨 Ver Pista"}],
                     },
-                    fcmOptions: {
-                        link: "/"
-                    }
+                    fcmOptions: {link: `/?caso=${encodeURIComponent(missingPersonId)}`},
                 },
-                tokens: tokens,
             };
-            
-            console.log("📤 Enviando notificación mejorada...");
-            console.log("   📋 Título:", message.notification.title);
-            console.log("   💬 Cuerpo:", message.notification.body);
-            
-            // Enviar notificación
-            const response = await admin.messaging().sendMulticast(message);
-            
-            console.log("✅ Notificaciones enviadas:", response.successCount + "/" + tokens.length);
-            
+
+            const response = await sendChunkedMulticast(tokens, baseMessage);
             if (response.failureCount > 0) {
-                console.log("❌ Fallos:", response.failureCount);
-                response.responses.forEach((resp, idx) => {
-                    if (!resp.success) {
-                        console.log("   ❌ Token", idx, ":", resp.error.message);
-                    }
-                });
-                
-                // Limpiar tokens inválidos
-                const batch = admin.firestore().batch();
-                response.responses.forEach((resp, idx) => {
-                    if (!resp.success) {
-                        const invalidToken = tokens[idx];
-                        // Buscar y limpiar el token inválido
-                        policiasSnapshot.forEach((doc) => {
-                            const policiaData = doc.data();
-                            if (policiaData.fcmToken === invalidToken) {
-                                batch.update(doc.ref, {
-                                    fcmToken: admin.firestore.FieldValue.delete(),
-                                });
-                                console.log("🧹 Marcando token inválido para eliminación:", invalidToken);
-                            }
-                        });
-                    }
-                });
-                
-                if (response.failureCount > 0) {
-                    await batch.commit();
-                    console.log("🧹 Tokens inválidos eliminados");
-                }
+                await cleanupPermanentInvalidTokens(response.failedTokens, tokenRefMap);
             }
-            
+
             return {
                 success: true,
                 tokensEnviados: tokens.length,
                 exitosos: response.successCount,
                 fallidos: response.failureCount,
             };
-            
         } catch (error) {
             console.error("❌ Error enviando notificación:", error);
             throw error;
@@ -277,267 +559,124 @@ exports.cleanupInvalidTokens = onSchedule("every 24 hours", async (event) => {
     }
 });
 
-// Nueva función: Notificar a todos cuando se registra un nuevo desaparecido
+// Notificar cuando se registra un nuevo desaparecido (con filtrado de alcance y anti-rafaga)
 exports.sendNewMissingPersonNotification = onDocumentCreated(
-    "missing_persons/{missingPersonId}",
+    "desaparecidos/{missingPersonId}",
     async (event) => {
         try {
-            console.log("🚀 Iniciando notificación de nuevo caso de persona desaparecida");
-            
-            const missingPersonData = event.data.data();
+            const missingPersonData = event.data?.data() || {};
             const missingPersonId = event.params.missingPersonId;
-            
-            console.log("👤 Nueva persona desaparecida ID:", missingPersonId);
-            console.log("📋 Datos:", missingPersonData);
-            
-            // Obtener todos los tokens FCM de policías y ciudadanos
-            const [policiasSnapshot, ciudadanosSnapshot] = await Promise.all([
-                admin.firestore()
-                    .collection("policias")
-                    .where("fcmToken", "!=", null)
-                    .get(),
-                admin.firestore()
-                    .collection("ciudadanos")
-                    .where("fcmToken", "!=", null)
-                    .get()
-            ]);
-            
-            console.log("👮 Policías con tokens:", policiasSnapshot.size);
-            console.log("👤 Ciudadanos con tokens:", ciudadanosSnapshot.size);
-            
-            // Recopilar todos los tokens válidos
-            const allTokens = [];
-            
-            // Tokens de policías
-            policiasSnapshot.forEach((doc) => {
-                const policiaData = doc.data();
-                const token = policiaData.fcmToken;
-                
-                if (token && typeof token === "string" && token.trim().length > 0) {
-                    allTokens.push({
-                        token: token.trim(),
-                        userType: "police",
-                        userId: doc.id,
-                        name: `${policiaData.nombre || ""} ${policiaData.apellido || ""}`.trim()
-                    });
-                }
-            });
-            
-            // Tokens de ciudadanos
-            ciudadanosSnapshot.forEach((doc) => {
-                const ciudadanoData = doc.data();
-                const token = ciudadanoData.fcmToken;
-                
-                if (token && typeof token === "string" && token.trim().length > 0) {
-                    allTokens.push({
-                        token: token.trim(),
-                        userType: "citizen",
-                        userId: doc.id,
-                        name: `${ciudadanoData.nombres || ""} ${ciudadanoData.apellidos || ""}`.trim()
-                    });
-                }
-            });
-            
-            if (allTokens.length === 0) {
-                console.log("❌ No hay tokens FCM válidos para enviar notificaciones");
+
+            if (missingPersonData.suppress_individual_push === true) {
+                console.log(`⏭️ [PUSH] Omitiendo envío individual de lote para ${missingPersonId}`);
                 return null;
             }
-            
-            console.log("📱 Total de tokens válidos encontrados:", allTokens.length);
-            
-            // Preparar datos del mensaje (mejorado)
-            const nombreCompleto = `${missingPersonData.nombres || ""} ${missingPersonData.apellidos || ""}`.trim();
-            const edad = missingPersonData.edad || "Edad no especificada";
-            const genero = missingPersonData.genero || "";
-            const departamento = missingPersonData.departamento || "Departamento no especificado";
-            const provincia = missingPersonData.provincia || "";
-            const distrito = missingPersonData.distrito || "";
-            const fechaDesaparicion = missingPersonData.fechaDesaparicion || "";
-            const telefono = missingPersonData.telefono || "";
-            const fechaRegistro = missingPersonData.fecha_registro || "";
-            const rol = missingPersonData.rol || "";
-            
-            // Formatear ubicación
-            let ubicacion = departamento;
-            if (provincia) ubicacion += `, ${provincia}`;
-            if (distrito) ubicacion += `, ${distrito}`;
-            
-            // Formatear fecha y hora actual
-            const ahora = new Date();
-            const fechaHora = ahora.toLocaleString("es-PE", {
-                timeZone: "America/Lima",
-                day: "2-digit",
-                month: "2-digit",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit"
-            });
-            
-            // Crear mensaje diferenciado para policías y ciudadanos
-            const tokens = allTokens.map(tokenData => tokenData.token);
-            
-            // Mensaje para todos
-            const message = {
-                notification: {
-                    title: "🚨 NUEVA PERSONA DESAPARECIDA",
-                    body: `👤 ${nombreCompleto}${edad !== "Edad no especificada" ? ` (${edad} años)` : ""}\n📍 ${ubicacion}\n⚠️ Tu ayuda es importante para encontrarla`,
-                    imageUrl: missingPersonData.photoUrl || null,
-                },
-                data: {
-                    missingPersonId: missingPersonId,
-                    type: "new_missing_person",
-                    nombreCompleto: nombreCompleto,
-                    nombres: missingPersonData.nombres || "",
-                    apellidos: missingPersonData.apellidos || "",
-                    edad: edad.toString(),
-                    genero: genero,
-                    departamento: departamento,
-                    provincia: provincia,
-                    distrito: distrito,
-                    ubicacion: ubicacion,
-                    fechaDesaparicion: fechaDesaparicion,
-                    fechaRegistro: fechaRegistro,
-                    telefono: telefono,
-                    rol: rol,
-                    fechaNotificacion: fechaHora,
-                    photoUrl: missingPersonData.photoUrl || "",
-                    descripcion: missingPersonData.descripcion || "",
-                    circunstancias: missingPersonData.circunstancias || "",
-                    vetado: missingPersonData.vetado || false,
-                },
-                android: {
-                    notification: {
-                        icon: "ic_launcher",
-                        color: "#FF6B35",
-                        channelId: "missing_person_alerts",
-                        priority: "high",
-                        defaultSound: true,
-                        defaultVibrateTimings: true,
-                        defaultLightSettings: true,
-                        sticky: false,
-                        localOnly: false,
-                        tag: `missing_${missingPersonId}`,
-                        clickAction: "FLUTTER_NOTIFICATION_CLICK",
-                        style: {
-                            type: "bigText",
-                            bigText: `🆘 NUEVA PERSONA DESAPARECIDA\n\n👤 NOMBRE: ${nombreCompleto}\n🎂 EDAD: ${edad}${genero ? `\n⚧ GÉNERO: ${genero}` : ""}\n📍 UBICACIÓN: ${ubicacion}${fechaDesaparicion ? `\n📅 FECHA DESAPARICIÓN: ${fechaDesaparicion}` : ""}\n\n⚠️ Si tienes información sobre esta persona, contacta inmediatamente a las autoridades.\n\n🕐 Notificación enviada: ${fechaHora}`,
-                            summaryText: `Caso reportado en ${departamento}`,
-                        },
-                    },
-                    priority: "high",
-                    ttl: 86400000, // 24 horas
-                },
-                apns: {
-                    payload: {
-                        aps: {
-                            alert: {
-                                title: "🚨 NUEVA PERSONA DESAPARECIDA",
-                                subtitle: `${nombreCompleto} - ${ubicacion}`,
-                                body: `${edad !== "Edad no especificada" ? `${edad} años` : ""}${genero ? ` - ${genero}` : ""}\n⚠️ Tu ayuda es importante`,
-                            },
-                            badge: 1,
-                            sound: "default",
-                            category: "MISSING_PERSON_CATEGORY",
-                            threadId: `missing_person_alerts`,
-                            interruptionLevel: "timeSensitive",
-                        },
-                    },
-                    headers: {
-                        "apns-priority": "10",
-                        "apns-push-type": "alert",
-                    },
-                },
-                webpush: {
-                    notification: {
-                        title: "🚨 ALERTA: PERSONA DESAPARECIDA",
-                        body: `${nombreCompleto} (${departamento})`,
-                        icon: "/icons/Icon-192.png",
-                        badge: "/favicon.png",
-                        image: missingPersonData.photoUrl || undefined,
-                        tag: `case_${missingPersonId}`,
-                        requireInteraction: true,
-                        actions: [
-                            { action: "open_case", title: "🔍 Ver Caso" }
-                        ]
-                    },
-                    fcmOptions: {
-                        link: "/"
-                    }
-                },
-                tokens: tokens,
-            };
-            
-            console.log("📤 Enviando notificación a todos los usuarios...");
-            console.log("   📋 Título:", message.notification.title);
-            console.log("   💬 Cuerpo:", message.notification.body);
-            console.log("   👥 Destinatarios:", tokens.length);
-            
-            // Enviar notificación
-            const response = await admin.messaging().sendMulticast(message);
-            
-            console.log("✅ Notificaciones enviadas:", response.successCount + "/" + tokens.length);
-            
-            if (response.failureCount > 0) {
-                console.log("❌ Fallos:", response.failureCount);
-                
-                // Limpiar tokens inválidos
-                const batch = admin.firestore().batch();
-                let tokensLimpiados = 0;
-                
-                response.responses.forEach((resp, idx) => {
-                    if (!resp.success) {
-                        const invalidTokenData = allTokens[idx];
-                        const collection = invalidTokenData.userType === "police" ? "policias" : "ciudadanos";
-                        
-                        console.log(`   ❌ Token inválido (${invalidTokenData.userType}):`, resp.error.message);
-                        
-                        // Marcar token para eliminación
-                        batch.update(
-                            admin.firestore().collection(collection).doc(invalidTokenData.userId),
-                            {
-                                fcmToken: admin.firestore.FieldValue.delete(),
-                            }
-                        );
-                        tokensLimpiados++;
-                    }
-                });
-                
-                if (tokensLimpiados > 0) {
-                    await batch.commit();
-                    console.log("🧹 Tokens inválidos eliminados:", tokensLimpiados);
-                }
+            if (String(missingPersonData.estado || "activo").toLowerCase() !== "activo") {
+                return null;
             }
-            
-            // Registrar estadísticas de la notificación
-            await admin.firestore()
-                .collection("notification_stats")
-                .add({
-                    type: "new_missing_person",
-                    missingPersonId: missingPersonId,
-                    nombreCompleto: nombreCompleto,
-                    totalEnviados: tokens.length,
-                    exitosos: response.successCount,
-                    fallidos: response.failureCount,
-                    policias: policiasSnapshot.size,
-                    ciudadanos: ciudadanosSnapshot.size,
-                    timestamp: admin.firestore.FieldValue.serverTimestamp(),
-                    departamento: departamento,
+            if (
+                String(missingPersonData.origen_datos || "") === "PNP_CLOUD_FUNCTION_SYNC" &&
+                !isCaseFreshForPush(missingPersonData, 21)
+            ) {
+                console.log(`⏭️ [PUSH] Caso histórico antiguo omitido (${missingPersonId})`);
+                return null;
+            }
+
+            const isAmber = String(missingPersonData.tipo_alerta || "").toUpperCase() === "AMBER";
+            const departamento = missingPersonData.departamento || "";
+            const eventType = isAmber ? "amber_alert" : "new_missing_person";
+
+            const {tokens, tokenRefMap, policeCount, citizenCount} =
+                await collectNotificationRecipients({
+                    caseDepartamento: departamento,
+                    isAmber,
+                    eventType,
+                    includePolice: true,
                 });
-            
+
+            if (tokens.length === 0) return null;
+
+            const baseMessage = buildCasePushPayload(missingPersonId, missingPersonData, {
+                isAmber,
+                eventType,
+            });
+            const response = await sendChunkedMulticast(tokens, baseMessage);
+            if (response.failureCount > 0) {
+                await cleanupPermanentInvalidTokens(response.failedTokens, tokenRefMap);
+            }
+
+            const nombreCompleto = `${missingPersonData.nombres || ""} ${missingPersonData.apellidos || ""}`.trim();
+            await admin.firestore().collection("notification_stats").add({
+                type: eventType,
+                missingPersonId,
+                nombreCompleto,
+                totalEnviados: tokens.length,
+                exitosos: response.successCount,
+                fallidos: response.failureCount,
+                policias: policeCount,
+                ciudadanos: citizenCount,
+                timestamp: admin.firestore.FieldValue.serverTimestamp(),
+                departamento,
+            });
+
             return {
                 success: true,
                 totalEnviados: tokens.length,
                 exitosos: response.successCount,
                 fallidos: response.failureCount,
-                policias: policiasSnapshot.size,
-                ciudadanos: ciudadanosSnapshot.size,
             };
-            
         } catch (error) {
             console.error("❌ Error enviando notificación de nueva persona desaparecida:", error);
             throw error;
         }
-    }
+    },
+);
+
+// Notificar promociones a Alerta AMBER o casos resueltos individuales
+exports.sendCaseStatusChangeNotification = onDocumentUpdated(
+    "desaparecidos/{missingPersonId}",
+    async (event) => {
+        try {
+            const before = event.data?.before?.data() || {};
+            const after = event.data?.after?.data() || {};
+            const missingPersonId = event.params.missingPersonId;
+
+            const beforeEstado = String(before.estado || "activo").trim().toLowerCase();
+            const afterEstado = String(after.estado || "activo").trim().toLowerCase();
+            const beforeAmber = String(before.tipo_alerta || "").trim().toUpperCase() === "AMBER";
+            const afterAmber = String(after.tipo_alerta || "").trim().toUpperCase() === "AMBER";
+
+            let eventType = null;
+            let isAmber = false;
+            if (!beforeAmber && afterAmber && afterEstado === "activo" && after.suppress_individual_push !== true) {
+                eventType = "amber_alert";
+                isAmber = true;
+            } else if (beforeEstado === "activo" && afterEstado === "encontrado" && after.suppress_status_push !== true) {
+                eventType = "case_found";
+                isAmber = beforeAmber;
+            } else {
+                return null;
+            }
+
+            const {tokens, tokenRefMap} = await collectNotificationRecipients({
+                caseDepartamento: after.departamento || "",
+                isAmber,
+                eventType,
+                includePolice: false,
+            });
+            if (tokens.length === 0) return null;
+
+            const baseMessage = buildCasePushPayload(missingPersonId, after, {isAmber, eventType});
+            const response = await sendChunkedMulticast(tokens, baseMessage);
+            if (response.failureCount > 0) {
+                await cleanupPermanentInvalidTokens(response.failedTokens, tokenRefMap);
+            }
+            return {success: true, type: eventType, exitosos: response.successCount};
+        } catch (error) {
+            console.error("❌ Error enviando notificación de cambio de estado:", error);
+            return null;
+        }
+    },
 );
 
 /**
@@ -575,9 +714,9 @@ const FEMALE_NAMES = new Set([
     "MARIA", "MARÍA", "ANA", "LUZ", "FLOR", "ROSA", "CARMEN", "PILAR", "MILAGROS",
     "SOFIA", "SOFÍA", "VALERIA", "CAMILA", "KAMILA", "LUCERO", "LUCERITO", "XIOMARA", "GENESIS",
     "MARIELA", "ANTONELLA", "MELISSA", "DAYANA", "STEFANY", "STEPHANY", "ESTEFANY",
-    "KATHERINE", "CINTHIA", "CYNTHIA", "WENDY", "LESLIE", "LESLY", "DEYSI", "DAISY", "DAYSI",
+    "KATHERINE", "KATHERIN", "CINTHIA", "CYNTHIA", "WENDY", "LESLIE", "LESLY", "DEYSI", "DAISY", "DAYSI",
     "KEYLA", "KIARA", "BRIANA", "BRIANNA", "BRISSA", "ALISON", "ALISSON", "NATHALY", "NATALY", "NATALIA",
-    "NAYELI", "NAYELY", "CIELO", "ARACELLY", "ARACELY", "SCARLETT", "SCARLET", "LUANA",
+    "NAYELI", "NAYELY", "CIELO", "ARACELLY", "ARACELY", "SCARLETT", "SCARLET", "LUANA", "LUCIANA",
     "LIZ", "LIZETH", "LISETH", "YULISSA", "YULISA", "NICOLE", "NICOLL", "KAREN",
     "SHIRLEY", "EVELYN", "JAZMIN", "YASMIN", "DOMENICA", "ASTRID", "BIANCA", "DANNA",
     "EMILY", "FIORELLA", "GIANNA", "GRECIA", "INGRID", "ITXEL", "LIA", "MIA",
@@ -602,13 +741,18 @@ const FEMALE_NAMES = new Set([
     "BRIGITTE", "BRIGITH", "BRIGHIT", "BRIGGITTE", "MARICIELO", "ALLISON", "ALYSON",
     "MAYLI", "JAMILET", "MAYLEN", "CARITO", "NIKOL", "ANGIE", "NAGGELY", "YOMAIRA",
     "LIZBETH", "LISBETH", "DAIANA", "KAHORI", "NICOLLE", "KIMBERLEY", "DAFNE", "CAROLAY", "SHERINEE",
+    "MILENA", "NAYUMI", "TATIANA", "SAORI", "ASHLEY", "MARITERE", "ESTESSY", "YASSIRA",
+    "YOSELIN", "ROSLI", "ROSIO", "LEYSI", "LUZMELI", "FABIANA", "ANGELINA", "ANAMILE",
+    "ANTUANED", "JHASUMY", "ALESHKA", "LUISANGELIS", "JOANNE", "IBET", "KATERYN",
+    "ZAIRA", "HAYNIE", "ALMENDRA", "JANNIRETH", "AMARIS", "AYELIN", "NAIROM", "JOSEANNY",
+    "ANAHI", "ANAHÍ", "LUCIA", "LUCÍA", "MANUELA", "PAULINA", "FATIMA", "FÁTIMA", "ALEJANDRA",
 ]);
 
 const MALE_NAMES = new Set([
     "CARLOS", "JUAN", "JOSE", "JOSÉ", "JORGE", "LUIS", "MIGUEL", "ANGEL", "ÁNGEL",
     "VICTOR", "VÍCTOR", "PEDRO", "MANUEL", "CESAR", "CÉSAR", "JESUS", "JESÚS",
     "DAVID", "DANIEL", "DIEGO", "RAFAEL", "GABRIEL", "OSCAR", "ÓSCAR", "JAVIER",
-    "CRISTIAN", "CHRISTIAN", "ALEX", "ALEXANDER", "JHON", "EDGAR", "EDWIN", "WALTER",
+    "CRISTIAN", "CHRISTIAN", "CRISTHIAN", "ALEX", "ALEXANDER", "JHON", "EDGAR", "EDWIN", "WALTER",
     "RICARDO", "ROBERTO", "MARCOS", "SERGIO", "RODRIGO", "ALONSO", "SEBASTIAN",
     "SEBASTIÁN", "LEONARDO", "ALEJANDRO", "ANTHONY", "PIERO", "FABRIZIO", "MATHIAS",
     "MATIAS", "THIAGO", "TIAGO", "LIAM", "DYLAN", "GAEL", "LUCAS", "MATEO",
@@ -618,7 +762,9 @@ const MALE_NAMES = new Set([
     "FÉLIX", "ANDRES", "ANDRÉS", "ANTONIO", "EDUARDO", "EMILIO", "ENRIQUE",
     "FERNANDO", "FRANCISCO", "GERARDO", "GUILLERMO", "GUSTAVO", "SANTIAGO", "KEVIN",
     "BRYAN", "BRAYAN", "JOSUE", "JOSUÉ", "BRANDON", "WILLIAM", "YVAN", "ALAIN",
-    "JOSIAS", "JOAS", "DANY", "ABAD", "OSTHIN", "GIOVANNY", "YOVANY",
+    "JOSIAS", "JOAS", "DANY", "DANNY", "ABAD", "OSTHIN", "GIOVANNY", "YOVANY",
+    "EFRAIN", "EFRAÍN", "FRANK", "FRANKLIN", "SIMEON", "SIMEÓN", "GERMAN", "GERMÁN",
+    "AGUSTIN", "AGUSTÍN", "ABDULLAH", "CLODOALDO", "EUGENIO", "MELCHOR",
 ]);
 
 const COMMON_SURNAMES = new Set([
@@ -628,38 +774,50 @@ const COMMON_SURNAMES = new Set([
     "VARGAS", "CASTRO", "RIVERA", "ALVAREZ", "HERRERA", "MEDINA", "SILVA", "MEJIA",
     "SALAZAR", "ORTIZ", "GUZMAN", "SOTO", "PAREDES", "CRUZ", "DELGADO", "PEÑA",
     "SANTOS", "REYES", "HORNA", "MERA", "MOREY", "TOWELL", "CURI", "LLALLA",
+    "SALIK", "ALLAUJA", "IPUSHIMA", "TUIRIMA", "OLVEA", "SAHUARICO", "APONTE",
+    "CUERVA", "QUIROGA", "LLAJARUNA", "CULLA", "MAURICIO", "PATIACHI", "TAKORI",
 ]);
 
 /**
  * Determina el sexo a partir del nombre completo con alta precisión.
  */
-function determineSexo(fullName, category = "") {
-    if (!fullName) return "MASCULINO";
-    const tokens = fullName.split(/\s+/).filter((t) => t.length > 1).map((t) => t.toUpperCase());
-    const nonSurnames = tokens.filter((t) => !COMMON_SURNAMES.has(t));
-    const candidates = nonSurnames.length > 0 ? nonSurnames : tokens;
+function determineSexo(fullName, category = "", sexoOficial = "") {
+    if (fullName) {
+        const tokens = fullName.split(/\s+/).filter((t) => t.length > 1).map((t) => t.toUpperCase());
+        const nonSurnames = tokens.filter((t) => !COMMON_SURNAMES.has(t));
+        const candidates = nonSurnames.length > 0 ? nonSurnames : tokens;
 
-    const fem = candidates.filter((t) => FEMALE_NAMES.has(t));
-    const male = candidates.filter((t) => MALE_NAMES.has(t));
+        const fem = candidates.filter((t) => FEMALE_NAMES.has(t));
+        const male = candidates.filter((t) => MALE_NAMES.has(t));
 
-    if (fem.length > 0 && male.length === 0) return "FEMENINO";
-    if (male.length > 0 && fem.length === 0) return "MASCULINO";
-    if (fem.length > 0 && male.length > 0) {
-        for (const t of candidates) {
-            if (FEMALE_NAMES.has(t)) return "FEMENINO";
-            if (MALE_NAMES.has(t)) return "MASCULINO";
+        if (fem.length > 0 && male.length === 0) return "FEMENINO";
+        if (male.length > 0 && fem.length === 0) return "MASCULINO";
+        if (fem.length > 0 && male.length > 0) {
+            for (const t of candidates) {
+                if (FEMALE_NAMES.has(t)) return "FEMENINO";
+                if (MALE_NAMES.has(t)) return "MASCULINO";
+            }
         }
     }
 
-    if (candidates.length > 0) {
-        const first = candidates[0];
-        if (first === "JOSHUA" || first === "SASHA" || first === "LUKA") return "MASCULINO";
-        if (first.endsWith("ITH") || first.endsWith("ETH") || first.endsWith("INA") || first.endsWith("ELA") || first.endsWith("ITA")) return "FEMENINO";
-        if (first.endsWith("A")) return "FEMENINO";
-        if (first.endsWith("O") || first.endsWith("OR") || first.endsWith("ON") || first.endsWith("AN") || first.endsWith("EL") || first.endsWith("ER") || first.endsWith("OS")) return "MASCULINO";
+    if (sexoOficial === "FEMENINO" || sexoOficial === "MASCULINO") {
+        return sexoOficial;
     }
 
-    if (category && (category.includes("MUJER") || category.includes("2"))) return "FEMENINO";
+    if (fullName) {
+        const tokens = fullName.split(/\s+/).filter((t) => t.length > 1).map((t) => t.toUpperCase());
+        const nonSurnames = tokens.filter((t) => !COMMON_SURNAMES.has(t));
+        const candidates = nonSurnames.length > 0 ? nonSurnames : tokens;
+        if (candidates.length > 0) {
+            const first = candidates[0];
+            if (first === "JOSHUA" || first === "SASHA" || first === "LUKA") return "MASCULINO";
+            if (first.endsWith("ITH") || first.endsWith("ETH") || first.endsWith("INA") || first.endsWith("ELA") || first.endsWith("ITA")) return "FEMENINO";
+            if (first.endsWith("A")) return "FEMENINO";
+            if (first.endsWith("O") || first.endsWith("OR") || first.endsWith("ON") || first.endsWith("AN") || first.endsWith("EL") || first.endsWith("ER") || first.endsWith("OS")) return "MASCULINO";
+        }
+    }
+
+    if (category && category.includes("MUJER")) return "FEMENINO";
     return "MASCULINO";
 }
 
@@ -849,19 +1007,11 @@ async function downloadNotaAlertaImage(dni, safeId) {
             return {fichaUrl: null, detailUrl: null};
         }
 
-        // Extraer imagen HD del afiche si existe en el HTML
-        const fichaImgMatch = detailHtml.match(/src=["'](https:\/\/sistemas\.policia\.gob\.pe\/archivos\/[^"']+)["']/i);
-        let fichaStorageUrl = null;
-
-        if (fichaImgMatch && fichaImgMatch[1]) {
-            const fichaImgUrl = fichaImgMatch[1];
-            fichaStorageUrl = await downloadAndUploadPhoto(
-                fichaImgUrl,
-                `desaparecidos/fichas/${safeId}_nota.jpg`,
-            );
-        }
-
-        return {fichaUrl: fichaStorageUrl, detailUrl: validUrl};
+        // No usar imágenes crudas de rostro (/archivos/fotos_desaparecidos/ ni
+        // /archivos/sistema_denuncias/imagenes/) como si fueran la Nota de Alerta completa.
+        // Las capturas completas HD de #idContenedor se generan vía headless browser/Pillow
+        // en el runner de remediación (`scripts/sync_desaparecidos_pnp.py`).
+        return {fichaUrl: null, detailUrl: validUrl};
     } catch (e) {
         console.warn(`⚠️ Error procesando Nota de Alerta para ${safeId}: ${e.message}`);
         return {fichaUrl: null, detailUrl: null};
@@ -936,6 +1086,8 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
 
         // Procesar en lotes de 5 (reducido para dar tiempo a descarga de notas)
         const BATCH_SIZE = 5;
+        const suppressIndividualSyncPush = nuevos.length > 1;
+        const latestSyncedCase = {id: null, data: null};
         for (let i = 0; i < nuevos.length; i += BATCH_SIZE) {
             const batch = nuevos.slice(i, i + BATCH_SIZE);
             const promises = batch.map(async ({safeId, dni, caso}) => {
@@ -958,7 +1110,7 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
                         return;
                     }
 
-                    // 📄 Descargar Nota de Alerta oficial PNP
+                    // 📄 Descargar Nota de Alerta
                     let fichaUrl = "";
                     let detailUrl = "";
                     try {
@@ -985,7 +1137,7 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
                         new Date().toISOString();
                     const exp = new Date(new Date(fechaDesaparicion).getTime() + 240 * 86400000);
 
-                    const sexo = caso.SEXO_OFICIAL || determineSexo(nombreCompleto);
+                    const sexo = determineSexo(nombreCompleto, "", caso.SEXO_OFICIAL || "");
                     const keywords = generateKeywords(nombreCompleto, lugar, departamento);
 
                     const vestimenta = (caso.VESTIMENTA || "").trim();
@@ -1008,7 +1160,7 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
                         provincia: provincia,
                         distrito: distrito,
                         telefono_contacto: "01 418-4030",
-                        detalles_adicionales: detalles || "Caso registrado desde el portal oficial PNP.",
+                        detalles_adicionales: detalles || "Caso registrado desde fuente pública informativa.",
                         fecha_desaparicion: admin.firestore.Timestamp.fromDate(new Date(fechaDesaparicion)),
                         fecha_creacion: admin.firestore.FieldValue.serverTimestamp(),
                         fecha_actualizacion: admin.firestore.FieldValue.serverTimestamp(),
@@ -1018,11 +1170,16 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
                         keywords: keywords,
                         origen_datos: "PNP_CLOUD_FUNCTION_SYNC",
                         necesita_nota_alerta: fichaUrl ? false : true,
+                        suppress_individual_push: suppressIndividualSyncPush,
                     };
 
                     await admin.firestore().collection("desaparecidos").doc(safeId).set(caseData);
                     stats.nuevos++;
                     nuevosNombres.push(`${nombreCompleto} (${departamento})`);
+                    if (isCaseFreshForPush(caseData, 21) && !latestSyncedCase.id) {
+                        latestSyncedCase.id = safeId;
+                        latestSyncedCase.data = caseData;
+                    }
                     console.log(`   ✅ [NUEVO] ${nombreCompleto} (${safeId}) | Nota: ${fichaUrl ? "SÍ" : "PENDIENTE"}`);
                 } catch (e) {
                     console.error(`   ❌ Error procesando ${safeId}: ${e.message}`);
@@ -1030,6 +1187,57 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
                 }
             });
             await Promise.all(promises);
+        }
+
+        // Si ingresaron varios casos juntos, enviar 1 solo resumen en lugar de ráfaga
+        if (suppressIndividualSyncPush && stats.nuevos > 1 && latestSyncedCase.id) {
+            try {
+                const {tokens, tokenRefMap} = await collectNotificationRecipients({
+                    caseDepartamento: latestSyncedCase.data?.departamento || "",
+                    isAmber: false,
+                    eventType: "batch_missing_summary",
+                    includePolice: true,
+                });
+                if (tokens.length > 0) {
+                    const summaryTitle = `🆘 ${stats.nuevos} nuevas alertas de búsqueda publicadas`;
+                    const summaryBody = `Incluye ${nuevosNombres.slice(0, 2).join(", ")}. Toca para ver los casos recientes.`;
+                    const summaryMsg = {
+                        notification: {title: summaryTitle, body: summaryBody},
+                        data: {
+                            type: "batch_missing_summary",
+                            missingPersonId: latestSyncedCase.id,
+                            departamento: latestSyncedCase.data?.departamento || "",
+                        },
+                        android: {
+                            notification: {
+                                icon: "ic_stat_alerta",
+                                color: "#D3AE68",
+                                channelId: "missing_person_alerts",
+                                priority: "high",
+                                tag: "batch_missing_summary",
+                                clickAction: "FLUTTER_NOTIFICATION_CLICK",
+                            },
+                            priority: "high",
+                            ttl: 43200000,
+                        },
+                        apns: {
+                            payload: {
+                                aps: {
+                                    alert: {title: summaryTitle, body: summaryBody},
+                                    sound: "default",
+                                    interruptionLevel: "active",
+                                },
+                            },
+                        },
+                    };
+                    const resBatchPush = await sendChunkedMulticast(tokens, summaryMsg);
+                    if (resBatchPush.failureCount > 0) {
+                        await cleanupPermanentInvalidTokens(resBatchPush.failedTokens, tokenRefMap);
+                    }
+                }
+            } catch (summaryErr) {
+                console.warn("⚠️ Aviso enviando resumen de lote:", summaryErr.message);
+            }
         }
 
         // ─── FASE 2.5: AUTO-HEAL — Reparar casos existentes sin Nota de Alerta ───
@@ -1096,19 +1304,25 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
         const transitionBatch = admin.firestore().batch();
         let batchCount = 0;
 
+        const suppressBulkFoundPush = activosSnap.docs.filter((doc) => ubicadosMap.has(doc.id)).length > 1;
         activosSnap.forEach((doc) => {
             if (ubicadosMap.has(doc.id)) {
                 const now = new Date();
                 const exp = new Date(now.getTime() + 240 * 86400000);
                 const nombrePersona = doc.data().nombre || ubicadosMap.get(doc.id) || doc.id;
-
-                transitionBatch.update(doc.ref, {
+                const updateFields = {
                     estado: "encontrado",
                     fecha_aparicion: admin.firestore.FieldValue.serverTimestamp(),
                     fecha_expiracion: admin.firestore.Timestamp.fromDate(exp),
-                    origen_ubicacion: `Sincronización Automática Portal PNP (${origen})`,
+                    origen_ubicacion: `Sincronización Automática (${origen})`,
                     fecha_actualizacion: admin.firestore.FieldValue.serverTimestamp(),
-                });
+                    suppress_status_push: suppressBulkFoundPush,
+                };
+                if (doc.data().tipo_alerta === "AMBER") {
+                    updateFields.tipo_alerta = "DESAPARECIDO";
+                }
+
+                transitionBatch.update(doc.ref, updateFields);
                 batchCount++;
                 stats.ubicados_transicionados++;
                 transicionadosNombres.push(nombrePersona);
@@ -1119,6 +1333,123 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
         if (batchCount > 0) {
             await transitionBatch.commit();
             console.log(`   ✅ ${batchCount} casos transicionados a ENCONTRADO.`);
+        }
+
+        // ─── FASE 3.5: Conciliación diaria y expiración 3 días de Alerta AMBER ───
+        try {
+            const portalAmberIds = new Map();
+            const amberEndpoints = [
+                "https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta_todo_emergencia",
+                "https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta_menores_emergencia",
+                "https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta_mujeres_emergencia",
+                "https://desaparecidosenperu.policia.gob.pe/Desaparecidos/Index",
+            ];
+            for (const ep of amberEndpoints) {
+                try {
+                    const controller = new AbortController();
+                    const tOut = setTimeout(() => controller.abort(), 12000);
+                    const resp = await fetch(ep, {
+                        headers: {"User-Agent": PNP_HEADERS["User-Agent"]},
+                        signal: controller.signal,
+                    });
+                    clearTimeout(tOut);
+                    if (resp.ok) {
+                        const html = await resp.text();
+                        const regex = /\/Desaparecidos\/alerta\/([A-Za-z0-9%=+_]+)/g;
+                        let m;
+                        while ((m = regex.exec(html)) !== null) {
+                            const rawId = m[1];
+                            let unq = rawId;
+                            try {
+                                unq = decodeURIComponent(rawId);
+                            } catch (_) {
+                                unq = rawId;
+                            }
+                            const sId = buildSafeId(unq.replace(/%/g, ""));
+                            if (!portalAmberIds.has(sId)) portalAmberIds.set(sId, rawId);
+                        }
+                    }
+                } catch (_) {
+                    // Continuar con el siguiente endpoint AMBER si uno falla
+                }
+            }
+
+            const nowAmber = new Date();
+            const amberTtlMs = 3 * 86400000;
+            const currentAmberSnap = await admin.firestore()
+                .collection("desaparecidos")
+                .where("tipo_alerta", "==", "AMBER")
+                .get();
+            const amberBatch = admin.firestore().batch();
+            let amberOps = 0;
+
+            currentAmberSnap.forEach((doc) => {
+                const d = doc.data() || {};
+                const est = String(d.estado || "activo").trim().toLowerCase();
+                const expDate = (d.amber_expira_en && typeof d.amber_expira_en.toDate === "function") ?
+                    d.amber_expira_en.toDate() :
+                    null;
+                const actDate = (d.amber_activada_en && typeof d.amber_activada_en.toDate === "function") ?
+                    d.amber_activada_en.toDate() :
+                    null;
+                const desapDate = (d.fecha_desaparicion && typeof d.fecha_desaparicion.toDate === "function") ?
+                    d.fecha_desaparicion.toDate() :
+                    null;
+
+                let expiredTtl = false;
+                if (expDate) {
+                    expiredTtl = nowAmber.getTime() >= expDate.getTime();
+                } else if (actDate) {
+                    expiredTtl = (nowAmber.getTime() - actDate.getTime()) >= amberTtlMs;
+                } else if (!portalAmberIds.has(doc.id) && desapDate) {
+                    expiredTtl = (nowAmber.getTime() - desapDate.getTime()) >= amberTtlMs;
+                }
+
+                const shouldDemote = est !== "activo" ||
+                    expiredTtl ||
+                    (portalAmberIds.size > 0 && !portalAmberIds.has(doc.id));
+                if (shouldDemote) {
+                    amberBatch.update(doc.ref, {
+                        tipo_alerta: "DESAPARECIDO",
+                        fecha_actualizacion: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                    amberOps++;
+                }
+            });
+
+            for (const [sId, rawId] of portalAmberIds) {
+                const docRef = admin.firestore().collection("desaparecidos").doc(sId);
+                const snap = await docRef.get();
+                if (!snap.exists) continue;
+                const d = snap.data() || {};
+                if (String(d.estado || "activo").trim().toLowerCase() !== "activo") continue;
+
+                const actDate = (d.amber_activada_en && typeof d.amber_activada_en.toDate === "function") ?
+                    d.amber_activada_en.toDate() :
+                    nowAmber;
+                const expDate = (d.amber_expira_en && typeof d.amber_expira_en.toDate === "function") ?
+                    d.amber_expira_en.toDate() :
+                    new Date(actDate.getTime() + amberTtlMs);
+                if (nowAmber.getTime() >= expDate.getTime()) continue;
+
+                if (String(d.tipo_alerta || "").toUpperCase() !== "AMBER" || !d.amber_expira_en) {
+                    amberBatch.set(docRef, {
+                        tipo_alerta: "AMBER",
+                        amber_activada_en: admin.firestore.Timestamp.fromDate(actDate),
+                        amber_expira_en: admin.firestore.Timestamp.fromDate(expDate),
+                        portal_url: `https://desaparecidosenperu.policia.gob.pe/Desaparecidos/alerta/${rawId}`,
+                        fecha_actualizacion: admin.firestore.FieldValue.serverTimestamp(),
+                    }, {merge: true});
+                    amberOps++;
+                }
+            }
+
+            if (amberOps > 0) {
+                await amberBatch.commit();
+                console.log(`   🚨 [AMBER SYNC] ${amberOps} cambios AMBER aplicados (portal: ${portalAmberIds.size}).`);
+            }
+        } catch (amberErr) {
+            console.warn(`   ⚠️ Error en conciliación AMBER: ${amberErr.message}`);
         }
 
         // ─── FASE 4: Guardar Auditoría en pnp_sync_history ───
@@ -1308,7 +1639,32 @@ exports.syncPnpCasesScheduled = onSchedule(
         memory: "1GiB",
         timeoutSeconds: 540,
     },
-    async (event) => {
+    async () => {
+        try {
+            const statusSnap = await admin.firestore().collection("system_status").doc("sync_pnp").get();
+            if (statusSnap.exists) {
+                const statusData = statusSnap.data() || {};
+                const lastSync = statusData.ultima_sincronizacion;
+                const origen = String(statusData.origen || "");
+                const estado = String(statusData.estado || "");
+                if (
+                    lastSync &&
+                    typeof lastSync.toDate === "function" &&
+                    estado === "al_dia" &&
+                    !origen.includes("Cloud Function")
+                ) {
+                    const ageMs = Date.now() - lastSync.toDate().getTime();
+                    const maxFreshMs = 4.5 * 60 * 60 * 1000;
+                    if (ageMs >= 0 && ageMs < maxFreshMs) {
+                        const ageMins = Math.round(ageMs / 60000);
+                        console.log(`⏭️ [SKIP] Sync PNP ya ejecutado desde runner oficial (${origen}) hace ${ageMins} min.`);
+                        return {success: true, skipped: true, reason: `Fresh sync from ${origen}`};
+                    }
+                }
+            }
+        } catch (checkErr) {
+            console.warn("⚠️ Error verificando frescura de sync_pnp:", checkErr.message);
+        }
         return await executePnpSync("Cloud Function (Programada 4h)");
     },
 );
@@ -1323,32 +1679,429 @@ exports.triggerManualPnpSync = onCall(
     },
     async (request) => {
         if (!request.auth) {
-            throw new Error("Usuario no autenticado");
+            throw new HttpsError("unauthenticated", "Usuario no autenticado");
         }
-        console.log("👮 Solicitud manual de sincronización recibida de:", request.auth.uid);
+        const authorized = await isPoliceAdminUser(request.auth.uid, request.auth.token);
+        if (!authorized) {
+            throw new HttpsError("permission-denied", "Solo SuperAdmin PNP puede ejecutar esta sincronización.");
+        }
+        console.log("👮 Solicitud manual de sincronización autorizada para UID:", request.auth.uid);
         return await executePnpSync(`Manual App (${request.auth.uid})`);
     },
 );
 
 /**
- * 3. ENDPOINT HTTP REST para disparar y monitorear desde navegador o panel SuperAdmin
+ * 3. ENDPOINT HTTP REST protegido para disparar y monitorear desde SuperAdmin / CI
  */
 exports.apiSyncPnp = onRequest(
     {
         memory: "1GiB",
         timeoutSeconds: 540,
         cors: true,
+        secrets: [syncApiSecret],
     },
     async (req, res) => {
         try {
-            console.log("🌐 Solicitud HTTP de sincronización recibida");
+            const configuredSecret = (syncApiSecret.value() || process.env.SYNC_API_SECRET || "").trim();
+            const headerSecret = String(req.headers["x-sync-secret"] || "");
+            const validSecret = configuredSecret.length > 0 && safeTimingEqual(headerSecret, configuredSecret);
+
+            if (!validSecret) {
+                const decoded = await verifyBearerToken(req);
+                if (!decoded) {
+                    return res.status(401).json({success: false, error: "Token de autenticación requerido."});
+                }
+                const authorized = await isPoliceAdminUser(decoded.uid, decoded);
+                if (!authorized) {
+                    return res.status(403).json({success: false, error: "Permisos de SuperAdmin PNP requeridos."});
+                }
+            }
+
+            console.log("🌐 Solicitud HTTP autenticada de sincronización recibida");
             const origen = req.query.origen || req.body?.origen || "HTTP SuperAdmin Web";
             const result = await executePnpSync(origen);
-            res.status(200).json(result);
+            return res.status(200).json(result);
         } catch (e) {
-            res.status(500).json({success: false, error: e.message});
+            return res.status(500).json({success: false, error: e.message});
         }
     },
 );
+
+/**
+ * 4. SINCRONIZACIÓN AUTOMÁTICA DE CUSTOM CLAIMS POLICIALES
+ */
+exports.syncPoliceCustomClaims = onDocumentWritten(
+    "policias/{policeId}",
+    async (event) => {
+        const policeId = event.params.policeId;
+        const afterSnap = event.data?.after;
+
+        if (!afterSnap || !afterSnap.exists) {
+            try {
+                await admin.auth().setCustomUserClaims(policeId, {
+                    police: false,
+                    admin: false,
+                    rol: "ciudadano",
+                });
+            } catch {
+                // El usuario Auth pudo haberse eliminado previamente
+            }
+            return null;
+        }
+
+        const data = afterSnap.data() || {};
+        const isAdmin = data.admin === true || data.rol === "superadmin";
+        const rol = data.rol || (isAdmin ? "superadmin" : "policia");
+
+        let targetUid = null;
+        try {
+            const byUid = await admin.auth().getUser(policeId);
+            targetUid = byUid.uid;
+        } catch {
+            if (data.email) {
+                try {
+                    const byEmail = await admin.auth().getUserByEmail(String(data.email).trim().toLowerCase());
+                    targetUid = byEmail.uid;
+                } catch {
+                    // Sin cuenta Auth vinculada aún
+                }
+            }
+            if (!targetUid && data.telefono) {
+                try {
+                    const byPhone = await admin.auth().getUserByPhoneNumber(String(data.telefono).trim());
+                    targetUid = byPhone.uid;
+                } catch {
+                    // Sin cuenta Auth vinculada aún
+                }
+            }
+        }
+
+        if (targetUid) {
+            await admin.auth().setCustomUserClaims(targetUid, {
+                police: true,
+                admin: isAdmin,
+                rol,
+            });
+            console.log("🛡️ Custom Claims sincronizados para efectivo UID:", targetUid);
+        }
+        return null;
+    },
+);
+
+/**
+ * 5. VINCULACIÓN SEGURA DE CUENTA POLICIAL AL AUTENTICARSE
+ */
+exports.linkMyPoliceAccount = onRequest(
+    {cors: true, memory: "256MiB", timeoutSeconds: 30},
+    async (req, res) => {
+        if (req.method !== "POST") {
+            return res.status(405).json({success: false, error: "Method not allowed"});
+        }
+        try {
+            const decoded = await verifyBearerToken(req);
+            if (!decoded) {
+                return res.status(401).json({success: false, error: "No autenticado"});
+            }
+
+            const uid = decoded.uid;
+            const email = String(decoded.email || "").trim().toLowerCase();
+            const phone = String(decoded.phone_number || "").trim();
+            const isVerifiedSuperAdmin = email === SUPERADMIN_EMAIL && decoded.email_verified === true;
+
+            const policiasRef = admin.firestore().collection("policias");
+            let matchedData = null;
+
+            const uidDoc = await policiasRef.doc(uid).get();
+            if (uidDoc.exists) {
+                matchedData = uidDoc.data();
+            } else if (email && decoded.email_verified === true) {
+                const emailSnap = await policiasRef.where("email", "==", email).limit(1).get();
+                if (!emailSnap.empty) {
+                    matchedData = emailSnap.docs[0].data();
+                }
+            } else if (phone) {
+                const phoneSnap = await policiasRef.where("telefono", "==", phone).limit(1).get();
+                if (!phoneSnap.empty) {
+                    matchedData = phoneSnap.docs[0].data();
+                }
+            }
+
+            if (!matchedData && !isVerifiedSuperAdmin) {
+                return res.status(403).json({success: false, error: "Registro policial no autorizado."});
+            }
+
+            const isAdmin = isVerifiedSuperAdmin || matchedData?.admin === true || matchedData?.rol === "superadmin";
+            const rol = isVerifiedSuperAdmin ? "superadmin" : (matchedData?.rol || (isAdmin ? "superadmin" : "policia"));
+
+            if (!uidDoc.exists && matchedData) {
+                await policiasRef.doc(uid).set({
+                    ...matchedData,
+                    uid,
+                    admin: isAdmin,
+                    rol,
+                }, {merge: true});
+            }
+
+            await admin.auth().setCustomUserClaims(uid, {
+                police: true,
+                admin: isAdmin,
+                rol,
+            });
+
+            return res.status(200).json({success: true, police: true, admin: isAdmin, rol});
+        } catch (e) {
+            console.error("❌ Error en linkMyPoliceAccount:", e.message);
+            return res.status(500).json({success: false, error: "Error vinculando cuenta"});
+        }
+    },
+);
+
+/**
+ * 6. PROXY SEGURO GEMINI IA (OCULTA LA API KEY DEL CLIENTE)
+ */
+exports.geminiSecureProxy = onRequest(
+    {cors: true, memory: "512MiB", timeoutSeconds: 60, secrets: [geminiApiKeySecret]},
+    async (req, res) => {
+        if (req.method !== "POST") {
+            return res.status(405).json({success: false, error: "Method not allowed"});
+        }
+
+        const decoded = await verifyBearerToken(req);
+        if (!decoded) {
+            return res.status(401).json({success: false, error: "Autenticación requerida"});
+        }
+
+        const apiKey = (geminiApiKeySecret.value() || process.env.GEMINI_API_KEY || "").trim();
+        if (!apiKey) {
+            return res.status(501).json({success: false, code: "proxy_not_configured"});
+        }
+
+        const body = req.body || {};
+        const action = String(body.action || "");
+
+        try {
+            if (action === "moderate_comment") {
+                const text = String(body.text || "").trim();
+                if (!text || text.length > 2500) {
+                    return res.status(400).json({success: false, error: "Texto inválido"});
+                }
+                const prompt =
+                    "Eres el Oficial Supervisor de Contenido de la PNP. Rechaza revictimización, culpabilización, " +
+                    "especulación sexual, insultos o burlas. Acepta pistas útiles y mensajes respetuosos de apoyo. " +
+                    "Responde SOLO JSON {\"aprobado\": true|false, \"motivo\": \"...\"}.\n\nMensaje:\n" + text;
+
+                const rawText = await callGeminiRest(apiKey, [{text: prompt}], true, 0.0);
+                const clean = rawText.replace(/```json|```/g, "").trim();
+                const parsed = JSON.parse(clean);
+                return res.status(200).json({
+                    success: true,
+                    aprobado: parsed.aprobado === true,
+                    motivo: String(parsed.motivo || ""),
+                });
+            }
+
+            if (action === "extract_nota") {
+                const isPolice = await isPoliceUser(decoded.uid, decoded);
+                if (!isPolice) {
+                    return res.status(403).json({success: false, error: "Solo personal policial autorizado"});
+                }
+                const imageBase64 = String(body.imageBase64 || "");
+                const mimeType = String(body.mimeType || "image/jpeg");
+                if (!imageBase64 || imageBase64.length > 8000000) {
+                    return res.status(400).json({success: false, error: "Imagen inválida o demasiado grande"});
+                }
+                const prompt =
+                    "Extrae en un único JSON las claves: nombres, apellidos, dni, sexo, fechaNacimiento, edad, " +
+                    "fechaDesaparicion, horaDesaparicion, departamento, provincia, distrito, direccionDetalle, " +
+                    "caracteristicas, vestimenta, circunstancias, dependenciaPolicial, numeroDenuncia.";
+                const rawText = await callGeminiRest(
+                    apiKey,
+                    [{text: prompt}, {inline_data: {mime_type: mimeType, data: imageBase64}}],
+                    true,
+                    0.1,
+                );
+                const clean = rawText.replace(/```json|```/g, "").trim();
+                return res.status(200).json({success: true, data: JSON.parse(clean)});
+            }
+
+            if (action === "chat_guidance") {
+                const prompt = String(body.prompt || "").trim();
+                if (!prompt || prompt.length > 4000) {
+                    return res.status(400).json({success: false, error: "Prompt inválido"});
+                }
+                const text = await callGeminiRest(apiKey, [{text: prompt}], false, 0.35);
+                return res.status(200).json({success: true, text});
+            }
+
+            return res.status(400).json({success: false, error: "Acción no soportada"});
+        } catch (e) {
+            console.error("⚠️ [geminiSecureProxy] Error:", e.message);
+            return res.status(502).json({success: false, error: "Servicio IA temporalmente no disponible"});
+        }
+    },
+);
+
+async function callGeminiRest(apiKey, parts, jsonMode, temperature) {
+    let lastError = null;
+    for (const model of GEMINI_PROXY_MODELS) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 14000);
+        try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{parts}],
+                generationConfig: {
+                    temperature,
+                    ...(jsonMode ? {responseMimeType: "application/json"} : {}),
+                },
+            };
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload),
+                signal: controller.signal,
+            });
+            clearTimeout(timer);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const json = await response.json();
+            const candidate = json?.candidates?.[0];
+            if (json?.promptFeedback?.blockReason || candidate?.finishReason === "SAFETY") {
+                return jsonMode ?
+                    JSON.stringify({aprobado: false, motivo: "Bloqueado por filtros de seguridad y respeto."}) :
+                    "";
+            }
+            const text = candidate?.content?.parts?.[0]?.text;
+            if (text && String(text).trim().length > 0) {
+                return String(text).trim();
+            }
+        } catch (err) {
+            clearTimeout(timer);
+            lastError = err;
+        }
+    }
+    throw lastError || new Error("No Gemini model succeeded");
+}
+
+/**
+ * 7. CONTADOR DENORMALIZADO DE COMENTARIOS (ELIMINA N+1 EN PANEL POLICIAL)
+ */
+exports.updateMissingPersonCommentsCount = onDocumentWritten(
+    "desaparecidos/{missingPersonId}/comments/{commentId}",
+    async (event) => {
+        const missingPersonId = event.params.missingPersonId;
+        const caseRef = admin.firestore().collection("desaparecidos").doc(missingPersonId);
+        try {
+            const countSnap = await caseRef.collection("comments").count().get();
+            await caseRef.set({
+                commentsCount: countSnap.data().count || 0,
+            }, {merge: true});
+        } catch (e) {
+            console.warn("⚠️ Error actualizando commentsCount:", e.message);
+        }
+        return null;
+    },
+);
+
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+/**
+ * 8. DYNAMIC OPEN GRAPH + DEEP LINK LANDING PAGE (/caso/:id)
+ * Entrega metadatos Open Graph para vistas previas en WhatsApp/Facebook/Telegram
+ * y redirige a los navegadores hacia /?caso=:id dentro de la PWA Flutter.
+ */
+exports.shareCasePage = onRequest(
+    {cors: true, invoker: "public"},
+    async (req, res) => {
+    try {
+        const pathParts = (req.path || "").split("/").filter(Boolean);
+        let rawId = "";
+        const casoIdx = pathParts.indexOf("caso");
+        if (casoIdx !== -1 && casoIdx + 1 < pathParts.length) {
+            rawId = pathParts[casoIdx + 1];
+        } else if (req.query.id) {
+            rawId = String(req.query.id);
+        } else if (req.query.caso) {
+            rawId = String(req.query.caso);
+        }
+
+        const caseId = rawId.trim();
+        if (!/^[a-zA-Z0-9_-]{3,128}$/.test(caseId)) {
+            return res.redirect(302, "/");
+        }
+
+        const doc = await admin.firestore().collection("desaparecidos").doc(caseId).get();
+        const data = doc.exists ? (doc.data() || {}) : {};
+        const fullName = `${data.nombres || ""} ${data.apellidos || ""}`.trim() || "Persona Desaparecida";
+        const depto = String(data.departamento || "Perú").trim();
+        const estado = String(data.estado || "activo").toUpperCase();
+        const rawImage = String(data.foto_url || data.imagen_ficha_url || "").trim();
+        const ogImage = rawImage.startsWith("http") ?
+            rawImage :
+            "https://pnpalerta.web.app/icons/Icon-512.png";
+        const isFound = estado === "ENCONTRADO" || estado === "LOCALIZADO";
+        const title = isFound ?
+            `✅ LOCALIZADO: ${fullName}` :
+            `🚨 ALERTA DE BÚSQUEDA: ${fullName}`;
+        const desc = isFound ?
+            `Caso resuelto en ${depto}. Gracias a la solidaridad ciudadana.` :
+            `Se busca en ${depto}. Ayúdanos a difundir y reportar cualquier pista al 114 / 105.`;
+        const canonical = `https://pnpalerta.web.app/caso/${encodeURIComponent(caseId)}`;
+        const appRedirect = `/?caso=${encodeURIComponent(caseId)}`;
+
+        const safeTitle = escapeHtml(title);
+        const safeDesc = escapeHtml(desc);
+        const safeImage = escapeHtml(ogImage);
+        const safeCanonical = escapeHtml(canonical);
+        const safeIdJs = JSON.stringify(caseId);
+
+        res.set("Cache-Control", "public, max-age=300, s-maxage=600");
+        res.status(200).send(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle} | Alerta Desaparecidos Perú</title>
+  <meta name="description" content="${safeDesc}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Alerta Desaparecidos Perú" />
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="${safeDesc}" />
+  <meta property="og:image" content="${safeImage}" />
+  <meta property="og:url" content="${safeCanonical}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${safeTitle}" />
+  <meta name="twitter:description" content="${safeDesc}" />
+  <meta name="twitter:image" content="${safeImage}" />
+  <link rel="canonical" href="${safeCanonical}" />
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;background:#0E2336;color:#FFFFFF;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center;">
+  <main style="max-width:420px;background:#14253B;padding:28px;border-radius:16px;border:1px solid #233852;">
+    <p style="color:#D3AE68;font-size:11px;font-weight:800;letter-spacing:1.4px;margin:0 0 8px;">PLATAFORMA CIUDADANA DE BÚSQUEDA</p>
+    <h1 style="font-size:20px;margin:0 0 10px;">${safeTitle}</h1>
+    <p style="font-size:14px;color:#CBD5E1;line-height:1.5;margin:0 0 20px;">${safeDesc}</p>
+    <a href="${escapeHtml(appRedirect)}" style="display:inline-block;background:#D3AE68;color:#0E2336;font-weight:800;padding:12px 22px;border-radius:10px;text-decoration:none;">Ver Ficha del Caso</a>
+  </main>
+  <script>
+    (function(){
+      var id = ${safeIdJs};
+      window.location.replace('/?caso=' + encodeURIComponent(id));
+    })();
+  </script>
+</body>
+</html>`);
+    } catch (err) {
+        console.error("❌ [shareCasePage] Error:", err);
+        res.redirect(302, "/");
+    }
+});
 
 

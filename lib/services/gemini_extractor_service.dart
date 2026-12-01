@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../common/constants/gemini_constants.dart';
+import '../core/security/gemini_proxy_client.dart';
+import '../core/security/local_data_cipher.dart';
 
 /// Datos estructurados extraídos automáticamente de una Nota de Alerta Policial PNP
 class ExtractedNotaAlerta {
@@ -118,14 +120,29 @@ class ExtractedNotaAlerta {
 /// Servicio que interactúa con Google Gemini para digitalizar Notas de Alerta PNP
 class GeminiExtractorService {
   static const String prefKey = 'gemini_api_key';
+  static const String encryptedPrefKey = 'gemini_api_key_v2_enc';
 
-  /// Obtiene la clave de API configurada
+  /// Obtiene la clave de API configurada (descifrada si proviene de almacenamiento local)
   static Future<String?> getSavedApiKey() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(prefKey);
-      if (saved != null && saved.trim().isNotEmpty) {
-        return saved.trim();
+      final encSaved = prefs.getString(encryptedPrefKey);
+      if (encSaved != null && encSaved.isNotEmpty) {
+        final decrypted = await LocalDataCipher.decryptPayload(encSaved, prefsOverride: prefs);
+        if (decrypted != null && decrypted.trim().isNotEmpty) {
+          return decrypted.trim();
+        }
+      }
+
+      final legacySaved = prefs.getString(prefKey);
+      if (legacySaved != null && legacySaved.trim().isNotEmpty) {
+        final decrypted = await LocalDataCipher.decryptPayload(legacySaved.trim(), prefsOverride: prefs);
+        if (decrypted != null && decrypted.trim().isNotEmpty) {
+          // Migrar clave legada en texto plano hacia clave cifrada local
+          await saveApiKey(decrypted.trim());
+          await prefs.remove(prefKey);
+          return decrypted.trim();
+        }
       }
     } catch (_) {}
     if (GeminiConstants.apiKey.isNotEmpty) {
@@ -134,10 +151,18 @@ class GeminiExtractorService {
     return null;
   }
 
-  /// Guarda una nueva clave de API en SharedPreferences
+  /// Guarda una nueva clave de API cifrada en almacenamiento local
   static Future<void> saveApiKey(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(prefKey, key.trim());
+    final trimmed = key.trim();
+    if (trimmed.isEmpty) {
+      await prefs.remove(encryptedPrefKey);
+      await prefs.remove(prefKey);
+      return;
+    }
+    final encrypted = await LocalDataCipher.encryptPayload(trimmed, prefsOverride: prefs);
+    await prefs.setString(encryptedPrefKey, encrypted);
+    await prefs.remove(prefKey);
   }
 
   /// Verifica si ya existe una clave configurada
@@ -151,6 +176,18 @@ class GeminiExtractorService {
     String mimeType = 'image/jpeg',
     String? customApiKey,
   }) async {
+    // 1. Intentar primero mediante el proxy seguro del backend si no hay clave custom explícita
+    if (customApiKey == null || customApiKey.isEmpty) {
+      final proxyRes = await GeminiProxyClient.extractNotaAlerta(
+        imageBytes,
+        mimeType: mimeType,
+      );
+      final extracted = proxyRes?['data'];
+      if (extracted is Map<String, dynamic>) {
+        return ExtractedNotaAlerta.fromJson(extracted);
+      }
+    }
+
     final key = customApiKey?.isNotEmpty == true
         ? customApiKey!
         : (await getSavedApiKey() ?? '');
@@ -214,16 +251,9 @@ Reglas estrictas:
         );
         final responseText = response.text;
         if (responseText != null && responseText.trim().isNotEmpty) {
-          String raw = responseText.trim();
-          if (raw.startsWith('`json')) {
-            raw = raw.substring(7);
-          } else if (raw.startsWith('`')) {
-            raw = raw.substring(3);
-          }
-          if (raw.endsWith('`')) {
-            raw = raw.substring(0, raw.length - 3);
-          }
-          raw = raw.trim();
+          var raw = responseText.trim();
+          raw = raw.replaceFirst(RegExp(r'^```(?:json)?\s*'), '');
+          raw = raw.replaceFirst(RegExp(r'\s*```$'), '').trim();
           final dynamic parsedJson = jsonDecode(raw);
           if (parsedJson is Map<String, dynamic>) {
             return ExtractedNotaAlerta.fromJson(parsedJson);

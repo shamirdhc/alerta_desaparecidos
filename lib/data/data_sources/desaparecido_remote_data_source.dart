@@ -10,6 +10,19 @@ import 'package:firebase_storage/firebase_storage.dart';
 import '../../services/gps_location_service.dart';
 import '../../common/constants/peru_locations.dart';
 
+import '../../core/utils/app_logger.dart';
+/// ============================================================================
+/// ☁️ DESAPARECIDO REMOTE DATA SOURCE: NUBE FIRESTORE Y STORAGE
+/// ============================================================================
+/// Gestiona la interacción con la infraestructura de backend en Google Cloud / Firebase:
+/// 1. Colecciones Firestore:
+///    - `desaparecidos`: Casos activos, Alertas AMBER y notas de alerta policial.
+///    - `historial_encontrados`: Personas localizadas y reencuentros familiares.
+/// 2. Firebase Storage: Almacenamiento seguro de afiches policiales y fotografías faciales.
+/// 3. Programación Funcional Robusta: Utiliza el paquete Dartz (`Either<Failure, T>`) para
+///    encapsular errores sin lanzar excepciones no controladas a la capa de presentación.
+/// 4. Optimización de Costos: Mecanismo de enfriamiento de 30 minutos para evitar lecturas
+///    innecesarias y respetar los límites de consumo del plan.
 class DesaparecidoRemoteDataSource {
   final CollectionReference<Map<String, dynamic>> _desaparecidosCollection;
   final CollectionReference<Map<String, dynamic>> _historialEncontradoCollection;
@@ -118,7 +131,7 @@ class DesaparecidoRemoteDataSource {
           }).toList();
         }
       } catch (e) {
-        print('⚠️ Búsqueda por keywords no disponible o falló: $e');
+        AppLogger.warn('DesaparecidoRemoteDataSource', '⚠️ Búsqueda por keywords no disponible o falló: $e');
       }
 
       // 2. Fallback a búsqueda por prefijo si no hubo resultados por keywords
@@ -206,7 +219,7 @@ class DesaparecidoRemoteDataSource {
 
       return Right(searchResults);
     } catch (e) {
-      print('Error en búsqueda inteligente: $e');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Error en búsqueda inteligente: $e');
       return _getDesaparecidosConBusquedaOr(
         searchQuery: searchQuery,
         filter: filter,
@@ -412,13 +425,13 @@ class DesaparecidoRemoteDataSource {
 
       return Right(filtered);
     } on FirebaseException catch (e) {
-      print('Firebase Error en _getDesaparecidosConBusquedaOr: ${e.code} - ${e.message}');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Firebase Error en _getDesaparecidosConBusquedaOr: ${e.code} - ${e.message}');
       if (e.code == 'failed-precondition') {
         return Left(DatabaseFailure('Firestore requiere un índice para esta consulta. Error: ${e.message}'));
       }
       return Left(DatabaseFailure('Error de Firestore: ${e.message ?? e.code}'));
     } catch (e) {
-      print('Error inesperado en _getDesaparecidosConBusquedaOr: $e');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Error inesperado en _getDesaparecidosConBusquedaOr: $e');
       return Left(DatabaseFailure('Error inesperado al obtener datos: ${e.toString()}'));
     }
   }
@@ -636,13 +649,13 @@ class DesaparecidoRemoteDataSource {
 
       return Right(desaparecidosList);
     } on FirebaseException catch (e) {
-      print('Firebase Error en _getDesaparecidosSimple: ${e.code} - ${e.message}');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Firebase Error en _getDesaparecidosSimple: ${e.code} - ${e.message}');
       if (e.code == 'failed-precondition') {
         return Left(DatabaseFailure('Firestore requiere un índice para esta consulta. Error: ${e.message}'));
       }
       return Left(DatabaseFailure('Error de Firestore: ${e.message ?? e.code}'));
     } catch (e) {
-      print('Error inesperado en _getDesaparecidosSimple: $e');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Error inesperado en _getDesaparecidosSimple: $e');
       return Left(DatabaseFailure('Error inesperado al obtener datos: ${e.toString()}'));
     }
   }
@@ -664,8 +677,9 @@ class DesaparecidoRemoteDataSource {
   Future<Either<Failure, void>> reportDesaparecido(Desaparecido desaparecido) async {
     try {
       final Map<String, dynamic> data = desaparecido.toMap();
-      data['fechaReporte'] = DateTime.now();
-      data['fechaActualizacion'] = DateTime.now();
+      data['estado'] ??= 'activo';
+      data['fecha_creacion'] ??= FieldValue.serverTimestamp();
+      data['fecha_actualizacion'] = FieldValue.serverTimestamp();
 
       await _desaparecidosCollection.add(data);
       return const Right(null);
@@ -676,14 +690,26 @@ class DesaparecidoRemoteDataSource {
     }
   }
 
-  Future<Either<Failure, void>> markCaseAsFound(String caseId, String details) async {
+  Future<Either<Failure, void>> _markCaseAsFoundInternal(
+    String caseId, {
+    DateTime? fechaEncontrado,
+    String? details,
+  }) async {
     try {
-      await _desaparecidosCollection.doc(caseId).update({
+      final Map<String, dynamic> updateData = {
         'estado': 'encontrado',
-        'fechaEncontrado': DateTime.now(),
-        'encontradoDetalles': details.toUpperCase(),
-        'fechaActualizacion': DateTime.now(),
-      });
+        'fecha_encontrado': fechaEncontrado != null
+            ? Timestamp.fromDate(fechaEncontrado)
+            : FieldValue.serverTimestamp(),
+        'fecha_actualizacion': FieldValue.serverTimestamp(),
+      };
+
+      final cleanDetails = details?.trim();
+      if (cleanDetails != null && cleanDetails.isNotEmpty) {
+        updateData['encontrado_detalles'] = cleanDetails.toUpperCase();
+      }
+
+      await _desaparecidosCollection.doc(caseId).update(updateData);
       return const Right(null);
     } on FirebaseException catch (e) {
       return Left(DatabaseFailure(e.message ?? 'Error desconocido al marcar como encontrado.'));
@@ -691,31 +717,20 @@ class DesaparecidoRemoteDataSource {
       return Left(DatabaseFailure(e.toString()));
     }
   }
+
+  Future<Either<Failure, void>> markCaseAsFound(String caseId, String details) =>
+      _markCaseAsFoundInternal(caseId, details: details);
 
   Future<Either<Failure, void>> marcarComoEncontrado(
     String desaparecidoId, {
     DateTime? fechaEncontrado,
     String? encontradoDetalles,
-  }) async {
-    try {
-      final Map<String, dynamic> updateData = {
-        'estado': 'encontrado',
-        'fechaEncontrado': fechaEncontrado ?? DateTime.now(),
-        'fechaActualizacion': DateTime.now(),
-      };
-
-      if (encontradoDetalles != null) {
-        updateData['encontradoDetalles'] = encontradoDetalles.toUpperCase();
-      }
-
-      await _desaparecidosCollection.doc(desaparecidoId).update(updateData);
-      return const Right(null);
-    } on FirebaseException catch (e) {
-      return Left(DatabaseFailure(e.message ?? 'Error desconocido al marcar como encontrado.'));
-    } catch (e) {
-      return Left(DatabaseFailure(e.toString()));
-    }
-  }
+  }) =>
+      _markCaseAsFoundInternal(
+        desaparecidoId,
+        fechaEncontrado: fechaEncontrado,
+        details: encontradoDetalles,
+      );
 
   Future<Either<Failure, int>> getTotalCount({
     required MissingFilter filter,
@@ -791,7 +806,7 @@ class DesaparecidoRemoteDataSource {
         }
       }
     } catch (e) {
-      print('Error en getTotalCount: $e');
+      AppLogger.error('DesaparecidoRemoteDataSource', 'Error en getTotalCount: $e');
       return Left(DatabaseFailure('Error al obtener total de registros: ${e.toString()}'));
     }
   }
@@ -867,6 +882,38 @@ class DesaparecidoRemoteDataSource {
     }
   }
 
+  Future<List<Desaparecido>> _fetchPaginatedCasesByEstado(
+    String estado, {
+    int pageSize = 300,
+    int maxPages = 5,
+  }) async {
+    final List<Desaparecido> collected = [];
+    DocumentSnapshot<Map<String, dynamic>>? lastDoc;
+
+    for (int page = 0; page < maxPages; page++) {
+      Query<Map<String, dynamic>> query = _desaparecidosCollection
+          .where('estado', isEqualTo: estado)
+          .orderBy(FieldPath.documentId)
+          .limit(pageSize);
+
+      if (lastDoc != null) {
+        query = query.startAfterDocument(lastDoc);
+      }
+
+      final snapshot = await query.get();
+      if (snapshot.docs.isEmpty) break;
+
+      for (final doc in snapshot.docs) {
+        collected.add(Desaparecido.fromMap(doc.data(), doc.id));
+      }
+
+      if (snapshot.docs.length < pageSize) break;
+      lastDoc = snapshot.docs.last;
+    }
+
+    return collected;
+  }
+
   Future<Either<Failure, List<Desaparecido>>> getCasesForSync({DateTime? modifiedSince}) async {
     try {
       final List<Desaparecido> allCases = [];
@@ -874,27 +921,15 @@ class DesaparecidoRemoteDataSource {
       if (modifiedSince != null) {
         final querySnapshot = await _desaparecidosCollection
             .where('fecha_actualizacion', isGreaterThan: Timestamp.fromDate(modifiedSince))
+            .limit(500)
             .get();
 
         for (final doc in querySnapshot.docs) {
           allCases.add(Desaparecido.fromMap(doc.data(), doc.id));
         }
       } else {
-        final activeSnapshot = await _desaparecidosCollection
-            .where('estado', isEqualTo: 'activo')
-            .get();
-
-        for (final doc in activeSnapshot.docs) {
-          allCases.add(Desaparecido.fromMap(doc.data(), doc.id));
-        }
-
-        final foundSnapshot = await _desaparecidosCollection
-            .where('estado', isEqualTo: 'encontrado')
-            .get();
-
-        for (final doc in foundSnapshot.docs) {
-          allCases.add(Desaparecido.fromMap(doc.data(), doc.id));
-        }
+        allCases.addAll(await _fetchPaginatedCasesByEstado('activo', pageSize: 300, maxPages: 6));
+        allCases.addAll(await _fetchPaginatedCasesByEstado('encontrado', pageSize: 300, maxPages: 2));
       }
 
       return Right(allCases);

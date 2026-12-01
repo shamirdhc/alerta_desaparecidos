@@ -1,6 +1,10 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../../../common/styles/app_colors.dart';
+import '../../../common/styles/app_theme.dart';
+import '../../../common/styles/app_tokens.dart';
+import '../../../core/performance/adaptive_performance_service.dart';
+import '../../common_widgets/glass_container.dart';
 
 /// Diálogo y widget de carga institucional con el logo circular de la Policía y Alerta Desaparecidos
 class BrandedLoadingWidget extends StatefulWidget {
@@ -30,7 +34,12 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
     _animController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+    if (AdaptivePerformanceService.currentConfig.enableAmbientAnimations) {
+      _animController.repeat(reverse: true);
+    } else {
+      _animController.value = 0.5;
+    }
 
     _scaleAnimation = Tween<double>(begin: 0.95, end: 1.05).animate(
       CurvedAnimation(parent: _animController, curve: Curves.easeInOut),
@@ -49,6 +58,7 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AnimatedBuilder(
@@ -58,11 +68,9 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Contenedor del logo con halo de luz y anillo giratorio
             Stack(
               alignment: Alignment.center,
               children: [
-                // Resplandor pulsante cálido y visible
                 Container(
                   width: widget.size * 1.55,
                   height: widget.size * 1.55,
@@ -70,31 +78,27 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0284C7).withValues(alpha: _glowAnimation.value * 0.45),
-                        blurRadius: 30,
-                        spreadRadius: 4,
+                        color: sem.brandNavy.withValues(alpha: _glowAnimation.value * 0.25),
+                        blurRadius: 28,
+                        spreadRadius: 2,
                       ),
                       BoxShadow(
-                        color: const Color(0xFF10B981).withValues(alpha: _glowAnimation.value * 0.3),
-                        blurRadius: 38,
+                        color: sem.goldAccent.withValues(alpha: _glowAnimation.value * 0.28),
+                        blurRadius: 34,
                         spreadRadius: 2,
                       ),
                     ],
                   ),
                 ),
-
-                // Anillo de progreso exterior
                 SizedBox(
                   width: widget.size + 26,
                   height: widget.size + 26,
-                  child: const CircularProgressIndicator(
-                    strokeWidth: 2.8,
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                    backgroundColor: Colors.black12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.6,
+                    valueColor: AlwaysStoppedAnimation<Color>(sem.goldAccent),
+                    backgroundColor: sem.borderHairline,
                   ),
                 ),
-
-                // Logo circular con respiración
                 Transform.scale(
                   scale: _scaleAnimation.value,
                   child: Container(
@@ -102,25 +106,22 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
                     height: widget.size,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      border: Border.all(color: const Color(0xFF38BDF8), width: 2.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      color: sem.brandNavy,
+                      border: Border.all(
+                        color: sem.goldAccent,
+                        width: 2.0,
+                      ),
+                      boxShadow: AppShadows.elevated(isDark: isDark),
                     ),
-                    padding: const EdgeInsets.all(5),
                     child: ClipOval(
                       child: Image.asset(
                         'assets/icons/icon_police.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => Icon(
                           Icons.shield_rounded,
-                          color: Color(0xFF0284C7),
-                          size: 34,
+                          color: sem.goldAccent,
+                          size: 32,
                         ),
                       ),
                     ),
@@ -128,30 +129,29 @@ class _BrandedLoadingWidgetState extends State<BrandedLoadingWidget> with Single
                 ),
               ],
             ),
-
             if (widget.message != null && widget.message!.isNotEmpty) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.lg),
               Text(
                 widget.message!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  letterSpacing: 0.2,
+                  color: sem.textPrimary,
+                  letterSpacing: 0.1,
                 ),
               ),
             ],
-
             if (widget.submessage != null && widget.submessage!.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.xs),
               Text(
                 widget.submessage!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                  color: sem.textSecondary,
                   height: 1.35,
                 ),
               ),
@@ -189,21 +189,22 @@ class BrandedLoadingOverlay {
       _messageNotifier.value = message;
       _submessageNotifier.value = submessage;
 
+      final sem = context.semantic;
       final isDark = Theme.of(context).brightness == Brightness.dark;
 
       _currentEntry = OverlayEntry(
         builder: (ctx) => Stack(
           children: [
-            // Fondo con desenfoque de cristal (BackdropFilter)
             Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: AdaptiveBackdropFilter(
+                sigmaX: 6,
+                sigmaY: 6,
+                lowTierFallbackColor: AppColors.primaryDark.withValues(alpha: 0.78),
                 child: Container(
-                  color: Colors.black.withValues(alpha: 0.52),
+                  color: AppColors.primaryDark.withValues(alpha: 0.62),
                 ),
               ),
             ),
-            // Contenedor de carga centrado
             Center(
               child: Material(
                 color: Colors.transparent,
@@ -212,28 +213,13 @@ class BrandedLoadingOverlay {
                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
                   constraints: const BoxConstraints(maxWidth: 380),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E293B).withValues(alpha: 0.96)
-                        : Colors.white.withValues(alpha: 0.98),
-                    borderRadius: BorderRadius.circular(24),
+                    color: sem.surfaceCard.withValues(alpha: 0.98),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.2),
-                      width: 1.5,
+                      color: sem.goldAccent.withValues(alpha: 0.35),
+                      width: AppBorders.hairline + 0.3,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 30,
-                        offset: const Offset(0, 12),
-                      ),
-                      BoxShadow(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                        blurRadius: 20,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    boxShadow: AppShadows.elevated(isDark: isDark),
                   ),
                   child: AnimatedBuilder(
                     animation: Listenable.merge([_messageNotifier, _submessageNotifier]),

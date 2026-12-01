@@ -1,10 +1,12 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../common/assets/app_assets.dart';
+import '../../../common/styles/styles.dart';
+import '../../../core/performance/adaptive_performance_service.dart';
+import '../../common_widgets/glass_container.dart';
 
 /// 🌟 DOMINA TU APP: GUÍA INTERACTIVA CIUDADANA Y FAMILIAR
 /// Rediseñado con estética luminosa, cálida y amigable para todo público (familias, adultos mayores, jóvenes).
@@ -76,28 +78,28 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
 
   double get _porcentajeProgreso => (_pilaresCompletadosCount / 3.0).clamp(0.0, 1.0);
 
-  // Paleta dinámica amigable según el pilar seleccionado
+  // Paleta dinámica ejecutiva SINTRAP según el pilar seleccionado
   Color get _currentAccentColor {
     switch (_selectedPillar) {
       case 0:
-        return const Color(0xFF0284C7); // Sky Blue amigable
+        return AppColors.actionBlue;
       case 1:
-        return const Color(0xFF4F46E5); // Indigo policial amigable
+        return AppColors.kpiSlateNavy;
       case 2:
       default:
-        return const Color(0xFF059669); // Esmeralda / Menta familiar
+        return AppColors.successColor;
     }
   }
 
-  Color get _currentLightColor {
+  Color _currentLightColor(AppSemanticTheme sem, bool isDark) {
     switch (_selectedPillar) {
       case 0:
-        return const Color(0xFFF0F9FF);
+        return sem.actionSoftBg;
       case 1:
-        return const Color(0xFFEEF2FF);
+        return sem.execNoteBg;
       case 2:
       default:
-        return const Color(0xFFECFDF5);
+        return AppColors.successColor.withValues(alpha: isDark ? 0.14 : 0.08);
     }
   }
 
@@ -127,211 +129,156 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
     String titulo = '';
     String sub = '';
     IconData icon = Icons.verified_rounded;
-    Color accentColor = const Color(0xFF0284C7);
+    Color accentColor = AppColors.actionBlue;
 
     if (pilar == 0) {
       titulo = '¡Ojo de Halcón Activado!';
       sub = 'Ahora sabes cómo identificar alertas de personas desaparecidas y enviar pistas seguras para ayudar en su búsqueda sin revelar tu identidad.';
       icon = Icons.search_rounded;
-      accentColor = const Color(0xFF0284C7);
+      accentColor = AppColors.actionBlue;
     } else if (pilar == 1) {
       titulo = '¡Escudo Cívico 360°!';
       sub = 'Conoces cómo ubicar la comisaría más cercana por GPS y usar las líneas gratuitas de auxilio 105, 114 y 100 incluso sin saldo ni internet.';
       icon = Icons.local_police_rounded;
-      accentColor = const Color(0xFF4F46E5);
+      accentColor = AppColors.kpiSlateNavy;
     } else {
       titulo = '¡Guardián Familiar de Oro!';
       sub = 'Has dominado el Carnet Preventivo QR y el Afiche Express de Búsqueda para proteger a tus hijos, abuelitos y seres queridos.';
       icon = Icons.family_restroom_rounded;
-      accentColor = const Color(0xFF059669);
+      accentColor = AppColors.successColor;
     }
 
     showDialog(
       context: context,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: AlertDialog(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: accentColor.withValues(alpha: 0.4), width: 2),
-          ),
-          title: Column(
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accentColor.withValues(alpha: 0.12),
-                  border: Border.all(color: accentColor, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.2),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Icon(icon, color: accentColor, size: 40),
-              ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
-              const SizedBox(height: 18),
-              Text(
-                titulo,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF0F172A),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 21,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 22),
-                    SizedBox(width: 8),
-                    Text(
-                      '+150 XP GANADOS',
-                      style: TextStyle(
-                        color: Color(0xFFD97706),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                sub,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF334155),
-                  fontSize: 15,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              child: const Text(
-                '¡Continuar Aprendiendo!',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5),
-              ),
+      builder: (ctx) {
+        final sem = ctx.semantic;
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AdaptiveBackdropFilter(
+          sigmaX: 8,
+          sigmaY: 8,
+          child: AlertDialog(
+            backgroundColor: sem.surfaceCard,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.modalRadius,
+              side: BorderSide(color: AppColors.goldSoftBorder, width: 1.5),
             ),
-          ],
-        ),
-      ),
+            title: Column(
+              children: [
+                Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accentColor.withValues(alpha: 0.12),
+                    border: Border.all(color: accentColor, width: 2),
+                    boxShadow: AppShadows.card(isDark: isDark),
+                  ),
+                  child: Icon(icon, color: accentColor, size: 40),
+                ).animate().scale(duration: 400.ms, curve: Curves.easeOutBack),
+                const SizedBox(height: 18),
+                Text(
+                  titulo,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: sem.textPrimary,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 21,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: sem.execNoteBg,
+                    borderRadius: AppRadii.cardRadius,
+                    border: Border.all(color: sem.execNoteBorder, width: 1.2),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.stars_rounded, color: sem.goldAccent, size: 22),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        '+150 XP GANADOS',
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
+                          color: sem.textPrimary,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  sub,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: sem.textSecondary,
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+            actionsAlignment: MainAxisAlignment.center,
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: AppButtonStyles.primaryButtonStyle,
+                child: const Text(
+                  '¡Continuar Aprendiendo!',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC), // Fondo amigable y luminoso
-      body: Stack(
-        children: [
-          // 🌤️ Destellos de Luz y Ambiente Cálido (Amigables, suaves y luminosos)
-          Positioned(
-            top: -60,
-            right: -60,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF38BDF8).withValues(alpha: 0.16),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 300,
-            left: -80,
-            child: Container(
-              width: 340,
-              height: 340,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFFFBBF24).withValues(alpha: 0.14),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 40,
-            right: -60,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF34D399).withValues(alpha: 0.14),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-          // 📜 Contenido Principal Desplazable
-          SafeArea(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+    return Scaffold(
+      backgroundColor: sem.canvasBg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: AppSpacing.md),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildHeaderHero(),
+                  _buildHeaderHero(isDark),
                   const SizedBox(height: 18),
-                  _buildPillarsSelector(),
+                  _buildPillarsSelector(sem, isDark),
                   const SizedBox(height: 22),
-                  _buildContextLifeCard(),
+                  _buildContextLifeCard(sem, isDark),
                   const SizedBox(height: 22),
-                  _buildInteractivePhoneTutorial(),
-                  const SizedBox(height: 24),
-                  _buildDirectActionButton(),
+                  _buildInteractivePhoneTutorial(sem, isDark),
+                  const SizedBox(height: AppSpacing.xl),
+                  _buildDirectActionButton(sem, isDark),
                   const SizedBox(height: 40),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -339,42 +286,26 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // ==========================================
   // 1. HEADER HERO & GAMIFICACIÓN AMIGABLE
   // ==========================================
-  Widget _buildHeaderHero() {
+  Widget _buildHeaderHero(bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0B192C), Color(0xFF1E3E62)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        borderRadius: AppRadii.heroRadius,
+        gradient: AppColors.policeHeroGradient,
         border: Border.all(
-          color: const Color(0xFFF59E0B).withValues(alpha: 0.5),
-          width: 1.6,
+          color: AppColors.goldSoftBorder,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF1E3E62).withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-            blurRadius: 10,
-            spreadRadius: -2,
-          ),
-        ],
+        boxShadow: AppShadows.hero(isDark: isDark),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: AppRadii.heroRadius,
         child: Stack(
           children: [
-            // 🛡️ Marca de agua táctica policial de fondo
             Positioned(
               right: -25,
               bottom: -25,
               child: Opacity(
-                opacity: 0.12,
+                opacity: 0.1,
                 child: Image.asset(
                   AppAssets.iconAppPolice,
                   width: 170,
@@ -384,67 +315,63 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               ),
             ),
 
-            // Contenido Principal
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Fila Superior: Badge Oficial PNP + XP Total
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
-                            width: 1.2,
-                          ),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.verified_user_rounded, color: Color(0xFFF59E0B), size: 14),
-                            SizedBox(width: 5),
-                            Text(
-                              'GUÍA OFICIAL INTERACTIVA',
-                              style: TextStyle(
-                                color: Color(0xFFFCD34D),
-                                fontWeight: FontWeight.w900,
-                                fontSize: 10.5,
-                                letterSpacing: 0.5,
-                              ),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.accentColor.withValues(alpha: 0.18),
+                            borderRadius: AppRadii.pillRadius,
+                            border: Border.all(
+                              color: AppColors.goldSoftBorder,
+                              width: AppBorders.hairline,
                             ),
-                          ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_user_rounded, color: AppColors.goldLight, size: 14),
+                              SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'GUÍA INTERACTIVA DE USO',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.goldLight,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 10.5,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.xs),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 5),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                          ),
-                          borderRadius: BorderRadius.circular(30),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          gradient: AppColors.loginGoldButtonGradient,
+                          borderRadius: AppRadii.pillRadius,
+                          boxShadow: AppShadows.card(isDark: true),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.stars_rounded, color: Colors.white, size: 16),
+                            const Icon(Icons.stars_rounded, color: AppColors.obsidianNavy, size: 16),
                             const SizedBox(width: 5),
                             Text(
                               '$_xpTotal XP',
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.obsidianNavy,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 13,
                               ),
@@ -454,35 +381,26 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
 
-                  // Fila Central: Logo Emblema con brillo + Títulos
                   Row(
                     children: [
                       Container(
-                        width: 54,
-                        height: 54,
+                        width: 56,
+                        height: 56,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.1),
+                          color: AppColors.sidebarTop,
                           border: Border.all(
-                            color: const Color(0xFFF59E0B),
-                            width: 2,
+                            color: AppColors.goldLight,
+                            width: 1.6,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
-                              blurRadius: 12,
-                            ),
-                          ],
                         ),
                         child: ClipOval(
-                          child: Padding(
-                            padding: const EdgeInsets.all(7),
-                            child: Image.asset(
-                              AppAssets.iconAppPolice,
-                              fit: BoxFit.contain,
-                            ),
+                          child: Image.asset(
+                            AppAssets.iconAppPolice,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.high,
                           ),
                         ),
                       ).animate().shimmer(duration: 2.seconds, curve: Curves.easeInOut),
@@ -494,7 +412,8 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                             Text(
                               'Domina tu Aplicación',
                               style: TextStyle(
-                                color: Colors.white,
+                                fontFamily: AppTheme.displayFontFamily,
+                                color: AppColors.surfaceWhite,
                                 fontWeight: FontWeight.w900,
                                 fontSize: 21,
                                 letterSpacing: -0.4,
@@ -504,7 +423,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                             Text(
                               'Aprende a salvar vidas, ubicar auxilio policial y proteger a tu familia en minutos.',
                               style: TextStyle(
-                                color: Color(0xFFCBD5E1),
+                                color: AppColors.sidebarMutedFg,
                                 fontSize: 12.5,
                                 height: 1.35,
                               ),
@@ -516,28 +435,27 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  // Barra de Progreso Moderna
                   Row(
                     children: [
                       Expanded(
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadii.inputRadius,
                           child: LinearPercentIndicator(
                             lineHeight: 8.0,
                             percent: _porcentajeProgreso,
                             padding: EdgeInsets.zero,
-                            backgroundColor: Colors.white.withValues(alpha: 0.15),
-                            progressColor: const Color(0xFF10B981),
+                            backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.15),
+                            progressColor: AppColors.goldLight,
                             animation: true,
                             animationDuration: 600,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.sm),
                       Text(
                         '$_pilaresCompletadosCount de 3 Dominados',
                         style: const TextStyle(
-                          color: Color(0xFFF1F5F9),
+                          color: AppColors.surfaceWhite,
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,
                         ),
@@ -556,16 +474,17 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // ==========================================
   // 2. SELECTOR DE LOS 3 PILARES ESENCIALES
   // ==========================================
-  Widget _buildPillarsSelector() {
+  Widget _buildPillarsSelector(AppSemanticTheme sem, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 10),
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.xxs, bottom: 10),
           child: Text(
             'ELIGE LA HERRAMIENTA QUE QUIERES CONOCER:',
             style: TextStyle(
-              color: Color(0xFF64748B),
+              fontFamily: AppTheme.displayFontFamily,
+              color: sem.eyebrowGold,
               fontWeight: FontWeight.w800,
               fontSize: 12,
               letterSpacing: 0.8,
@@ -576,36 +495,42 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           children: [
             Expanded(
               child: _buildPillarTabButton(
+                sem: sem,
+                isDark: isDark,
                 index: 0,
                 icon: Icons.person_search_rounded,
                 label: 'Búsqueda',
                 sublabel: '& Pistas',
-                accentColor: const Color(0xFF0284C7),
-                lightBgColor: const Color(0xFFF0F9FF),
+                accentColor: sem.actionPrimary,
+                lightBgColor: sem.actionSoftBg,
                 completado: _completadoDesaparecidos,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildPillarTabButton(
+                sem: sem,
+                isDark: isDark,
                 index: 1,
                 icon: Icons.local_police_rounded,
                 label: 'Comisarías',
                 sublabel: '& Radar GPS',
-                accentColor: const Color(0xFF4F46E5),
-                lightBgColor: const Color(0xFFEEF2FF),
+                accentColor: sem.kpiSlateNavy,
+                lightBgColor: sem.execNoteBg,
                 completado: _completadoComisarias,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildPillarTabButton(
+                sem: sem,
+                isDark: isDark,
                 index: 2,
                 icon: Icons.family_restroom_rounded,
                 label: 'Mi Familia',
                 sublabel: 'Carnet & QR',
-                accentColor: const Color(0xFF059669),
-                lightBgColor: const Color(0xFFECFDF5),
+                accentColor: sem.foundEmerald,
+                lightBgColor: sem.foundEmerald.withValues(alpha: isDark ? 0.14 : 0.08),
                 completado: _completadoFamilia,
               ),
             ),
@@ -616,6 +541,8 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   }
 
   Widget _buildPillarTabButton({
+    required AppSemanticTheme sem,
+    required bool isDark,
     required int index,
     required IconData icon,
     required String label,
@@ -631,28 +558,20 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         HapticFeedback.lightImpact();
         setState(() {
           _selectedPillar = index;
-          _currentStep = 0; // Reiniciar al paso 1 al cambiar de función
+          _currentStep = 0;
         });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        duration: AppDurations.normal,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: AppSpacing.xs),
         decoration: BoxDecoration(
-          color: isSelected ? lightBgColor : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: isSelected ? lightBgColor : sem.surfaceCard,
+          borderRadius: AppRadii.heroRadius,
           border: Border.all(
-            color: isSelected ? accentColor : const Color(0xFFE2E8F0),
-            width: isSelected ? 2.0 : 1.2,
+            color: isSelected ? accentColor : sem.borderHairline,
+            width: isSelected ? 1.8 : AppBorders.hairline,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected
-                  ? accentColor.withValues(alpha: 0.15)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.03),
-              blurRadius: isSelected ? 12 : 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: isDark),
         ),
         child: Column(
           children: [
@@ -661,7 +580,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               children: [
                 Icon(
                   icon,
-                  color: isSelected ? accentColor : const Color(0xFF64748B),
+                  color: isSelected ? accentColor : sem.textMuted,
                   size: 28,
                 ),
                 if (completado)
@@ -670,23 +589,24 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                     top: -6,
                     child: Container(
                       padding: const EdgeInsets.all(2.5),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF10B981),
+                      decoration: BoxDecoration(
+                        color: sem.foundEmerald,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.check, size: 10, color: Colors.white),
+                      child: const Icon(Icons.check, size: 10, color: AppColors.surfaceWhite),
                     ),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               label,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF334155),
+                fontFamily: AppTheme.displayFontFamily,
+                color: sem.textPrimary,
                 fontWeight: FontWeight.w800,
                 fontSize: 13.5,
               ),
@@ -697,7 +617,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: isSelected ? accentColor : const Color(0xFF94A3B8),
+                color: isSelected ? accentColor : sem.textMuted,
                 fontWeight: FontWeight.w700,
                 fontSize: 11.5,
               ),
@@ -711,12 +631,12 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // ==========================================
   // 3. TARJETA DE CONTEXTO DE VIDA (¿POR QUÉ Y CUÁNDO?)
   // ==========================================
-  Widget _buildContextLifeCard() {
+  Widget _buildContextLifeCard(AppSemanticTheme sem, bool isDark) {
     String tituloContexto = '';
     String subtextoContexto = '';
     List<Map<String, String>> situaciones = [];
     Color accentColor = _currentAccentColor;
-    Color lightBg = _currentLightColor;
+    Color lightBg = _currentLightColor(sem, isDark);
     IconData iconHeader = Icons.lightbulb_rounded;
 
     if (_selectedPillar == 0) {
@@ -729,7 +649,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           'emoji': '🚨',
           'titulo': 'Cuando un ser querido no regresa a casa',
           'desc':
-              'No tienes que esperar 24 horas (eso es un mito). Conoce las alertas activadas de inmediato y difunde la ficha oficial con foto nítida en redes y grupos de WhatsApp.',
+              'No tienes que esperar 24 horas (eso es un mito). Conoce las alertas activadas de inmediato y difunde la ficha de búsqueda con foto nítida en redes y grupos de WhatsApp.',
         },
         {
           'emoji': '👁️',
@@ -779,7 +699,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           'emoji': '⚡',
           'titulo': 'Los primeros 10 minutos críticos si se extravía',
           'desc':
-              'En lugar de buscar fotos viejas en tu galería, generas el Carnet Oficial con Código QR y el Afiche de Búsqueda Express en 5 segundos para entregárselo a la patrulla.',
+              'En lugar de buscar fotos viejas en tu galería, generas el Carnet SOS con Código QR y el Afiche de Búsqueda Express en 5 segundos para compartirlo de inmediato.',
         },
       ];
     }
@@ -792,20 +712,19 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
     }
 
     return _FriendlyCard(
-      padding: const EdgeInsets.all(20),
-      borderRadius: 24,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      borderRadius: AppRadii.modal,
       borderColor: accentColor.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 🖼️ Banner visual temático ilustrativo
           Container(
             height: 110,
             width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 16),
+            margin: const EdgeInsets.only(bottom: AppSpacing.md),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: accentColor.withValues(alpha: 0.3), width: 1.2),
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: sem.borderHairline, width: AppBorders.hairline),
               image: DecorationImage(
                 image: AssetImage(visualAssetPath),
                 fit: BoxFit.cover,
@@ -813,32 +732,33 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
             ),
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
+                borderRadius: AppRadii.heroRadius,
                 gradient: LinearGradient(
                   colors: [
-                    Colors.black.withValues(alpha: 0.70),
-                    Colors.black.withValues(alpha: 0.15),
+                    AppColors.obsidianNavy.withValues(alpha: 0.78),
+                    AppColors.obsidianNavy.withValues(alpha: 0.15),
                   ],
                   begin: Alignment.bottomLeft,
                   end: Alignment.topRight,
                 ),
               ),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               alignment: Alignment.bottomLeft,
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
                     decoration: BoxDecoration(
-                      color: accentColor,
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.sidebarTop,
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: AppColors.goldSoftBorder),
                     ),
                     child: Text(
                       _selectedPillar == 0
                           ? 'MÓDULO DE BÚSQUEDA'
                           : (_selectedPillar == 1 ? 'RADAR Y AUXILIO GPS' : 'KIT FAMILIAR SEGURO'),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.goldLight,
                         fontWeight: FontWeight.w900,
                         fontSize: 10.5,
                         letterSpacing: 0.5,
@@ -856,7 +776,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                 decoration: BoxDecoration(
                   color: lightBg,
                   shape: BoxShape.circle,
-                  border: Border.all(color: accentColor.withValues(alpha: 0.5), width: 1.5),
+                  border: Border.all(color: accentColor.withValues(alpha: 0.45), width: 1.5),
                 ),
                 child: Icon(iconHeader, color: accentColor, size: 24),
               ),
@@ -868,7 +788,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                     Text(
                       'PROPÓSITO HUMANO Y FAMILIAR',
                       style: TextStyle(
-                        color: accentColor,
+                        color: sem.eyebrowGold,
                         fontWeight: FontWeight.w900,
                         fontSize: 11.5,
                         letterSpacing: 0.8,
@@ -877,8 +797,9 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                     const SizedBox(height: 2),
                     Text(
                       tituloContexto,
-                      style: const TextStyle(
-                        color: Color(0xFF0F172A),
+                      style: TextStyle(
+                        fontFamily: AppTheme.displayFontFamily,
+                        color: sem.textPrimary,
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
                         height: 1.3,
@@ -892,44 +813,45 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           const SizedBox(height: 14),
           Text(
             subtextoContexto,
-            style: const TextStyle(
-              color: Color(0xFF475569),
+            style: TextStyle(
+              color: sem.textSecondary,
               fontSize: 15,
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           ...situaciones.map(
             (sit) => Container(
-              margin: const EdgeInsets.only(bottom: 12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: sem.surfaceSubtle,
+                borderRadius: AppRadii.heroRadius,
+                border: Border.all(color: sem.borderHairline),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(sit['emoji']!, style: const TextStyle(fontSize: 24)),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           sit['titulo']!,
-                          style: const TextStyle(
-                            color: Color(0xFF0F172A),
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFontFamily,
+                            color: sem.textPrimary,
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xxs),
                         Text(
                           sit['desc']!,
-                          style: const TextStyle(
-                            color: Color(0xFF475569),
+                          style: TextStyle(
+                            color: sem.textSecondary,
                             fontSize: 14,
                             height: 1.4,
                           ),
@@ -949,13 +871,13 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // ==========================================
   // 4. TUTORIAL INTERACTIVO CON SMARTPHONE MOCKUP
   // ==========================================
-  Widget _buildInteractivePhoneTutorial() {
+  Widget _buildInteractivePhoneTutorial(AppSemanticTheme sem, bool isDark) {
     final Color accentColor = _currentAccentColor;
 
     return _FriendlyCard(
-      padding: const EdgeInsets.all(20),
-      borderRadius: 28,
-      borderColor: const Color(0xFFCBD5E1),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      borderRadius: AppRadii.modal,
+      borderColor: sem.borderHairline,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -967,25 +889,26 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   'TUTORIAL PASO A PASO',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: accentColor,
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: sem.eyebrowGold,
                     fontWeight: FontWeight.w900,
                     fontSize: 12.5,
                     letterSpacing: 0.8,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.xs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  color: sem.surfaceSubtle,
+                  borderRadius: AppRadii.pillRadius,
+                  border: Border.all(color: sem.borderHairline),
                 ),
                 child: Text(
                   'Paso ${_currentStep + 1} de 3',
-                  style: const TextStyle(
-                    color: Color(0xFF475569),
+                  style: TextStyle(
+                    color: sem.textSecondary,
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
                   ),
@@ -995,29 +918,28 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Stepper Selector Horizontal
           Row(
             children: [
-              _buildStepIndicatorPill(step: 0, label: _getStepLabel(0)),
-              const SizedBox(width: 8),
-              _buildStepIndicatorPill(step: 1, label: _getStepLabel(1)),
-              const SizedBox(width: 8),
-              _buildStepIndicatorPill(step: 2, label: _getStepLabel(2)),
+              _buildStepIndicatorPill(sem: sem, step: 0, label: _getStepLabel(0)),
+              const SizedBox(width: AppSpacing.xs),
+              _buildStepIndicatorPill(sem: sem, step: 1, label: _getStepLabel(1)),
+              const SizedBox(width: AppSpacing.xs),
+              _buildStepIndicatorPill(sem: sem, step: 2, label: _getStepLabel(2)),
             ],
           ),
           const SizedBox(height: 18),
 
-          // Título y Explicación del Paso Actual
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
+            duration: AppDurations.medium,
             child: Column(
               key: ValueKey('step_header_${_selectedPillar}_$_currentStep'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   _getCurrentStepTitle(),
-                  style: const TextStyle(
-                    color: Color(0xFF0F172A),
+                  style: TextStyle(
+                    fontFamily: AppTheme.displayFontFamily,
+                    color: sem.textPrimary,
                     fontWeight: FontWeight.w900,
                     fontSize: 18.5,
                     letterSpacing: -0.3,
@@ -1026,8 +948,8 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                 const SizedBox(height: 6),
                 Text(
                   _getCurrentStepDescription(),
-                  style: const TextStyle(
-                    color: Color(0xFF334155),
+                  style: TextStyle(
+                    color: sem.textSecondary,
                     fontSize: 14.5,
                     height: 1.45,
                   ),
@@ -1035,15 +957,13 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
 
-          // 📱 SMARTPHONE DEVICE FRAME (Diseño Claro, Moderno y Elegante)
           Center(
-            child: _buildSmartphoneMockup(),
+            child: _buildSmartphoneMockup(sem, isDark),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.lg),
 
-          // Botones de Navegación del Paso (Anterior / Siguiente)
           Row(
             children: [
               if (_currentStep > 0)
@@ -1054,14 +974,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       HapticFeedback.lightImpact();
                       setState(() => _currentStep--);
                     },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF334155),
-                      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
+                    style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
                     child: const FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
@@ -1090,17 +1003,21 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       _marcarPilarCompletado(_selectedPillar);
                     }
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _currentStep == 2
-                        ? const Color(0xFF059669)
-                        : accentColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
+                  style: _currentStep == 2
+                      ? ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.successColor,
+                          foregroundColor: AppColors.surfaceWhite,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.sm),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: AppRadii.heroRadius),
+                        )
+                      : ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: AppColors.surfaceWhite,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.sm),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: AppRadii.heroRadius),
+                        ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
@@ -1134,7 +1051,11 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
     );
   }
 
-  Widget _buildStepIndicatorPill({required int step, required String label}) {
+  Widget _buildStepIndicatorPill({
+    required AppSemanticTheme sem,
+    required int step,
+    required String label,
+  }) {
     final bool isCurrent = _currentStep == step;
     final bool isPassed = _currentStep > step;
     final Color accentColor = _currentAccentColor;
@@ -1146,37 +1067,35 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           setState(() => _currentStep = step);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
+          duration: AppDurations.normal,
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isCurrent
                 ? accentColor.withValues(alpha: 0.12)
                 : (isPassed
-                    ? const Color(0xFFECFDF5)
-                    : const Color(0xFFF1F5F9)),
-            borderRadius: BorderRadius.circular(14),
+                    ? sem.foundEmerald.withValues(alpha: 0.12)
+                    : sem.surfaceSubtle),
+            borderRadius: AppRadii.cardRadius,
             border: Border.all(
               color: isCurrent
                   ? accentColor
-                  : (isPassed
-                      ? const Color(0xFF10B981)
-                      : const Color(0xFFE2E8F0)),
-              width: isCurrent ? 2.0 : 1.0,
+                  : (isPassed ? sem.foundEmerald : sem.borderHairline),
+              width: isCurrent ? 2.0 : AppBorders.hairline,
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (isPassed) ...[
-                const Icon(Icons.check, size: 14, color: Color(0xFF059669)),
-                const SizedBox(width: 4),
+                Icon(Icons.check, size: 14, color: sem.foundEmerald),
+                const SizedBox(width: AppSpacing.xxs),
               ],
               Text(
                 'Paso ${step + 1}',
                 style: TextStyle(
                   color: isCurrent
                       ? accentColor
-                      : (isPassed ? const Color(0xFF059669) : const Color(0xFF64748B)),
+                      : (isPassed ? sem.foundEmerald : sem.textSecondary),
                   fontWeight: FontWeight.w800,
                   fontSize: 13,
                 ),
@@ -1244,50 +1163,39 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
       if (_currentStep == 1) {
         return 'El sistema genera una credencial digital con Código QR de emergencia. Si la persona se extravía, la Policía en la comisaría escanea este QR e inicia la denuncia en 10 segundos.';
       }
-      return 'Si el familiar no aparece, pulsa "Generar Afiche Oficial". Obtendrás el cartel con formato oficial PNP listo para imprimir o enviar por WhatsApp de inmediato.';
+      return 'Si el familiar no aparece, pulsa "Generar Afiche". Obtendrás el cartel de búsqueda en formato A4 listo para imprimir o enviar por WhatsApp de inmediato.';
     }
   }
 
   // ==========================================
-  // 5. VECTOR SMARTPHONE FRAME MOCKUP (Amigable & Luminoso)
+  // 5. VECTOR SMARTPHONE FRAME MOCKUP
   // ==========================================
-  Widget _buildSmartphoneMockup() {
+  Widget _buildSmartphoneMockup(AppSemanticTheme sem, bool isDark) {
     return Container(
       width: 310,
       height: 480,
       decoration: BoxDecoration(
-        color: const Color(0xFFE2E8F0), // Chasis moderno estilo titanio plateado
+        color: isDark ? AppColors.sidebarMid : AppColors.borderSubtle,
         borderRadius: BorderRadius.circular(36),
-        border: Border.all(color: const Color(0xFFCBD5E1), width: 6),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.12),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
-          ),
-          BoxShadow(
-            color: _currentAccentColor.withValues(alpha: 0.12),
-            blurRadius: 36,
-            spreadRadius: -4,
-          ),
-        ],
+        border: Border.all(
+          color: isDark ? AppColors.sidebarBorder : AppColors.borderMedium,
+          width: 6,
+        ),
+        boxShadow: AppShadows.elevated(isDark: isDark),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: Stack(
           children: [
-            // Pantalla interior simulada limpia y clara
             Positioned.fill(
               child: Container(
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.canvasSubtleRefined,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Column(
                   children: [
-                    // Barra de estado simulada (9:41, WiFi, Batería en negro claro)
                     const SizedBox(height: 18),
                     _buildSimulatedStatusBar(),
-                    const SizedBox(height: 12),
-                    // Contenido visual según el pilar y paso
+                    const SizedBox(height: AppSpacing.sm),
                     Expanded(
                       child: _buildSimulatedScreenContent(),
                     ),
@@ -1296,9 +1204,8 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               ),
             ),
 
-            // Isla Dinámica / Notch superior minimalista
             Positioned(
-              top: 8,
+              top: AppSpacing.xs,
               left: 0,
               right: 0,
               child: Center(
@@ -1306,19 +1213,17 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   width: 80,
                   height: 16,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF64748B),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.sidebarTop,
+                    borderRadius: AppRadii.inputRadius,
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        margin: const EdgeInsets.only(right: 8),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF94A3B8),
-                          shape: BoxShape.circle,
+                      Padding(
+                        padding: EdgeInsets.only(right: AppSpacing.xs),
+                        child: CircleAvatar(
+                          radius: 3,
+                          backgroundColor: AppColors.goldLight,
                         ),
                       ),
                     ],
@@ -1327,7 +1232,6 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               ),
             ),
 
-            // Hotspot pulsante interactivo ("Toca Aquí")
             _buildPulsingHotspotOverlay(),
           ],
         ),
@@ -1342,25 +1246,24 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         Text(
           '9:41',
           style: TextStyle(
-            color: Color(0xFF1E293B),
+            color: AppColors.textColorPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 12,
           ),
         ),
         Row(
           children: [
-            Icon(Icons.signal_cellular_alt_rounded, color: Color(0xFF1E293B), size: 13),
-            SizedBox(width: 4),
-            Icon(Icons.wifi_rounded, color: Color(0xFF1E293B), size: 13),
-            SizedBox(width: 4),
-            Icon(Icons.battery_full_rounded, color: Color(0xFF1E293B), size: 15),
+            Icon(Icons.signal_cellular_alt_rounded, color: AppColors.textColorPrimary, size: 13),
+            SizedBox(width: AppSpacing.xxs),
+            Icon(Icons.wifi_rounded, color: AppColors.textColorPrimary, size: 13),
+            SizedBox(width: AppSpacing.xxs),
+            Icon(Icons.battery_full_rounded, color: AppColors.textColorPrimary, size: 15),
           ],
         ),
       ],
     );
   }
 
-  // --- CONTENIDOS ESPECÍFICOS DE CADA PANTALLA SIMULADA ---
   Widget _buildSimulatedScreenContent() {
     if (_selectedPillar == 0) {
       return _buildDesaparecidosSimulatedScreen();
@@ -1374,64 +1277,48 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // A. SIMULACIÓN DE DESAPARECIDOS & PISTAS
   Widget _buildDesaparecidosSimulatedScreen() {
     if (_currentStep == 0) {
-      // Paso 1: Filtros de departamento
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF0284C7), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.1),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: AppColors.actionBlue, width: 1.5),
             ),
             child: const Row(
               children: [
-                Icon(Icons.location_on_rounded, color: Color(0xFF0284C7), size: 16),
+                Icon(Icons.location_on_rounded, color: AppColors.actionBlue, size: 16),
                 SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Apurímac (Abancay)',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Color(0xFF0F172A),
+                      color: AppColors.textColorPrimary,
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
                     ),
                   ),
                 ),
-                SizedBox(width: 4),
-                Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF64748B), size: 18),
+                SizedBox(width: AppSpacing.xxs),
+                Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textColorSecondary, size: 18),
               ],
             ),
           ),
           const SizedBox(height: 10),
-          // Tarjeta de alerta simulada
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AppRadii.inputRadius,
                   child: Image.asset(
                     AppAssets.thumbMenorEdad,
                     width: 50,
@@ -1446,12 +1333,12 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.circle, color: Color(0xFFEF4444), size: 8),
-                          SizedBox(width: 4),
+                          Icon(Icons.circle, color: AppColors.errorColor, size: 8),
+                          SizedBox(width: AppSpacing.xxs),
                           Text(
                             'ALERTA ACTIVA',
                             style: TextStyle(
-                              color: Color(0xFFEF4444),
+                              color: AppColors.errorColor,
                               fontWeight: FontWeight.w900,
                               fontSize: 10,
                             ),
@@ -1462,14 +1349,14 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       Text(
                         'Lucía Quispe M. (15a)',
                         style: TextStyle(
-                          color: Color(0xFF0F172A),
+                          color: AppColors.textColorPrimary,
                           fontWeight: FontWeight.w800,
                           fontSize: 13,
                         ),
                       ),
                       Text(
                         'Vista por última vez: Tamburco',
-                        style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5),
+                        style: TextStyle(color: AppColors.textColorSecondary, fontSize: 10.5),
                       ),
                     ],
                   ),
@@ -1477,18 +1364,18 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs),
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.8),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AppRadii.inputRadius,
                   child: Image.asset(
                     AppAssets.thumbAdultoMayor,
                     width: 50,
@@ -1504,14 +1391,14 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       Text(
                         'Carlos Mendoza (72a)',
                         style: TextStyle(
-                          color: Color(0xFF1E293B),
+                          color: AppColors.textColorPrimary,
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,
                         ),
                       ),
                       Text(
                         'Desorientado / Casaca azul',
-                        style: TextStyle(color: Color(0xFF64748B), fontSize: 10),
+                        style: TextStyle(color: AppColors.textColorSecondary, fontSize: 10),
                       ),
                     ],
                   ),
@@ -1522,42 +1409,42 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else if (_currentStep == 1) {
-      // Paso 2: Ficha HD expandida
       return Column(
         children: [
           Container(
             width: double.infinity,
             height: 140,
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF0284C7), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.actionBlue, width: 1.5),
             ),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Icon(Icons.person, color: Color(0xFF94A3B8), size: 70),
+                const Icon(Icons.person, color: AppColors.textColorMuted, size: 70),
                 Positioned(
-                  bottom: 8,
+                  bottom: AppSpacing.xs,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xxs),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(20),
+                      color: AppColors.sidebarTop,
+                      borderRadius: AppRadii.pillRadius,
+                      border: Border.all(color: AppColors.goldSoftBorder),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.zoom_in, color: Colors.white, size: 14),
-                        SizedBox(width: 4),
-                        Text('Foto Oficial HD', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                        Icon(Icons.zoom_in, color: AppColors.goldLight, size: 14),
+                        SizedBox(width: AppSpacing.xxs),
+                        Text(
+                          'Foto HD',
+                          style: TextStyle(
+                            color: AppColors.surfaceWhite,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1569,21 +1456,26 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F9FF),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFBAE6FD)),
+              color: AppColors.actionSoftBg,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'SEÑAS PARTICULARES:',
-                  style: TextStyle(color: Color(0xFF0284C7), fontWeight: FontWeight.w900, fontSize: 11),
+                  style: TextStyle(color: AppColors.actionBlue, fontWeight: FontWeight.w900, fontSize: 11),
                 ),
-                SizedBox(height: 4),
+                SizedBox(height: AppSpacing.xxs),
                 Text(
                   '• Cicatriz pequeña en la frente derecha\n• Vestía polera roja con capucha y zapatillas blancas\n• Talla aprox. 1.58m',
-                  style: TextStyle(color: Color(0xFF1E293B), fontSize: 11.5, height: 1.35, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    color: AppColors.textColorPrimary,
+                    fontSize: 11.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -1591,25 +1483,24 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else {
-      // Paso 3: Aportar Pista Anónima
       return Column(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFA7F3D0), width: 1.2),
+              color: AppColors.successLight,
+              borderRadius: AppRadii.cardRadius,
+              border: Border.all(color: AppColors.successColor.withValues(alpha: 0.4), width: 1.2),
             ),
             child: const Row(
               children: [
-                Icon(Icons.lock_rounded, color: Color(0xFF059669), size: 20),
-                SizedBox(width: 8),
+                Icon(Icons.lock_rounded, color: AppColors.successColor, size: 20),
+                SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     'Pista 100% Cifrada y Anónima (No pedimos DNI)',
                     style: TextStyle(
-                      color: Color(0xFF065F46),
+                      color: AppColors.textColorPrimary,
                       fontWeight: FontWeight.w800,
                       fontSize: 11,
                     ),
@@ -1621,52 +1512,45 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFCBD5E1)),
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: AppColors.borderInput),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '¿Dónde y cómo la viste?',
-                  style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: AppColors.textColorSecondary, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
                 SizedBox(height: 6),
                 Text(
                   'La vi cerca del mercado central de Abancay en el paradero con polera roja...',
-                  style: TextStyle(color: Color(0xFF1E293B), fontSize: 12),
+                  style: TextStyle(color: AppColors.textColorPrimary, fontSize: 12),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: const Color(0xFF059669),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF059669).withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: AppColors.successColor,
+              borderRadius: AppRadii.tileRadius,
             ),
             child: const FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.send_rounded, color: Colors.white, size: 16),
+                  Icon(Icons.send_rounded, color: AppColors.surfaceWhite, size: 16),
                   SizedBox(width: 6),
                   Text(
                     'Enviar Pista de Ayuda',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                    style: TextStyle(color: AppColors.surfaceWhite, fontWeight: FontWeight.w900, fontSize: 12),
                   ),
                 ],
               ),
@@ -1680,27 +1564,25 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // B. SIMULACIÓN DE COMISARÍAS & GPS 360°
   Widget _buildComisariasSimulatedScreen() {
     if (_currentStep == 0) {
-      // Radar GPS
       return Column(
         children: [
           Container(
             width: double.infinity,
             height: 120,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF2FF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFC7D2FE), width: 1.5),
+              color: AppColors.actionSoftBg,
+              borderRadius: AppRadii.cardRadius,
+              border: Border.all(color: AppColors.borderSubtle, width: 1.5),
             ),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Círculos de radar suaves
                 Container(
                   width: 90,
                   height: 90,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF818CF8).withValues(alpha: 0.35), width: 1.5),
+                    border: Border.all(color: AppColors.kpiSlateNavy.withValues(alpha: 0.35), width: 1.5),
                   ),
                 ),
                 Container(
@@ -1708,27 +1590,21 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   height: 50,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
-                    border: Border.all(color: const Color(0xFF4F46E5), width: 2),
+                    color: AppColors.kpiSlateNavy.withValues(alpha: 0.15),
+                    border: Border.all(color: AppColors.kpiSlateNavy, width: 2),
                   ),
-                  child: const Icon(Icons.my_location_rounded, color: Color(0xFF4F46E5), size: 22),
+                  child: const Icon(Icons.my_location_rounded, color: AppColors.kpiSlateNavy, size: 22),
                 ),
                 Positioned(
                   top: 15,
                   right: 40,
                   child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
+                    padding: const EdgeInsets.all(AppSpacing.xxs),
+                    decoration: const BoxDecoration(
+                      color: AppColors.sidebarTop,
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
-                          blurRadius: 6,
-                        ),
-                      ],
                     ),
-                    child: const Icon(Icons.local_police_rounded, color: Color(0xFF4F46E5), size: 18),
+                    child: const Icon(Icons.local_police_rounded, color: AppColors.goldLight, size: 18),
                   ),
                 ),
               ],
@@ -1738,32 +1614,25 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFC7D2FE)),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.cardRadius,
+              border: Border.all(color: AppColors.borderSubtle),
             ),
             child: const Row(
               children: [
-                Icon(Icons.shield_rounded, color: Color(0xFF4F46E5), size: 24),
-                SizedBox(width: 8),
+                Icon(Icons.shield_rounded, color: AppColors.kpiSlateNavy, size: 24),
+                SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Comisaría PNP Bellavista',
-                        style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 13),
+                        style: TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w800, fontSize: 13),
                       ),
                       Text(
                         'A solo 350 metros • Abierto 24h',
-                        style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w700, fontSize: 11),
+                        style: TextStyle(color: AppColors.successColor, fontWeight: FontWeight.w700, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1774,71 +1643,78 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else if (_currentStep == 1) {
-      // Ficha de guardia
       return Column(
         children: [
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFC7D2FE), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.borderSubtle, width: 1.5),
             ),
             child: Column(
               children: [
                 const Row(
                   children: [
-                    Icon(Icons.badge_rounded, color: Color(0xFF4F46E5), size: 28),
+                    Icon(Icons.badge_rounded, color: AppColors.kpiSlateNavy, size: 28),
                     SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Comisaría Sectorial', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w800, fontSize: 14)),
-                          Text('Guardia y Patrullero de Turno', style: TextStyle(color: Color(0xFF64748B), fontSize: 11)),
+                          Text(
+                            'Comisaría Sectorial',
+                            style: TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w800, fontSize: 14),
+                          ),
+                          Text(
+                            'Guardia y Patrullero de Turno',
+                            style: TextStyle(color: AppColors.textColorSecondary, fontSize: 11),
+                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEEF2FF),
-                    borderRadius: BorderRadius.circular(10),
+                    color: AppColors.actionSoftBg,
+                    borderRadius: AppRadii.inputRadius,
                   ),
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Teléfono de Guardia:', style: TextStyle(color: Color(0xFF475569), fontSize: 11, fontWeight: FontWeight.w600)),
-                      Text('(083) 321-222', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.w900, fontSize: 13)),
+                      Text(
+                        'Teléfono de Guardia:',
+                        style: TextStyle(color: AppColors.textColorSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '(083) 321-222',
+                        style: TextStyle(color: AppColors.kpiSlateNavy, fontWeight: FontWeight.w900, fontSize: 13),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.sm),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.xs),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.primaryColor,
+                    borderRadius: AppRadii.tileRadius,
                   ),
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.phone_in_talk_rounded, color: Colors.white, size: 16),
+                        Icon(Icons.phone_in_talk_rounded, color: AppColors.surfaceWhite, size: 16),
                         SizedBox(width: 6),
-                        Text('Llamar a la Guardia Ahora', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                        Text(
+                          'Llamar a la Guardia Ahora',
+                          style: TextStyle(color: AppColors.surfaceWhite, fontWeight: FontWeight.w900, fontSize: 12),
+                        ),
                       ],
                     ),
                   ),
@@ -1849,35 +1725,34 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else {
-      // Líneas gratuitas
       return Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+              color: AppColors.emergencyLight,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: AppColors.errorColor.withValues(alpha: 0.35), width: 1.2),
             ),
             child: const Row(
               children: [
-                Icon(Icons.sim_card_alert_rounded, color: Color(0xFFDC2626), size: 18),
-                SizedBox(width: 8),
+                Icon(Icons.sim_card_alert_rounded, color: AppColors.errorColor, size: 18),
+                SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     'FUNCIONAN SIN SALDO NI INTERNET',
-                    style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w900, fontSize: 10.5),
+                    style: TextStyle(color: AppColors.errorColor, fontWeight: FontWeight.w900, fontSize: 10.5),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          _buildQuickCallItem(number: '105', title: 'Central 105 Emergencias', color: const Color(0xFFDC2626)),
+          const SizedBox(height: AppSpacing.xs),
+          _buildQuickCallItem(number: '105', title: 'Central 105 Emergencias', color: AppColors.errorColor),
           const SizedBox(height: 6),
-          _buildQuickCallItem(number: '114', title: 'Línea 114 Desaparecidos', color: const Color(0xFF0284C7)),
+          _buildQuickCallItem(number: '114', title: 'Línea 114 Desaparecidos', color: AppColors.actionBlue),
           const SizedBox(height: 6),
-          _buildQuickCallItem(number: '100', title: 'Centro Emergencia Mujer (CEM)', color: const Color(0xFFDB2777)),
+          _buildQuickCallItem(number: '100', title: 'Centro Emergencia Mujer (CEM)', color: AppColors.kpiMutedPurple),
         ],
       );
     }
@@ -1885,26 +1760,19 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
 
   Widget _buildQuickCallItem({required String number, required String title, required Color color}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.surfaceWhite,
+        borderRadius: AppRadii.tileRadius,
         border: Border.all(color: color.withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xxs),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppRadii.badgeRadius,
             ),
             child: Text(
               number,
@@ -1915,7 +1783,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w700, fontSize: 11.5),
+              style: const TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w700, fontSize: 11.5),
             ),
           ),
           Icon(Icons.phone_forwarded_rounded, color: color, size: 16),
@@ -1927,27 +1795,19 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // C. SIMULACIÓN DE FAMILIA SEGURA (CARNET Y AFICHE)
   Widget _buildFamiliaSimulatedScreen() {
     if (_currentStep == 0) {
-      // Registro preventivo
       return Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFA7F3D0), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF059669).withValues(alpha: 0.06),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.successColor.withValues(alpha: 0.45), width: 1.5),
             ),
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadii.tileRadius,
                   child: Image.asset(
                     AppAssets.thumbMenorEdad,
                     width: 56,
@@ -1955,15 +1815,24 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                     fit: BoxFit.cover,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.sm),
                 const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Mateo (Hijo menor, 8a)', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w900, fontSize: 13.5)),
+                      Text(
+                        'Mateo (Hijo menor, 8a)',
+                        style: TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w900, fontSize: 13.5),
+                      ),
                       SizedBox(height: 2),
-                      Text('Sangre: O+ • Talla: 1.25m', style: TextStyle(color: Color(0xFF475569), fontSize: 11)),
-                      Text('Lunar pequeño en cuello', style: TextStyle(color: Color(0xFF059669), fontSize: 11, fontWeight: FontWeight.w800)),
+                      Text(
+                        'Sangre: O+ • Talla: 1.25m',
+                        style: TextStyle(color: AppColors.textColorSecondary, fontSize: 11),
+                      ),
+                      Text(
+                        'Lunar pequeño en cuello',
+                        style: TextStyle(color: AppColors.successColor, fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
                     ],
                   ),
                 ),
@@ -1974,18 +1843,18 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFA7F3D0)),
+              color: AppColors.successLight,
+              borderRadius: AppRadii.tileRadius,
+              border: Border.all(color: AppColors.successColor.withValues(alpha: 0.4)),
             ),
             child: const Row(
               children: [
-                Icon(Icons.offline_pin_rounded, color: Color(0xFF059669), size: 18),
-                SizedBox(width: 8),
+                Icon(Icons.offline_pin_rounded, color: AppColors.successColor, size: 18),
+                SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Text(
                     'Guardado seguro en tu celular (100% privado y sin internet)',
-                    style: TextStyle(color: Color(0xFF065F46), fontSize: 11, fontWeight: FontWeight.w600),
+                    style: TextStyle(color: AppColors.textColorPrimary, fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1994,34 +1863,25 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else if (_currentStep == 1) {
-      // Carnet con QR
       return Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFF0FDF4), Colors.white],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF059669), width: 1.8),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF059669).withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              color: AppColors.surfaceWhite,
+              borderRadius: AppRadii.heroRadius,
+              border: Border.all(color: AppColors.successColor, width: 1.8),
             ),
             child: Column(
               children: [
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('CARNET FAMILIA SEGURA', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w900, fontSize: 11)),
-                    Icon(Icons.verified_user_rounded, color: Color(0xFF059669), size: 16),
+                    Text(
+                      'CARNET FAMILIA SEGURA',
+                      style: TextStyle(color: AppColors.successColor, fontWeight: FontWeight.w900, fontSize: 11),
+                    ),
+                    Icon(Icons.verified_user_rounded, color: AppColors.successColor, size: 16),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -2032,20 +1892,29 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       height: 70,
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        color: AppColors.surfaceWhite,
+                        borderRadius: AppRadii.inputRadius,
+                        border: Border.all(color: AppColors.borderSubtle),
                       ),
-                      child: const Icon(Icons.qr_code_2_rounded, color: Colors.black, size: 58),
+                      child: const Icon(Icons.qr_code_2_rounded, color: AppColors.obsidianNavy, size: 58),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.sm),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('MATEO QUISPE', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w900, fontSize: 13)),
-                          Text('Código de Emergencia:', style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
-                          Text('AUTORIDAD O FAMILIA ESCANEA AQUÍ', style: TextStyle(color: Color(0xFF059669), fontWeight: FontWeight.w900, fontSize: 10.5)),
+                          Text(
+                            'MATEO QUISPE',
+                            style: TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w900, fontSize: 13),
+                          ),
+                          Text(
+                            'Código de Emergencia:',
+                            style: TextStyle(color: AppColors.textColorSecondary, fontSize: 10),
+                          ),
+                          Text(
+                            'AUTORIDAD O FAMILIA ESCANEA AQUÍ',
+                            style: TextStyle(color: AppColors.successColor, fontWeight: FontWeight.w900, fontSize: 10.5),
+                          ),
                         ],
                       ),
                     ),
@@ -2057,21 +1926,20 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
         ],
       );
     } else {
-      // Afiche Express
       return Column(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEF3C7),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+              color: AppColors.warningLight,
+              borderRadius: AppRadii.cardRadius,
+              border: Border.all(color: AppColors.goldSoftBorder, width: 1.5),
             ),
             child: Column(
               children: [
                 const Text(
                   '¡SE BUSCA! ALERTA INMEDIATA',
-                  style: TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.w900, fontSize: 11.5),
+                  style: TextStyle(color: AppColors.warningColor, fontWeight: FontWeight.w900, fontSize: 11.5),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -2080,18 +1948,24 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       width: 50,
                       height: 55,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppColors.surfaceWhite,
+                        borderRadius: AppRadii.badgeRadius,
                       ),
-                      child: const Icon(Icons.face_rounded, color: Color(0xFF64748B), size: 36),
+                      child: const Icon(Icons.face_rounded, color: AppColors.textColorMuted, size: 36),
                     ),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('MATEO (8 AÑOS)', style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.w900, fontSize: 12)),
-                          Text('Llamar urgente al 114 o a su familia', style: TextStyle(color: Color(0xFF334155), fontSize: 10, fontWeight: FontWeight.w600)),
+                          Text(
+                            'MATEO (8 AÑOS)',
+                            style: TextStyle(color: AppColors.textColorPrimary, fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
+                          Text(
+                            'Llamar urgente al 114 o a su familia',
+                            style: TextStyle(color: AppColors.textColorSecondary, fontSize: 10, fontWeight: FontWeight.w600),
+                          ),
                         ],
                       ),
                     ),
@@ -2103,26 +1977,22 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           const SizedBox(height: 10),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: AppSpacing.xs),
             decoration: BoxDecoration(
-              color: const Color(0xFF059669),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF059669).withValues(alpha: 0.2),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.successColor,
+              borderRadius: AppRadii.tileRadius,
             ),
             child: const FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.share_rounded, color: Colors.white, size: 16),
+                  Icon(Icons.share_rounded, color: AppColors.surfaceWhite, size: 16),
                   SizedBox(width: 6),
-                  Text('Compartir en WhatsApp (5 seg)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  Text(
+                    'Compartir en WhatsApp (5 seg)',
+                    style: TextStyle(color: AppColors.surfaceWhite, fontWeight: FontWeight.w900, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -2191,44 +2061,43 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFFD97706),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white, width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.4),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: AppColors.sidebarTop,
+              borderRadius: AppRadii.pillRadius,
+              border: Border.all(color: AppColors.goldLight, width: 1.5),
+              boxShadow: AppShadows.card(isDark: true),
             ),
             child: Text(
               mensaje,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.goldLight,
                 fontWeight: FontWeight.w900,
                 fontSize: 11,
               ),
             ),
           ),
-          const SizedBox(height: 4),
-          // Anillo concéntrico pulsante cálido y visible
+          const SizedBox(height: AppSpacing.xxs),
           Container(
             width: 28,
             height: 28,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-              border: Border.all(color: const Color(0xFFD97706), width: 2.5),
+              color: AppColors.accentColor.withValues(alpha: 0.35),
+              border: Border.all(color: AppColors.goldBrass, width: 2.5),
             ),
             child: const Center(
               child: CircleAvatar(
                 radius: 4,
-                backgroundColor: Color(0xFFD97706),
+                backgroundColor: AppColors.goldBrass,
               ),
             ),
           )
-              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .animate(
+                onPlay: (c) {
+                  if (context.perf.enableAmbientAnimations) {
+                    c.repeat(reverse: true);
+                  }
+                },
+              )
               .scale(
                 begin: const Offset(0.85, 0.85),
                 end: const Offset(1.25, 1.25),
@@ -2243,64 +2112,50 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   // ==========================================
   // 6. BOTÓN DE ACCIÓN DIRECTA (PROBAR EN LA APP)
   // ==========================================
-  Widget _buildDirectActionButton() {
+  Widget _buildDirectActionButton(AppSemanticTheme sem, bool isDark) {
     String tituloBoton = '';
     String subBoton = '';
     Color colorGradiente = _currentAccentColor;
-    Color lightBg = _currentLightColor;
     int targetModuleIndex = 1;
 
     if (_selectedPillar == 0) {
       tituloBoton = 'Ir a Personas Desaparecidas';
       subBoton = 'Explora las alertas reales y prueba el aporte de pistas';
-      colorGradiente = const Color(0xFF0284C7);
-      targetModuleIndex = 1; // Index 1: ViewMissingScreen
+      colorGradiente = sem.actionPrimary;
+      targetModuleIndex = 1;
     } else if (_selectedPillar == 1) {
       tituloBoton = 'Abrir Central 360° y Comisarías';
       subBoton = 'Verifica las comisarías y centros CEM en tu zona con GPS';
-      colorGradiente = const Color(0xFF4F46E5);
-      targetModuleIndex = 6; // Index 6: CentralAuxilioScreen
+      colorGradiente = sem.kpiSlateNavy;
+      targetModuleIndex = 6;
     } else {
       tituloBoton = 'Crear Carnet en Mi Familia Segura';
       subBoton = 'Registra hoy a tus seres queridos y ten listo su carnet QR';
-      colorGradiente = const Color(0xFF059669);
-      targetModuleIndex = 4; // Index 4: MiFamiliaScreen
+      colorGradiente = sem.foundEmerald;
+      targetModuleIndex = 4;
     }
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          colors: [
-            lightBg,
-            Colors.white,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: colorGradiente.withValues(alpha: 0.4), width: 1.8),
-        boxShadow: [
-          BoxShadow(
-            color: colorGradiente.withValues(alpha: 0.12),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        borderRadius: AppRadii.modalRadius,
+        color: sem.surfaceCard,
+        border: Border.all(color: colorGradiente.withValues(alpha: 0.45), width: 1.5),
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: AppRadii.modalRadius,
           onTap: () {
             HapticFeedback.heavyImpact();
             widget.onNavigateToModule?.call(targetModuleIndex);
           },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 18),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: colorGradiente.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
@@ -2308,15 +2163,16 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                   ),
                   child: Icon(Icons.rocket_launch_rounded, color: colorGradiente, size: 26),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         tituloBoton,
-                        style: const TextStyle(
-                          color: Color(0xFF0F172A),
+                        style: TextStyle(
+                          fontFamily: AppTheme.displayFontFamily,
+                          color: sem.textPrimary,
                           fontWeight: FontWeight.w900,
                           fontSize: 16.5,
                         ),
@@ -2324,15 +2180,15 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
                       const SizedBox(height: 3),
                       Text(
                         subBoton,
-                        style: const TextStyle(
-                          color: Color(0xFF475569),
+                        style: TextStyle(
+                          color: sem.textSecondary,
                           fontSize: 13.5,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.arrow_forward_ios_rounded, color: colorGradiente, size: 18),
+                Icon(Icons.arrow_forward_ios_rounded, color: sem.goldAccent, size: 18),
               ],
             ),
           ),
@@ -2342,7 +2198,7 @@ class _DominaTuAppScreenState extends State<DominaTuAppScreen> {
   }
 }
 
-/// 🔮 WIDGET REUTILIZABLE: TARJETA AMIGABLE ELEVADA (Luminosa, Limpia y Accesible)
+/// Tarjeta ejecutiva SINTRAP reutilizable para DominaTuAppScreen
 class _FriendlyCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -2351,34 +2207,25 @@ class _FriendlyCard extends StatelessWidget {
 
   const _FriendlyCard({
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = 20,
+    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.borderRadius = AppRadii.modal,
     this.borderColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: sem.surfaceCard,
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: borderColor ?? const Color(0xFFE2E8F0),
-          width: 1.2,
+          color: borderColor ?? sem.borderHairline,
+          width: AppBorders.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        boxShadow: AppShadows.card(isDark: isDark),
       ),
       child: child,
     );

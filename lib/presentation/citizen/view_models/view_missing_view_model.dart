@@ -4,6 +4,8 @@ import 'package:alerta_desaparecidos/domain/use_cases/obtener_desaparecidos_use_
 import 'package:alerta_desaparecidos/common/state_enum.dart';
 import 'package:alerta_desaparecidos/domain/enums.dart';
 import 'package:alerta_desaparecidos/common/constants/peru_locations.dart';
+import 'package:alerta_desaparecidos/common/utils/phonetic_search_helper.dart';
+import 'package:alerta_desaparecidos/core/architecture/architecture.dart';
 
 class ViewMissingViewModel extends ChangeNotifier {
   final ObtenerDesaparecidosUseCase obtenerDesaparecidosUseCase;
@@ -15,6 +17,14 @@ class ViewMissingViewModel extends ChangeNotifier {
 
   RequestState _state = RequestState.Empty;
   RequestState get state => _state;
+
+  /// Vista tipada moderna con Dart 3 [UiState] para consumo declarativo.
+  UiState<List<Desaparecido>> get uiState => switch (_state) {
+        RequestState.Loading => const UiState.loading(),
+        RequestState.Loaded => UiState.success(List.unmodifiable(_desaparecidos)),
+        RequestState.Error => UiState.error(_message),
+        RequestState.Empty => const UiState.empty(),
+      };
 
   String _message = '';
   String get message => _message;
@@ -285,25 +295,6 @@ class ViewMissingViewModel extends ChangeNotifier {
     );
   }
 
-  List<Desaparecido> _filterLocally(List<Desaparecido> data, String? query) {
-    final trimmedQuery = query?.trim();
-
-    if (trimmedQuery == null || trimmedQuery.isEmpty) {
-      return data;
-    }
-    final upperQuery = trimmedQuery.toUpperCase();
-
-    return data.where((d) {
-      final String nombresProcessed = d.nombres.trim().toUpperCase();
-      final String apellidosProcessed = d.apellidos.trim().toUpperCase();
-      final String dniProcessed = (d.dni ?? '').trim();
-      final String fullNameProcessed = '$nombresProcessed $apellidosProcessed'.trim();
-
-      if (fullNameProcessed.isEmpty && upperQuery.isNotEmpty) {
-        return false;
-      }
-
-      return fullNameProcessed.contains(upperQuery) || dniProcessed.contains(upperQuery);
-    }).toList();
-  }
+  List<Desaparecido> _filterLocally(List<Desaparecido> data, String? query) =>
+      PhoneticSearchHelper.filterDesaparecidos(data, query);
 }

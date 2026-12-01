@@ -134,8 +134,8 @@ class AppStrings {
   String get pnpPortalTitle => isQuechua ? 'Portal Nacional' : 'Portal Nacional de Búsqueda';
   String get pnpPortalSubtitle => isQuechua ? 'Perú Suyupi Chinkasqa Runakunapa Registron' : 'Registro Nacional de Personas Desaparecidas';
   String get pnpPortalDesc => isQuechua
-      ? 'Oficial registrota qhaway chinkasqa runakunata maskanapaq según Decreto Legislativo N° 1428.'
-      : 'Consulta el registro oficial y accede a herramientas especializadas para la búsqueda de personas desaparecidas según el Decreto Legislativo N° 1428.';
+      ? 'Llaqta registrota qhaway chinkasqa runakunata maskanapaq según Decreto Legislativo N° 1428.'
+      : 'Consulta el padrón público de alertas y accede a guías ciudadanas para apoyar en la búsqueda según el Decreto Legislativo N° 1428.';
   String get pnpPortalSearchButton => isQuechua ? 'Maskana Portal' : 'Portal de Búsqueda';
   String get securityNotice => isQuechua
       ? 'Willakusqaykiqa amachasqam, manam pimanpas willakunchu'
@@ -152,7 +152,7 @@ class AppStrings {
   String get eyesLabel => isQuechua ? 'Ñawinkuna' : 'Ojos';
   String get hairLabel => isQuechua ? 'Chukchan' : 'Cabello';
   String get provideClueAction => isQuechua ? 'Pistata quy (Pakasqa)' : 'Aportar Pista Confidencial';
-  String get sharePosterAction => isQuechua ? 'Aficheta Aypuy' : 'Compartir Afiche Oficial';
+  String get sharePosterAction => isQuechua ? 'Aficheta Aypuy' : 'Compartir Afiche';
   String get downloadPdfAction => isQuechua ? 'PDF Uraykachiy' : 'Descargar Ficha PDF';
   String get call114FreeAction => isQuechua ? '114-man Qayay (Gratis)' : 'Llamar al 114 (Gratuito)';
   String get confidentialClueTitle => isQuechua ? 'Pakasqa Pista Quy' : 'Aporte de Pista Confidencial';
@@ -298,5 +298,27 @@ class AppStrings {
   String get plateHelperText => isQuechua 
       ? 'Plakata qillqay carromanta lluqsinaykipaq, mana allin kaptinqa policia usqhaylla maskananpaq.'
       : 'Registrar la placa permite a las autoridades y a tu familia rastrear el vehículo ante cualquier desviación de ruta.';
+
+  // --- HERRAMIENTAS DE SISTEMA Y ACCESIBILIDAD ---
+  String get checkUpdatesAction =>
+      isQuechua ? 'Musuqchasqata maskay' : 'Buscar Actualizaciones';
+  String get systemHealthAction =>
+      isQuechua ? 'Sistemapa allin kaynin' : 'Diagnóstico & Salud del Sistema';
+  String get emergencyCall114Semantics => isQuechua
+      ? '114 Utqay qayana linya, chinkasqakunapaq gratis qayanapaq'
+      : 'Llamar gratis a la Línea 114 de Personas Desaparecidas';
+  String missingPersonCardSemantics(String name, int? age, String loc) {
+    final ageLabel = age != null ? '$age $ageYears' : '';
+    final placeLabel = loc.isNotEmpty ? loc : 'Perú';
+    return isQuechua
+        ? 'Chinkasqa runa: $name, $ageLabel, $placeLabel. Qhawanapaq ñit’iy.'
+        : 'Persona desaparecida: $name${ageLabel.isNotEmpty ? ", $ageLabel" : ""}, $placeLabel. Toca para ver detalles.';
+  }
+  String amberAlertCardSemantics(String name, String loc) {
+    final placeLabel = loc.isNotEmpty ? loc : 'Perú';
+    return isQuechua
+        ? 'Utqay Alerta Amber: $name, $placeLabel. Qhawanapaq ñit’iy.'
+        : 'Alerta AMBER de emergencia: $name, $placeLabel. Toca para ver detalles.';
+  }
 }
 

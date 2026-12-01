@@ -7,8 +7,9 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:url_launcher/url_launcher.dart';
-
 import '../../../domain/entities/desaparecido.dart';
+import '../../../common/styles/styles.dart';
+import '../../../common/utils/geo_maps_helper.dart';
 
 import '../view_models/missing_details_view_model.dart';
 
@@ -25,6 +26,7 @@ import '../../../helpers/share_helper.dart';
 import '../../common_widgets/theme_sun_moon_toggle.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../core/utils/app_logger.dart';
 class MissingDetailsScreen extends StatefulWidget {
   final Desaparecido desaparecido;
 
@@ -98,7 +100,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
   void _subscribeToComments() {
     if (widget.desaparecido.id == null) {
-      print('❌ [ERROR] ID de persona desaparecida es nulo');
+      AppLogger.error('MissingDetailsScreen', '❌ [ERROR] ID de persona desaparecida es nulo');
 
       setState(() {
         _isLoadingComments = false;
@@ -123,7 +125,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
           },
 
           onError: (error) {
-            print('❌ [ERROR] Error al cargar comentarios: $error');
+            AppLogger.error('MissingDetailsScreen', '❌ [ERROR] Error al cargar comentarios: $error');
 
             setState(() {
               _isLoadingComments = false;
@@ -173,114 +175,110 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
       showDialog(
         context: context,
 
-        builder:
-            (context) => Dialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+        builder: (context) {
+          final sem = context.semantic;
+          return Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.modalRadius,
+            ),
+
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 400),
+
+              decoration: BoxDecoration(
+                borderRadius: AppRadii.modalRadius,
+                gradient: AppColors.policeHeroGradient,
               ),
 
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
 
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
 
-                  gradient: LinearGradient(
-                    colors: [const Color(0xFF667eea), const Color(0xFF764ba2)],
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
 
-                    begin: Alignment.topLeft,
+                          decoration: BoxDecoration(
+                            color: AppColors.goldLight.withValues(alpha: 0.14),
+                            border: Border.all(
+                              color: AppColors.goldSoftBorder,
+                            ),
+                            shape: BoxShape.circle,
+                          ),
 
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+                          child: const Icon(
+                            Icons.person,
 
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                            size: 40,
 
-                  children: [
-                    // Header
-                    Container(
-                      padding: const EdgeInsets.all(20),
+                            color: AppColors.goldLight,
+                          ),
+                        ),
 
-                      child: Column(
-                        children: [
+                        const SizedBox(height: AppSpacing.sm),
+
+                        const Text(
+                          'Detalles del Usuario',
+
+                          style: TextStyle(
+                            fontSize: 20,
+
+                            fontWeight: FontWeight.bold,
+
+                            color: Colors.white,
+                          ),
+                        ),
+
+                        if (vetado)
                           Container(
-                            padding: const EdgeInsets.all(16),
+                            margin: const EdgeInsets.only(top: AppSpacing.xs),
+
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+
+                              vertical: AppSpacing.xxs,
+                            ),
 
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: sem.emergencyCrimson,
 
-                              shape: BoxShape.circle,
+                              borderRadius: AppRadii.tileRadius,
                             ),
 
-                            child: Icon(
-                              Icons.person,
+                            child: const Text(
+                              'USUARIO VETADO',
 
-                              size: 40,
+                              style: TextStyle(
+                                color: Colors.white,
 
-                              color: Colors.white,
+                                fontWeight: FontWeight.bold,
+
+                                fontSize: 12,
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                  ),
 
-                          const SizedBox(height: 12),
+                  // Contenido
+                  Container(
+                    margin: const EdgeInsets.all(AppSpacing.lg),
 
-                          Text(
-                            'Detalles del Usuario',
+                    padding: const EdgeInsets.all(AppSpacing.lg),
 
-                            style: TextStyle(
-                              fontSize: 22,
-
-                              fontWeight: FontWeight.bold,
-
-                              color: Colors.white,
-                            ),
-                          ),
-
-                          if (vetado)
-                            Container(
-                              margin: const EdgeInsets.only(top: 8),
-
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-
-                                vertical: 4,
-                              ),
-
-                              decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.8),
-
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-
-                              child: Text(
-                                'USUARIO VETADO',
-
-                                style: TextStyle(
-                                  color: Colors.white,
-
-                                  fontWeight: FontWeight.bold,
-
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                    decoration: BoxDecoration(
+                      color: sem.surfaceCard,
+                      borderRadius: AppRadii.heroRadius,
+                      border: Border.all(color: sem.borderHairline),
                     ),
 
-                    // Contenido
-                    Container(
-                      margin: const EdgeInsets.all(20),
-
-                      padding: const EdgeInsets.all(20),
-
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-
-                      child: Column(
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
 
                         children: [
@@ -328,7 +326,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                             vetado ? 'Vetado' : 'Activo',
 
-                            valueColor: vetado ? Colors.red : Colors.green,
+                            valueColor:
+                                vetado
+                                    ? sem.emergencyCrimson
+                                    : sem.foundEmerald,
                           ),
                         ],
                       ),
@@ -336,7 +337,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                     // Botones de acción
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(AppSpacing.lg),
 
                       child: Row(
                         children: [
@@ -345,24 +346,27 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                               onPressed: () => Navigator.pop(context),
 
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white.withOpacity(0.2),
+                                backgroundColor: Colors.white.withValues(alpha: 0.14),
 
                                 foregroundColor: Colors.white,
 
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: AppSpacing.sm,
                                 ),
 
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: AppRadii.tileRadius,
+                                  side: const BorderSide(
+                                    color: AppColors.goldSoftBorder,
+                                  ),
                                 ),
                               ),
 
-                              child: Text('Cerrar'),
+                              child: const Text('Cerrar'),
                             ),
                           ),
 
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.sm),
 
                           Expanded(
                             child: ElevatedButton(
@@ -374,16 +378,18 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                               style: ElevatedButton.styleFrom(
                                 backgroundColor:
-                                    vetado ? Colors.green : Colors.red,
+                                    vetado
+                                        ? sem.foundEmerald
+                                        : sem.emergencyCrimson,
 
                                 foregroundColor: Colors.white,
 
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
+                                  vertical: AppSpacing.sm,
                                 ),
 
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: AppRadii.tileRadius,
                                 ),
                               ),
 
@@ -396,10 +402,11 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   ],
                 ),
               ),
-            ),
+            );
+          },
       );
     } catch (e) {
-      print('❌ [ERROR] Error al obtener detalles del usuario: $e');
+      AppLogger.error('MissingDetailsScreen', '❌ [ERROR] Error al obtener detalles del usuario: $e');
 
       _showErrorMessage('Error al cargar detalles del usuario');
     }
@@ -416,8 +423,9 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
     Color? valueColor,
   }) {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
 
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,15 +435,15 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
             padding: const EdgeInsets.all(6),
 
             decoration: BoxDecoration(
-              color: const Color(0xFF667eea).withOpacity(0.1),
+              color: sem.actionSoftBg,
 
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppRadii.badgeRadius,
             ),
 
-            child: Icon(icon, size: 16, color: const Color(0xFF667eea)),
+            child: Icon(icon, size: 16, color: sem.brandNavy),
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
 
           Expanded(
             child: Column(
@@ -448,7 +456,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   style: TextStyle(
                     fontSize: 12,
 
-                    color: Colors.grey[600],
+                    color: sem.textMuted,
 
                     fontWeight: FontWeight.w500,
                   ),
@@ -464,7 +472,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                     fontWeight: FontWeight.w600,
 
-                    color: valueColor ?? Colors.black87,
+                    color: valueColor ?? sem.textPrimary,
                   ),
                 ),
               ],
@@ -512,7 +520,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
             : 'Usuario desvetado exitosamente',
       );
     } catch (e) {
-      print('❌ [ERROR] Error al cambiar estado de vetado: $e');
+      AppLogger.error('MissingDetailsScreen', '❌ [ERROR] Error al cambiar estado de vetado: $e');
 
       _showErrorMessage('Error al actualizar estado del usuario');
     } finally {
@@ -584,7 +592,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
 
                       blurRadius: 20,
 
@@ -602,7 +610,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       padding: const EdgeInsets.all(16),
 
                       decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
+                        color: Colors.red.withValues(alpha: 0.1),
 
                         shape: BoxShape.circle,
                       ),
@@ -640,12 +648,12 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       padding: const EdgeInsets.all(16),
 
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
 
                         borderRadius: BorderRadius.circular(12),
 
                         border: Border.all(
-                          color: Colors.red.withOpacity(0.3),
+                          color: Colors.red.withValues(alpha: 0.3),
 
                           width: 1,
                         ),
@@ -696,7 +704,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                         borderRadius: BorderRadius.circular(12),
 
                         border: Border.all(
-                          color: Colors.red.withOpacity(0.2),
+                          color: Colors.red.withValues(alpha: 0.2),
 
                           width: 1,
                         ),
@@ -883,7 +891,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
         );
       }
     } catch (e) {
-      print('❌ Error al eliminar comentario: $e');
+      AppLogger.error('MissingDetailsScreen', '❌ Error al eliminar comentario: $e');
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -979,12 +987,12 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   padding: const EdgeInsets.all(16),
 
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
 
                     borderRadius: BorderRadius.circular(12),
 
                     border: Border.all(
-                      color: Colors.red.withOpacity(0.2),
+                      color: Colors.red.withValues(alpha: 0.2),
 
                       width: 1,
                     ),
@@ -1083,7 +1091,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.red.withOpacity(0.3),
+                              color: Colors.red.withValues(alpha: 0.3),
 
                               blurRadius: 8,
 
@@ -1192,9 +1200,9 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
       await batch.commit();
 
-      print('✅ [SUCCESS] Usuario $userId vetado completamente');
+      AppLogger.debug('MissingDetailsScreen', '✅ [SUCCESS] Usuario $userId vetado completamente');
     } catch (e) {
-      print('❌ [ERROR] Error al vetar usuario completamente: $e');
+      AppLogger.error('MissingDetailsScreen', '❌ [ERROR] Error al vetar usuario completamente: $e');
 
       rethrow;
     }
@@ -1281,29 +1289,27 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
     final phoneNumber = data['phoneNumber'] ?? '';
 
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
 
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: sem.surfaceCard,
 
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.tileRadius,
 
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+        boxShadow: AppShadows.card(isDark: isDark),
 
-            blurRadius: 8,
-
-            offset: const Offset(0, 2),
-          ),
-        ],
-
-        border: Border.all(color: Colors.grey.withOpacity(0.2), width: 1),
+        border: Border.all(
+          color: sem.borderHairline,
+          width: AppBorders.hairline,
+        ),
       ),
 
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.md),
 
         child: IntrinsicHeight(
           child: Row(
@@ -1318,25 +1324,20 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   mainAxisSize: MainAxisSize.min,
 
                   children: [
-                    // Información del usuario con color
+                    // Información del usuario con estilo institucional
                     Container(
                       width: double.infinity,
 
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
                       ),
 
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                        gradient: AppColors.policeHeroGradient,
 
-                          begin: Alignment.centerLeft,
-
-                          end: Alignment.centerRight,
-                        ),
-
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadii.badgeRadius,
+                        border: Border.all(color: AppColors.goldSoftBorder),
                       ),
 
                       child: Column(
@@ -1368,7 +1369,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                             },
                           ),
 
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppSpacing.xxs),
 
                           // Número telefónico
                           Row(
@@ -1380,10 +1381,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                 size: 14,
 
-                                color: Colors.white70,
+                                color: AppColors.goldLight,
                               ),
 
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpacing.xxs),
 
                               Flexible(
                                 child: Text(
@@ -1392,10 +1393,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                       ? 'Sin número registrado'
                                       : phoneNumber,
 
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
 
-                                    color: Colors.white70,
+                                    color: Colors.white.withValues(alpha: 0.85),
 
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -1411,7 +1412,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.sm),
 
                     // Contenido del comentario con límite de altura
                     Container(
@@ -1422,17 +1423,17 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                             200, // Límite de altura para comentarios largos
                       ),
 
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AppSpacing.sm),
 
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
+                        color: sem.surfaceSubtle,
 
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadii.badgeRadius,
 
                         border: Border.all(
-                          color: Colors.grey.withOpacity(0.2),
+                          color: sem.borderHairline,
 
-                          width: 1,
+                          width: AppBorders.hairline,
                         ),
                       ),
 
@@ -1440,10 +1441,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                         child: Text(
                           text,
 
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
 
-                            color: Colors.black87,
+                            color: sem.textPrimary,
 
                             height: 1.4,
                           ),
@@ -1451,7 +1452,59 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 8),
+                    // 🗺️ Botón interactivo a Google Maps si contiene georreferencia
+                    if (GeoMapsHelper.hasGeoreference(text)) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () => GeoMapsHelper.openGoogleMaps(text),
+                          borderRadius: AppRadii.badgeRadius,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: sem.actionSoftBg,
+                              borderRadius: AppRadii.badgeRadius,
+                              border: Border.all(
+                                color: sem.actionPrimary.withValues(alpha: 0.4),
+                                width: AppBorders.hairline,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.map_rounded,
+                                  size: 15,
+                                  color: sem.actionPrimary,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    GeoMapsHelper.getLabelForGeoref(text),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: sem.actionPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 14,
+                                  color: sem.actionPrimary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: AppSpacing.xs),
 
                     // Fecha y hora
                     if (timestamp != null)
@@ -1464,10 +1517,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                             size: 12,
 
-                            color: Colors.grey[500],
+                            color: sem.textMuted,
                           ),
 
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xxs),
 
                           Flexible(
                             child: Text(
@@ -1478,7 +1531,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                               style: TextStyle(
                                 fontSize: 12,
 
-                                color: Colors.grey[500],
+                                color: sem.textMuted,
                               ),
 
                               overflow: TextOverflow.ellipsis,
@@ -1493,31 +1546,42 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
               ),
 
               // Separación mínima entre contenido y botones
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
 
               // Botones de acción compactos (solo el espacio necesario)
               Column(
                 mainAxisSize: MainAxisSize.min,
 
                 children: [
+                  // Botón Google Maps si tiene georreferencia
+                  if (GeoMapsHelper.hasGeoreference(text)) ...[
+                    _buildVerticalActionButton(
+                      icon: Icons.map_rounded,
+                      color: sem.actionPrimary,
+                      onPressed: () => GeoMapsHelper.openGoogleMaps(text),
+                      tooltip: 'Abrir georreferencia en Google Maps',
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                  ],
+
                   // Botón info
                   _buildVerticalActionButton(
                     icon: Icons.info_outline_rounded,
 
-                    color: const Color(0xFF667eea),
+                    color: sem.brandNavy,
 
                     onPressed: () => _showUserDetails(userId),
 
                     tooltip: 'Ver detalles',
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
 
                   // Botón llamar
                   _buildVerticalActionButton(
                     icon: Icons.phone_rounded,
 
-                    color: Colors.green.shade600,
+                    color: sem.foundEmerald,
 
                     onPressed: () => _makePhoneCall(phoneNumber),
 
@@ -1580,7 +1644,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
         return 'Usuario';
       }
     } catch (e) {
-      print('❌ [ERROR] Error al obtener el nombre del usuario: $e');
+      AppLogger.error('MissingDetailsScreen', '❌ [ERROR] Error al obtener el nombre del usuario: $e');
 
       return 'Usuario';
     }
@@ -1603,11 +1667,11 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
       height: 36,
 
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
 
         borderRadius: BorderRadius.circular(8),
 
-        border: Border.all(color: color.withOpacity(0.3), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
       ),
 
       child: Material(
@@ -1631,8 +1695,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
   @override
   Widget build(BuildContext context) {
     final bool isFound = widget.desaparecido.estado == 'Encontrado';
+    final sem = context.semantic;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final MaterialColor primaryColor = isFound ? Colors.green : Colors.blue;
+    final Color primaryColor = isFound ? sem.foundEmerald : sem.brandNavy;
 
     final List<String> imageUrls = [
       if (widget.desaparecido.fotoUrl != null &&
@@ -1697,17 +1763,13 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
               flexibleSpace: Container(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: (Theme.of(context).brightness == Brightness.dark)
-                        ? (isFound
-                            ? [const Color(0xFF064E3B), const Color(0xFF047857)]
-                            : [const Color(0xFF1E293B), const Color(0xFF0F172A)])
-                        : (isFound
-                            ? [const Color(0xFF059669), const Color(0xFF10B981)]
-                            : [const Color(0xFF003366), const Color(0xFF002244)]),
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  gradient: isFound
+                      ? const LinearGradient(
+                          colors: [AppColors.sidebarTop, AppColors.successColor],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )
+                      : AppColors.policeHeroGradient,
                 ),
               ),
 
@@ -1881,7 +1943,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                     encontradoDetalles: detalles,
                                   );
 
-                                  if (!mounted) return;
+                                  if (!mounted || !context.mounted) return;
 
                                   // Cerrar diálogo de progreso
 
@@ -1889,7 +1951,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                   if (viewModel.marcarEncontradoState ==
                                       RequestState.Loaded) {
-                                    if (mounted) {
+                                    if (mounted && context.mounted) {
                                       // Mostrar mensaje de éxito temporal
 
                                       ScaffoldMessenger.of(
@@ -1932,7 +1994,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                       Future.delayed(
                                         Duration(milliseconds: 500),
                                         () {
-                                          if (mounted) {
+                                          if (mounted && context.mounted) {
                                             Navigator.of(
                                               context,
                                             ).pushNamedAndRemoveUntil(
@@ -1946,7 +2008,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                     }
                                   } else if (viewModel.marcarEncontradoState ==
                                       RequestState.Error) {
-                                    if (mounted) {
+                                    if (mounted && context.mounted) {
                                       ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
@@ -1987,36 +2049,28 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                         );
                       },
 
-                      backgroundColor: Colors.green,
+                      backgroundColor: sem.foundEmerald,
 
                       foregroundColor: Colors.white,
 
-                      icon: Icon(Icons.check_circle),
+                      icon: const Icon(Icons.check_circle),
 
-                      label: Text(
+                      label: const Text(
                         'Marcar como encontrado',
 
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
 
-                      elevation: 8,
+                      elevation: 6,
 
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: AppRadii.heroRadius,
                       ),
                     )
                     : null,
 
             body: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [const Color(0xFFF3F9FF), const Color(0xFFE3F2FD)],
-
-                  begin: Alignment.topCenter,
-
-                  end: Alignment.bottomCenter,
-                ),
-              ),
+              color: sem.canvasBg,
 
               child: Stack(
                 children: [
@@ -2024,11 +2078,11 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                     controller: _scrollController,
 
                     padding: const EdgeInsets.only(
-                      left: 16.0,
+                      left: AppSpacing.md,
 
-                      right: 16.0,
+                      right: AppSpacing.md,
 
-                      top: 16.0,
+                      top: AppSpacing.md,
 
                       bottom: 100.0,
                     ),
@@ -2037,56 +2091,45 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
 
                       children: <Widget>[
-                        // Contenedor principal de información con diseño mejorado
+                        // Contenedor principal de información con diseño unificado
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: sem.surfaceCard,
 
-                            borderRadius: BorderRadius.circular(20.0),
+                            borderRadius: AppRadii.modalRadius,
 
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
+                            border: Border.all(
+                              color: sem.borderHairline,
+                              width: AppBorders.hairline,
+                            ),
 
-                                blurRadius: 15,
-
-                                offset: const Offset(0, 5),
-                              ),
-                            ],
+                            boxShadow: AppShadows.card(isDark: isDark),
                           ),
 
                           child: Column(
                             children: [
-                              // Header con gradiente
+                              // Header institucional
                               Container(
                                 decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-
-                                    end: Alignment.bottomRight,
-
-                                    colors:
-                                        isFound
-                                            ? [
-                                              Colors.green.shade400,
-
-                                              Colors.green.shade600,
-                                            ]
-                                            : [
-                                              primaryColor.shade600,
-
-                                              primaryColor.shade800,
-                                            ],
-                                  ),
+                                  gradient: isFound
+                                      ? const LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            AppColors.sidebarTop,
+                                            AppColors.successColor,
+                                          ],
+                                        )
+                                      : AppColors.policeHeroGradient,
 
                                   borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(20.0),
+                                    topLeft: Radius.circular(AppRadii.modal),
 
-                                    topRight: Radius.circular(20.0),
+                                    topRight: Radius.circular(AppRadii.modal),
                                   ),
                                 ),
 
-                                padding: const EdgeInsets.all(20.0),
+                                padding: const EdgeInsets.all(AppSpacing.lg),
 
                                 child: Column(
                                   children: [
@@ -2102,7 +2145,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(
+                                              color: Colors.black.withValues(alpha: 
                                                 0.3,
                                               ),
 
@@ -2236,7 +2279,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                                         child: Container(
                                                           decoration: BoxDecoration(
                                                             color: Colors.black
-                                                                .withOpacity(
+                                                                .withValues(alpha: 
                                                                   0.6,
                                                                 ),
 
@@ -2330,7 +2373,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                                                         .white
                                                                     : Colors
                                                                         .white
-                                                                        .withOpacity(
+                                                                        .withValues(alpha: 
                                                                           0.5,
                                                                         ),
                                                           ),
@@ -2381,7 +2424,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                           ),
 
                                           decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(
+                                            color: Colors.white.withValues(alpha: 
                                               0.2,
                                             ),
 
@@ -2390,7 +2433,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                             ),
 
                                             border: Border.all(
-                                              color: Colors.white.withOpacity(
+                                              color: Colors.white.withValues(alpha: 
                                                 0.3,
                                               ),
                                             ),
@@ -2419,7 +2462,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                           ),
 
                                           decoration: BoxDecoration(
-                                            color: Colors.white.withOpacity(
+                                            color: Colors.white.withValues(alpha: 
                                               0.2,
                                             ),
 
@@ -2428,7 +2471,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                             ),
 
                                             border: Border.all(
-                                              color: Colors.white.withOpacity(
+                                              color: Colors.white.withValues(alpha: 
                                                 0.3,
                                               ),
                                             ),
@@ -2629,20 +2672,18 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                           ),
 
                                           decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFFDC2626,
-                                            ).withOpacity(0.08),
-
-                                            borderRadius: BorderRadius.circular(
-                                              14,
+                                            color: sem.emergencyCrimson.withValues(
+                                              alpha: 0.08,
                                             ),
 
-                                            border: Border.all(
-                                              color: const Color(
-                                                0xFFDC2626,
-                                              ).withOpacity(0.3),
+                                            borderRadius: AppRadii.heroRadius,
 
-                                              width: 1.2,
+                                            border: Border.all(
+                                              color: sem.emergencyCrimson.withValues(
+                                                alpha: 0.35,
+                                              ),
+
+                                              width: AppBorders.hairline,
                                             ),
                                           ),
 
@@ -2650,16 +2691,14 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                             children: [
                                               Container(
                                                 padding: const EdgeInsets.all(
-                                                  8,
+                                                  AppSpacing.xs,
                                                 ),
 
                                                 decoration: BoxDecoration(
-                                                  color: const Color(
-                                                    0xFFDC2626,
-                                                  ),
+                                                  color: sem.emergencyCrimson,
 
                                                   borderRadius:
-                                                      BorderRadius.circular(10),
+                                                      AppRadii.tileRadius,
                                                 ),
 
                                                 child: const Icon(
@@ -2671,16 +2710,16 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                                 ),
                                               ),
 
-                                              const SizedBox(width: 12),
+                                              const SizedBox(width: AppSpacing.sm),
 
                                               Expanded(
                                                 child: Column(
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
 
-                                                  children: const [
+                                                  children: [
                                                     Text(
-                                                      'Nota de Alerta Oficial PNP',
+                                                      'Ficha de Alerta Registrada',
 
                                                       style: TextStyle(
                                                         fontWeight:
@@ -2688,33 +2727,31 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                                         fontSize: 13,
 
-                                                        color: Color(
-                                                          0xFFB91C1C,
-                                                        ),
+                                                        color: sem.emergencyCrimson,
                                                       ),
                                                     ),
 
-                                                    SizedBox(height: 2),
+                                                    const SizedBox(height: 2),
 
                                                     Text(
-                                                      'Ver afiche oficial completo en alta definición',
+                                                      'Ver afiche completo en alta definición',
 
                                                       style: TextStyle(
                                                         fontSize: 11,
 
-                                                        color: Colors.black54,
+                                                        color: sem.textSecondary,
                                                       ),
                                                     ),
                                                   ],
                                                 ),
                                               ),
 
-                                              const Icon(
+                                              Icon(
                                                 Icons.arrow_forward_ios,
 
                                                 size: 14,
 
-                                                color: Color(0xFFDC2626),
+                                                color: sem.emergencyCrimson,
                                               ),
                                             ],
                                           ),
@@ -2742,24 +2779,21 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                           ),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.xl),
 
                         // Sección de comentarios
                         Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: sem.surfaceCard,
 
-                            borderRadius: BorderRadius.circular(20.0),
+                            borderRadius: AppRadii.modalRadius,
 
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.1),
+                            border: Border.all(
+                              color: sem.borderHairline,
+                              width: AppBorders.hairline,
+                            ),
 
-                                blurRadius: 15,
-
-                                offset: const Offset(0, 5),
-                              ),
-                            ],
+                            boxShadow: AppShadows.card(isDark: isDark),
                           ),
 
                           child: Column(
@@ -2768,47 +2802,39 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                             children: [
                               // Header de comentarios
                               Container(
-                                padding: const EdgeInsets.all(20),
+                                padding: const EdgeInsets.all(AppSpacing.lg),
 
                                 decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      const Color(0xFF667eea).withOpacity(0.1),
-
-                                      const Color(0xFF764ba2).withOpacity(0.05),
-                                    ],
-                                  ),
+                                  color: sem.surfaceSubtle,
 
                                   borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(20),
+                                    topLeft: Radius.circular(AppRadii.modal),
 
-                                    topRight: Radius.circular(20),
+                                    topRight: Radius.circular(AppRadii.modal),
                                   ),
                                 ),
 
                                 child: Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.all(AppSpacing.sm),
 
                                       decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFF667eea,
-                                        ).withOpacity(0.1),
+                                        color: sem.actionSoftBg,
 
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: AppRadii.tileRadius,
                                       ),
 
                                       child: Icon(
                                         Icons.comment,
 
-                                        color: const Color(0xFF667eea),
+                                        color: sem.brandNavy,
 
                                         size: 24,
                                       ),
                                     ),
 
-                                    const SizedBox(width: 16),
+                                    const SizedBox(width: AppSpacing.md),
 
                                     Expanded(
                                       child: Column(
@@ -2824,7 +2850,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                               fontWeight: FontWeight.bold,
 
-                                              color: const Color(0xFF667eea),
+                                              color: sem.textPrimary,
                                             ),
                                           ),
 
@@ -2834,7 +2860,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                             style: TextStyle(
                                               fontSize: 14,
 
-                                              color: Colors.grey[600],
+                                              color: sem.textSecondary,
                                             ),
                                           ),
                                         ],
@@ -2843,22 +2869,25 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
+                                        horizontal: AppSpacing.sm,
 
                                         vertical: 6,
                                       ),
 
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF667eea),
+                                        color: AppColors.sidebarTop,
 
-                                        borderRadius: BorderRadius.circular(20),
+                                        borderRadius: AppRadii.pillRadius,
+                                        border: Border.all(
+                                          color: AppColors.goldSoftBorder,
+                                        ),
                                       ),
 
                                       child: Text(
                                         '${_comments.length}',
 
                                         style: const TextStyle(
-                                          color: Colors.white,
+                                          color: AppColors.goldLight,
 
                                           fontWeight: FontWeight.bold,
 
@@ -2872,7 +2901,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                               // Lista de comentarios
                               Container(
-                                padding: const EdgeInsets.all(20),
+                                padding: const EdgeInsets.all(AppSpacing.lg),
 
                                 child:
                                     _isLoadingComments
@@ -2880,16 +2909,16 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                           child: Column(
                                             children: [
                                               CircularProgressIndicator(
-                                                color: const Color(0xFF667eea),
+                                                color: sem.brandNavy,
                                               ),
 
-                                              const SizedBox(height: 16),
+                                              const SizedBox(height: AppSpacing.md),
 
                                               Text(
                                                 'Cargando comentarios...',
 
                                                 style: TextStyle(
-                                                  color: Colors.grey[600],
+                                                  color: sem.textSecondary,
                                                 ),
                                               ),
                                             ],
@@ -2897,7 +2926,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                         )
                                         : _comments.isEmpty
                                         ? Container(
-                                          padding: const EdgeInsets.all(32),
+                                          padding: const EdgeInsets.all(AppSpacing.xxl),
 
                                           child: Column(
                                             children: [
@@ -2906,10 +2935,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                                 size: 48,
 
-                                                color: Colors.grey[400],
+                                                color: sem.textMuted,
                                               ),
 
-                                              const SizedBox(height: 16),
+                                              const SizedBox(height: AppSpacing.md),
 
                                               Text(
                                                 'No hay comentarios aún',
@@ -2919,11 +2948,11 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                                                   fontWeight: FontWeight.w500,
 
-                                                  color: Colors.grey[600],
+                                                  color: sem.textSecondary,
                                                 ),
                                               ),
 
-                                              const SizedBox(height: 8),
+                                              const SizedBox(height: AppSpacing.xs),
 
                                               Text(
                                                 'Los comentarios de los ciudadanos aparecerán aquí',
@@ -2931,7 +2960,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                                 style: TextStyle(
                                                   fontSize: 14,
 
-                                                  color: Colors.grey[500],
+                                                  color: sem.textMuted,
                                                 ),
 
                                                 textAlign: TextAlign.center,
@@ -2958,31 +2987,31 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                         if (viewModel.marcarEncontradoState ==
                             RequestState.Error)
                           Container(
-                            margin: const EdgeInsets.only(top: 16),
+                            margin: const EdgeInsets.only(top: AppSpacing.md),
 
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(AppSpacing.md),
 
                             decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.1),
+                              color: sem.emergencyCrimson.withValues(alpha: 0.1),
 
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: AppRadii.tileRadius,
 
                               border: Border.all(
-                                color: Colors.red.withOpacity(0.3),
+                                color: sem.emergencyCrimson.withValues(alpha: 0.35),
                               ),
                             ),
 
                             child: Row(
                               children: [
-                                Icon(Icons.error, color: Colors.red),
+                                Icon(Icons.error, color: sem.emergencyCrimson),
 
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppSpacing.sm),
 
                                 Expanded(
                                   child: Text(
                                     viewModel.mensajeMarcarEncontrado,
 
-                                    style: const TextStyle(color: Colors.red),
+                                    style: TextStyle(color: sem.emergencyCrimson),
                                   ),
                                 ),
                               ],
@@ -3007,28 +3036,29 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
     IconData icon,
     String label,
     String value,
-    MaterialColor primaryColor,
+    Color primaryColor,
   ) {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
 
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.sm),
 
             decoration: BoxDecoration(
-              color: primaryColor.withOpacity(0.1),
+              color: primaryColor.withValues(alpha: 0.1),
 
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.tileRadius,
             ),
 
             child: Icon(icon, color: primaryColor, size: 20),
           ),
 
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.md),
 
           Expanded(
             child: Column(
@@ -3041,21 +3071,21 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   style: TextStyle(
                     fontSize: 14,
 
-                    color: Colors.grey[600],
+                    color: sem.textMuted,
 
                     fontWeight: FontWeight.w500,
                   ),
                 ),
 
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xxs),
 
                 Text(
                   value,
 
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
 
-                    color: Colors.black87,
+                    color: sem.textPrimary,
 
                     fontWeight: FontWeight.w600,
                   ),
@@ -3073,19 +3103,20 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
   Widget _buildInfoCard(
     String title,
     String content,
-    MaterialColor primaryColor,
+    Color primaryColor,
   ) {
+    final sem = context.semantic;
     return Container(
-      margin: const EdgeInsets.only(top: 8),
+      margin: const EdgeInsets.only(top: AppSpacing.xs),
 
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
 
       decoration: BoxDecoration(
-        color: primaryColor.withOpacity(0.05),
+        color: sem.surfaceSubtle,
 
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadii.tileRadius,
 
-        border: Border.all(color: primaryColor.withOpacity(0.2)),
+        border: Border.all(color: sem.borderHairline),
       ),
 
       child: Column(
@@ -3095,18 +3126,18 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpacing.xs),
 
                 decoration: BoxDecoration(
-                  color: primaryColor.withOpacity(0.1),
+                  color: primaryColor.withValues(alpha: 0.12),
 
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadii.badgeRadius,
                 ),
 
                 child: Icon(Icons.info_outline, color: primaryColor, size: 18),
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.sm),
 
               Text(
                 title,
@@ -3116,21 +3147,21 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                   fontWeight: FontWeight.bold,
 
-                  color: primaryColor,
+                  color: sem.textPrimary,
                 ),
               ),
             ],
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.sm),
 
           Text(
             content,
 
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
 
-              color: Colors.black87,
+              color: sem.textSecondary,
 
               height: 1.4,
             ),
@@ -3143,26 +3174,27 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
   // Widget helper para filas de información (versión original del policía)
 
   Widget _buildInfoRowOriginal(IconData icon, String label, String value) {
+    final sem = context.semantic;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
 
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpacing.xs),
 
             decoration: BoxDecoration(
-              color: const Color(0xFF667eea).withOpacity(0.1),
+              color: sem.actionSoftBg,
 
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: AppRadii.badgeRadius,
             ),
 
-            child: Icon(icon, color: const Color(0xFF667eea), size: 18),
+            child: Icon(icon, color: sem.brandNavy, size: 18),
           ),
 
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.sm),
 
           Expanded(
             child: Column(
@@ -3175,21 +3207,21 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                   style: TextStyle(
                     fontSize: 12,
 
-                    color: Colors.grey[600],
+                    color: sem.textMuted,
 
                     fontWeight: FontWeight.w500,
                   ),
                 ),
 
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xxs),
 
                 Text(
                   value,
 
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
 
-                    color: Colors.black87,
+                    color: sem.textPrimary,
 
                     fontWeight: FontWeight.w600,
                   ),
@@ -3231,16 +3263,19 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
+            final sem = context.semantic;
             return AlertDialog(
+              backgroundColor: sem.surfaceCard,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadii.heroRadius,
+                side: BorderSide(color: sem.borderHairline),
               ),
 
               title: Row(
-                children: const [
-                  Icon(Icons.shield, color: Color(0xFF667eea)),
+                children: [
+                  Icon(Icons.shield, color: sem.brandNavy),
 
-                  SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.xs),
 
                   Expanded(
                     child: Text(
@@ -3249,6 +3284,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
+                        color: sem.textPrimary,
                       ),
                     ),
                   ),
@@ -3261,28 +3297,32 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
-                  const Text(
+                  Text(
                     'Seleccione la unidad especializada o comisaría responsable del caso:',
 
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 14, color: sem.textSecondary),
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
 
                   DropdownButtonFormField<String>(
                     value: selectedUnidad,
 
                     isExpanded: true,
 
+                    dropdownColor: sem.surfaceCard,
+
+                    style: TextStyle(fontSize: 13, color: sem.textPrimary),
+
                     decoration: InputDecoration(
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: AppRadii.inputRadius,
                       ),
 
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: AppSpacing.sm,
 
-                        vertical: 8,
+                        vertical: AppSpacing.xs,
                       ),
                     ),
 
@@ -3293,7 +3333,10 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
 
                             child: Text(
                               op,
-                              style: const TextStyle(fontSize: 13),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: sem.textPrimary,
+                              ),
                             ),
                           );
                         }).toList(),
@@ -3305,21 +3348,22 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                     },
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.sm),
 
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(AppSpacing.sm),
 
                     decoration: BoxDecoration(
-                      color: const Color(0xFF667eea).withOpacity(0.08),
+                      color: sem.execNoteBg,
 
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppRadii.badgeRadius,
+                      border: Border.all(color: sem.execNoteBorder),
                     ),
 
-                    child: const Text(
+                    child: Text(
                       'Nota: Al reasignar la unidad, se actualizará la dependencia policial de contacto y despacho comunitario en el aplicativo.',
 
-                      style: TextStyle(fontSize: 12, color: Color(0xFF667eea)),
+                      style: TextStyle(fontSize: 12, color: sem.textPrimary),
                     ),
                   ),
                 ],
@@ -3333,11 +3377,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                 ),
 
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF667eea),
-
-                    foregroundColor: Colors.white,
-                  ),
+                  style: AppButtonStyles.primaryButtonStyle,
 
                   onPressed: () async {
                     Navigator.pop(dialogContext);
@@ -3363,7 +3403,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                 'Caso reasignado exitosamente a $selectedUnidad',
                               ),
 
-                              backgroundColor: Colors.green,
+                              backgroundColor: sem.foundEmerald,
                             ),
                           );
                         }
@@ -3374,7 +3414,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                           SnackBar(
                             content: Text('Error al reasignar caso: $e'),
 
-                            backgroundColor: Colors.red,
+                            backgroundColor: sem.emergencyCrimson,
                           ),
                         );
                       }
@@ -3400,17 +3440,17 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
     if (isEncontrado) {
       message =
           '🟢 *PERSONA UBICADA - CASO RESUELTO*\n\n'
-          'La Policía Nacional del Perú comunica con satisfacción que *$fullName* '
+          'Se comunica con alivio que *$fullName* '
           'ha sido *UBICADO(A)* y se encuentra a buen recaudo con sus familiares.\n\n'
-          'Agradecemos a la ciudadanía y a los medios de comunicación por su apoyo en la difusión.';
+          'Agradecemos a la ciudadanía y a la red solidaria por su apoyo en la difusión.';
     } else {
       final dniText = (d.dni != null && d.dni!.isNotEmpty) ? ' (DNI: ${d.dni})' : '';
       final edadText = (d.edadCalculada != null && d.edadCalculada! > 0) ? ' - ${d.edadCalculada} años' : '';
       message =
-          '🚨 *ALERTA OFICIAL DE DESAPARICIÓN - POLICÍA NACIONAL DEL PERÚ*\n\n'
+          '🚨 *ALERTA CIUDADANA DE BÚSQUEDA - PERÚ*\n\n'
           'Ayúdanos a encontrar a *$fullName*$dniText$edadText.\n'
-          '📌 Se adjunta la *Nota de Alerta Oficial* emitida por la PNP.\n\n'
-          'Si cuenta con información relevante sobre su paradero, comuníquese de inmediato a la *Línea 114 PNP* o acérquese a la Comisaría más cercana.\n\n'
+          '📌 Se adjunta la ficha de difusión ciudadana (fuente pública de referencia).\n\n'
+          'Si cuentas con información relevante sobre su paradero, comunícate gratis a la *Línea 114* (o Central 105) o acércate a la Comisaría más cercana.\n\n'
           '¡Cada minuto cuenta para salvar una vida!';
     }
 
@@ -3421,7 +3461,7 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
     await ShareHelper.shareCase(
       context: context,
       message: message,
-      subject: 'Alerta PNP: $fullName',
+      subject: 'Alerta de Búsqueda: $fullName',
       imageUrl: notaUrl,
     );
   }

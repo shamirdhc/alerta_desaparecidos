@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../common/styles/styles.dart';
 
 class TutorialScreen extends StatefulWidget {
   const TutorialScreen({super.key});
@@ -146,172 +147,162 @@ class _TutorialScreenState extends State<TutorialScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1A237E),
+      backgroundColor: AppColors.sidebarTop,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.sidebarTop,
         elevation: 0,
-        automaticallyImplyLeading: false, // Eliminar botón atrás automático
+        automaticallyImplyLeading: false,
         title: const Text(
           'Tutorial Paso a Paso',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 18, // Reducido de 20 a 18
-            fontWeight: FontWeight.bold,
+            color: AppColors.surfaceWhite,
+            fontFamily: AppTheme.displayFontFamily,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
           ),
         ),
         centerTitle: true,
         systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
-      body: FadeTransition(
-        opacity: _fadeAnimation,
-        child: SlideTransition(
-          position: _slideAnimation,
-          child: Column(
-            children: [
-              // Progress Indicator - más compacto
-              Container(
-                margin: const EdgeInsets.all(16), // Reducido de 20 a 16
-                child: Row(
-                  children: List.generate(
-                    _tutorialSteps.length,
-                    (index) => Expanded(
-                      child: GestureDetector(
-                        onTap: () => _goToStep(index),
-                        child: Container(
-                          height: 3, // Reducido de 4 a 3
-                          margin: const EdgeInsets.symmetric(horizontal: 1), // Reducido de 2 a 1
-                          decoration: BoxDecoration(
-                            color:
-                                index <= _currentPage
-                                    ? Colors.white
-                                    : Colors.white.withOpacity(0.3),
-                            borderRadius: BorderRadius.circular(2),
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.sidebarGradient),
+        child: FadeTransition(
+          opacity: _fadeAnimation,
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: Column(
+              children: [
+                // Progress Indicator
+                Container(
+                  margin: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: List.generate(
+                      _tutorialSteps.length,
+                      (index) => Expanded(
+                        child: GestureDetector(
+                          onTap: () => _goToStep(index),
+                          child: Container(
+                            height: 4,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: index <= _currentPage
+                                  ? AppColors.goldLight
+                                  : AppColors.surfaceWhite.withValues(alpha: 0.2),
+                              borderRadius: AppRadii.pillRadius,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              // Page Counter - más compacto
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16), // Reducido de 20 a 16
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Paso ${_currentPage + 1} de ${_tutorialSteps.length}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12, // Reducido de 14 a 12
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8, // Reducido de 12 a 8
-                        vertical: 4, // Reducido de 6 a 4
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(16), // Reducido de 20 a 16
-                      ),
-                      child: Text(
-                        '${((_currentPage + 1) / _tutorialSteps.length * 100).round()}%',
+                // Page Counter
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Paso ${_currentPage + 1} de ${_tutorialSteps.length}',
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10, // Reducido de 12 a 10
-                          fontWeight: FontWeight.bold,
+                          color: AppColors.sidebarMutedFg,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Tutorial Content
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _currentPage = index;
-                    });
-                    HapticFeedback.lightImpact();
-                  },
-                  itemCount: _tutorialSteps.length,
-                  itemBuilder: (context, index) {
-                    return _buildTutorialPage(_tutorialSteps[index]);
-                  },
-                ),
-              ),
-
-              // Navigation Buttons - más compactos
-              Container(
-                padding: const EdgeInsets.all(16), // Reducido de 20 a 16
-                child: Row(
-                  children: [
-                    // Previous Button
-                    Expanded(
-                      child:
-                          _currentPage > 0
-                              ? ElevatedButton.icon(
-                                onPressed: _previousPage,
-                                icon: const Icon(Icons.arrow_back, size: 18), // Reducido tamaño
-                                label: const Text('Anterior', style: TextStyle(fontSize: 13)), // Reducido tamaño
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white.withOpacity(
-                                    0.2,
-                                  ),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12, // Reducido de 16 a 12
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10), // Reducido de 12 a 10
-                                  ),
-                                ),
-                              )
-                              : const SizedBox(),
-                    ),
-
-                    const SizedBox(width: 12), // Reducido de 16 a 12
-
-                    // Next/Finish Button
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton.icon(
-                        onPressed:
-                            _currentPage < _tutorialSteps.length - 1
-                                ? _nextPage
-                                : () => Navigator.pop(context),
-                        icon: Icon(
-                          _currentPage < _tutorialSteps.length - 1
-                              ? Icons.arrow_forward
-                              : Icons.check_circle,
-                          size: 18, // Reducido tamaño
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xxs,
                         ),
-                        label: Text(
-                          _currentPage < _tutorialSteps.length - 1
-                              ? 'Siguiente'
-                              : 'Finalizar',
-                          style: const TextStyle(fontSize: 13), // Reducido tamaño
+                        decoration: BoxDecoration(
+                          color: AppColors.accentColor.withValues(alpha: 0.18),
+                          borderRadius: AppRadii.pillRadius,
+                          border: Border.all(color: AppColors.goldSoftBorder),
                         ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF1A237E),
-                          padding: const EdgeInsets.symmetric(vertical: 12), // Reducido de 16 a 12
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10), // Reducido de 12 a 10
+                        child: Text(
+                          '${((_currentPage + 1) / _tutorialSteps.length * 100).round()}%',
+                          style: const TextStyle(
+                            color: AppColors.goldLight,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+
+                // Tutorial Content
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: (index) {
+                      setState(() {
+                        _currentPage = index;
+                      });
+                      HapticFeedback.lightImpact();
+                    },
+                    itemCount: _tutorialSteps.length,
+                    itemBuilder: (context, index) {
+                      return _buildTutorialPage(_tutorialSteps[index]);
+                    },
+                  ),
+                ),
+
+                // Navigation Buttons
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _currentPage > 0
+                            ? OutlinedButton.icon(
+                                onPressed: _previousPage,
+                                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                                label: const Text('Anterior', style: TextStyle(fontSize: 13)),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AppColors.surfaceWhite.withValues(alpha: 0.08),
+                                  foregroundColor: AppColors.surfaceWhite,
+                                  side: const BorderSide(color: AppColors.sidebarBorder),
+                                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: AppRadii.buttonRadius,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox(),
+                      ),
+
+                      const SizedBox(width: AppSpacing.sm),
+
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          onPressed: _currentPage < _tutorialSteps.length - 1
+                              ? _nextPage
+                              : () => Navigator.pop(context),
+                          icon: Icon(
+                            _currentPage < _tutorialSteps.length - 1
+                                ? Icons.arrow_forward_rounded
+                                : Icons.check_circle_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _currentPage < _tutorialSteps.length - 1
+                                ? 'Siguiente'
+                                : 'Finalizar',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          style: AppButtonStyles.goldButtonStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -319,62 +310,56 @@ class _TutorialScreenState extends State<TutorialScreen>
   }
 
   Widget _buildTutorialPage(TutorialStep step) {
+    final sem = context.semantic;
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: constraints.maxHeight - 32, // Restar padding
+              minHeight: constraints.maxHeight - AppSpacing.xxl,
             ),
             child: IntrinsicHeight(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Image Container - más compacto y responsivo
                   Container(
                     width: double.infinity,
-                    height: MediaQuery.of(context).size.height * 0.25, // 25% de la altura de pantalla
+                    height: MediaQuery.of(context).size.height * 0.25,
                     constraints: const BoxConstraints(
                       minHeight: 200,
                       maxHeight: 280,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.15),
-                          blurRadius: 15,
-                          spreadRadius: 0,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
+                      color: AppColors.surfaceWhite,
+                      borderRadius: AppRadii.heroRadius,
+                      border: Border.all(color: AppColors.goldSoftBorder),
+                      boxShadow: AppShadows.elevated(isDark: true),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadii.heroRadius,
                       child: Image.asset(
                         step.image,
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
                             decoration: BoxDecoration(
-                              color: Colors.grey[200],
-                              borderRadius: BorderRadius.circular(16),
+                              color: sem.surfaceSubtle,
+                              borderRadius: AppRadii.heroRadius,
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
-                                    Icons.image_not_supported,
+                                    Icons.image_not_supported_rounded,
                                     size: 40,
-                                    color: Colors.grey,
+                                    color: sem.textMuted,
                                   ),
-                                  SizedBox(height: 6),
+                                  const SizedBox(height: AppSpacing.xxs),
                                   Text(
                                     'Imagen no disponible',
-                                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                                    style: TextStyle(color: sem.textMuted, fontSize: 12),
                                   ),
                                 ],
                               ),
@@ -385,47 +370,45 @@ class _TutorialScreenState extends State<TutorialScreen>
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
 
-                  // Title - más compacto
                   Text(
                     step.title,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18, // Reducido de 20 a 18
-                      fontWeight: FontWeight.bold,
+                      color: AppColors.surfaceWhite,
+                      fontFamily: AppTheme.displayFontFamily,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
                       height: 1.2,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.xs),
 
-                  // Description - más compacto
                   Text(
                     step.description,
                     style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13, // Reducido de 14 a 13
-                      height: 1.3, // Reducido de 1.4 a 1.3
+                      color: AppColors.sidebarMutedFg,
+                      fontSize: 13,
+                      height: 1.35,
                     ),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.md),
 
-                  // Tips Section - más compacto
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.all(12), // Reducido de 16 a 12
+                      padding: const EdgeInsets.all(AppSpacing.sm),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(16),
+                        color: AppColors.surfaceWhite.withValues(alpha: 0.06),
+                        borderRadius: AppRadii.heroRadius,
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.2),
-                          width: 1,
+                          color: AppColors.goldSoftBorder,
+                          width: AppBorders.hairline,
                         ),
                       ),
                       child: Column(
@@ -435,35 +418,36 @@ class _TutorialScreenState extends State<TutorialScreen>
                           const Row(
                             children: [
                               Icon(
-                                Icons.lightbulb_outline,
-                                color: Colors.amber,
-                                size: 18, // Reducido de 20 a 18
+                                Icons.lightbulb_outline_rounded,
+                                color: AppColors.goldLight,
+                                size: 18,
                               ),
-                              SizedBox(width: 8),
+                              SizedBox(width: AppSpacing.xs),
                               Expanded(
                                 child: Text(
                                   'Consejos importantes:',
                                   style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14, // Reducido de 16 a 14
-                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.surfaceWhite,
+                                    fontFamily: AppTheme.displayFontFamily,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8), // Reducido de 12 a 8
-                          ...step.tips.take(3).map( // Limitar a 3 tips máximo
+                          const SizedBox(height: AppSpacing.xs),
+                          ...step.tips.take(3).map(
                             (tip) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6), // Reducido de 8 a 6
+                              padding: const EdgeInsets.only(bottom: 6),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
                                     '• ',
                                     style: TextStyle(
-                                      color: Colors.amber,
-                                      fontSize: 14, // Reducido de 16 a 14
+                                      color: AppColors.goldLight,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -471,9 +455,9 @@ class _TutorialScreenState extends State<TutorialScreen>
                                     child: Text(
                                       tip,
                                       style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 12, // Reducido de 14 a 12
-                                        height: 1.3, // Reducido de 1.4 a 1.3
+                                        color: AppColors.sidebarMutedFg,
+                                        fontSize: 12,
+                                        height: 1.35,
                                       ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,

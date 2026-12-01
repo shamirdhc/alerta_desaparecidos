@@ -4,6 +4,7 @@ import '../repositories/desaparecido_repository.dart';
 import '../repositories/policia_repository.dart';
 import '../../common/failure.dart';
 
+import '../../core/utils/app_logger.dart';
 class MarcarComoEncontradoConVerificacionUseCase {
   final DesaparecidoRepository _desaparecidoRepository;
   final PoliciaRepository _policiaRepository;
@@ -82,7 +83,7 @@ class MarcarComoEncontradoConVerificacionUseCase {
               return historialResult.fold(
                 (failure) {
                   // Si falla el historial, aún consideramos exitoso el marcado
-                  print('⚠️ Advertencia: No se pudo guardar el historial: ${failure.message}');
+                  AppLogger.warn('MarcarComoEncontradoConVerificacionUseCase', '⚠️ Advertencia: No se pudo guardar el historial: ${failure.message}');
                   return const Right('Caso marcado como encontrado exitosamente');
                 },
                 (_) => const Right('Caso marcado como encontrado exitosamente'),

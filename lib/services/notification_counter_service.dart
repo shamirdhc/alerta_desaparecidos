@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/utils/app_logger.dart';
 class NotificationCounterService {
   static final NotificationCounterService _instance = NotificationCounterService._internal();
   factory NotificationCounterService() => _instance;
@@ -41,7 +42,7 @@ class NotificationCounterService {
         _unreadCount!.value = count;
       }
     } catch (e) {
-      print('❌ Error al cargar conteo de notificaciones: $e');
+      AppLogger.error('NotificationCounterService', '❌ Error al cargar conteo de notificaciones: $e');
     }
   }
 
@@ -54,7 +55,7 @@ class NotificationCounterService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_unreadCountKey, _unreadCount!.value);
     } catch (e) {
-      print('❌ Error al incrementar conteo: $e');
+      AppLogger.error('NotificationCounterService', '❌ Error al incrementar conteo: $e');
     }
   }
 
@@ -68,7 +69,7 @@ class NotificationCounterService {
       await prefs.setInt(_unreadCountKey, 0);
       await prefs.setInt(_lastReadTimestampKey, DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
-      print('❌ Error al marcar como leídas: $e');
+      AppLogger.error('NotificationCounterService', '❌ Error al marcar como leídas: $e');
     }
   }
 
@@ -79,7 +80,7 @@ class NotificationCounterService {
       final timestamp = prefs.getInt(_lastReadTimestampKey);
       return timestamp != null ? DateTime.fromMillisecondsSinceEpoch(timestamp) : null;
     } catch (e) {
-      print('❌ Error al obtener timestamp: $e');
+      AppLogger.error('NotificationCounterService', '❌ Error al obtener timestamp: $e');
       return null;
     }
   }
@@ -89,7 +90,7 @@ class NotificationCounterService {
       _unreadCount!.dispose();
       _unreadCount = null;
       _isDisposed = true;
-      print('✅ [NOTIFICATION-COUNTER] Servicio dispuesto correctamente');
+      AppLogger.debug('NotificationCounterService', '✅ [NOTIFICATION-COUNTER] Servicio dispuesto correctamente');
     }
   }
 

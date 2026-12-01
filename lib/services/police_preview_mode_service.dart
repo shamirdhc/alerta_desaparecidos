@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../common/styles/styles.dart';
 import '../presentation/citizen/screens/citizen_home_screen.dart';
 
 /// Servicio singleton que gestiona el "Modo Vista Ciudadano" para administradores policiales.
@@ -41,22 +42,29 @@ class PolicePreviewModeService {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: AppColors.sidebarTop,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0xFF06B6D4), width: 1.5),
+          borderRadius: AppRadii.heroRadius,
+          side: const BorderSide(
+            color: AppColors.goldSoftBorder,
+            width: AppBorders.hairline,
+          ),
         ),
         content: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF06B6D4).withOpacity(0.2),
+                color: AppColors.goldLight.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.shield_outlined, color: Color(0xFF06B6D4), size: 20),
+              child: const Icon(
+                Icons.shield_outlined,
+                color: AppColors.goldLight,
+                size: 20,
+              ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 customMessage ??

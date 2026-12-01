@@ -9,6 +9,7 @@ Widget buildWebOrNativeImage({
   BorderRadius? borderRadius,
   int memCacheWidth = 500,
   int? memCacheHeight = 650,
+  FilterQuality filterQuality = FilterQuality.high,
   Widget? placeholder,
   Widget? errorWidget,
 }) {

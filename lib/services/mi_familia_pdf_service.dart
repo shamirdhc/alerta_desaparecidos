@@ -11,6 +11,7 @@ import '../presentation/common/widgets/pdf_viewer_modal.dart';
 import '../presentation/citizen/widgets/afiche_visual_preview_widget.dart';
 import '../presentation/citizen/widgets/carnet_visual_preview_widget.dart';
 import '../core/utils/platform_file_downloader.dart';
+import '../common/styles/app_pdf_fonts.dart';
 
 class MiFamiliaPdfService {
   /// Carga de manera segura los bytes del logotipo oficial del aplicativo para incrustarlo en los PDFs
@@ -45,11 +46,11 @@ class MiFamiliaPdfService {
   /// - Código QR inteligente de contacto inmediato por WhatsApp.
   /// - Números de emergencia prioritarios: Familia, Central PNP 105 y Línea 114 Desaparecidos.
   static Future<Uint8List> construirAficheBytes(FamiliarProfile familiar, {String? ultimaUbicacion}) async {
-    final pdf = pw.Document();
-
-    final fontTitle = pw.Font.helveticaBold();
-    final fontRegular = pw.Font.helvetica();
-    final fontBold = pw.Font.helveticaBold();
+    final pdfFonts = await AppPdfFonts.load();
+    final pdf = pw.Document(theme: pdfFonts.themeData);
+    final fontTitle = pdfFonts.displayBold;
+    final fontRegular = pdfFonts.regular;
+    final fontBold = pdfFonts.bold;
 
     final logoAppBytes = await _obtenerLogoAppBytes();
 
@@ -68,7 +69,7 @@ class MiFamiliaPdfService {
     final telSanitized = familiar.telefonoContacto.replaceAll(RegExp(r'[^0-9]'), '');
     final waNumber = telSanitized.length == 9 ? '51$telSanitized' : telSanitized;
     final qrData = telSanitized.isNotEmpty
-        ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 ALERTA CIUDADANA: Tengo pistas/información sobre ${familiar.nombreCompleto}, quien figura como desaparecido(a) en el Afiche Oficial.')}'
+        ? 'https://wa.me/$waNumber?text=${Uri.encodeComponent('🚨 ALERTA CIUDADANA: Tengo pistas/información sobre ${familiar.nombreCompleto}, quien figura como desaparecido(a) en el Afiche de Búsqueda Ciudadana.')}'
         : 'ALERTA DE DESAPARECIDO(A)\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCentral Policia Nacional: 105\nLinea Desaparecidos: 114';
 
     pdf.addPage(
@@ -149,7 +150,7 @@ class MiFamiliaPdfService {
                         child: pw.Column(
                           mainAxisSize: pw.MainAxisSize.min,
                           children: [
-                            pw.Text('OFICIAL', style: pw.TextStyle(font: fontBold, fontSize: 5.5, color: PdfColors.amber300)),
+                            pw.Text('ALERTA', style: pw.TextStyle(font: fontBold, fontSize: 5.5, color: PdfColors.amber300)),
                             pw.Text('pnpalerta.web.app', style: pw.TextStyle(font: fontBold, fontSize: 7, color: PdfColors.white)),
                           ],
                         ),
@@ -452,10 +453,14 @@ class MiFamiliaPdfService {
   static Future<void> abrirAfichePdf(BuildContext context, FamiliarProfile familiar, {String? ultimaUbicacion}) async {
     BrandedLoadingOverlay.show(
       context,
-      message: 'Cargando Afiche Oficial...',
+      message: 'Cargando Afiche de Búsqueda...',
       submessage: 'Preparando diseño de búsqueda de máxima visibilidad',
     );
     await Future.delayed(const Duration(milliseconds: 120));
+    if (!context.mounted) {
+      BrandedLoadingOverlay.hide();
+      return;
+    }
     try {
       await PdfViewerModal.mostrar(
         context,
@@ -495,7 +500,7 @@ class MiFamiliaPdfService {
         bytes: bytes,
         filename: filename,
         subject: '🚨 AFICHE DE BÚSQUEDA: ${familiar.nombreCompleto}',
-        text: 'Por favor ayúdanos a compartir este afiche oficial de búsqueda de ${familiar.nombreCompleto}',
+        text: 'Por favor ayúdanos a compartir este afiche comunitario de búsqueda de ${familiar.nombreCompleto}',
       );
       if (!shared && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -524,11 +529,11 @@ class MiFamiliaPdfService {
     CarnetOrientacion orientacion = CarnetOrientacion.ambas,
     String? estiloOverride,
   }) async {
-    final pdf = pw.Document();
-
-    final fontTitle = pw.Font.helveticaBold();
-    final fontRegular = pw.Font.helvetica();
-    final fontBold = pw.Font.helveticaBold();
+    final pdfFonts = await AppPdfFonts.load();
+    final pdf = pw.Document(theme: pdfFonts.themeData);
+    final fontTitle = pdfFonts.displayBold;
+    final fontRegular = pdfFonts.regular;
+    final fontBold = pdfFonts.bold;
 
     final logoAppBytes = await _obtenerLogoAppBytes();
     final theme = CarnetThemeConfig.desdeFamiliar(familiar, estiloOverride: estiloOverride);
@@ -1500,6 +1505,10 @@ class MiFamiliaPdfService {
       submessage: 'Generando credencial de emergencia familiar',
     );
     await Future.delayed(const Duration(milliseconds: 120));
+    if (!context.mounted) {
+      BrandedLoadingOverlay.hide();
+      return;
+    }
     try {
       await PdfViewerModal.mostrar(
         context,
@@ -1797,7 +1806,7 @@ class CarnetThemeConfig {
       return CarnetThemeConfig(
         tipo: CarnetTipoEstilo.adulto,
         tipoPerfil: 'CIUDADANO (ADULTO / SENIOR)',
-        subtituloBanner: 'Sistema Preventivo Familiar y Asistencia Médica - PNP Alerta',
+        subtituloBanner: 'Kit Preventivo Familiar y Asistencia Médica',
         tituloAnverso: 'CREDENCIAL CIUDADANA DE IDENTIFICACIÓN',
         badgeAnverso: 'AUXILIO SOS',
         tituloReverso: 'FICHA MÉDICA PREVENTIVA Y CONTACTO DE URGENCIA',

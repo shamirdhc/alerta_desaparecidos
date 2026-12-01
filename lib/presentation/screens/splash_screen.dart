@@ -1,7 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../common/styles/app_colors.dart';
+import '../../common/styles/app_theme.dart';
+import '../../common/styles/app_tokens.dart';
+import '../../core/performance/adaptive_performance_service.dart';
 
+/// ============================================================================
+/// 🚀 SPLASH SCREEN: PANTALLA DE ARRANQUE Y BRANDING HEROICO PNP
+/// ============================================================================
+/// Representa el inicio visual y la identidad institucional de la aplicación:
+/// - Muestra animaciones de bienvenida a 60fps (efecto levitación, radar de búsqueda,
+///   halo luminoso y pulso orbital).
+/// - Presenta mensajes cívicos rotativos e información de la Línea 114 PNP.
+/// - Permite un arranque fluido mientras la capa `AuthWrapper` evalúa el estado
+///   de sesión del usuario en segundo plano sin congelar la interfaz.
 class SplashScreen extends StatefulWidget {
   final VoidCallback? onFinished;
 
@@ -73,7 +86,8 @@ class _SplashScreenState extends State<SplashScreen>
     _flightController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_flightController, reverse: true, restValue: 0.5);
 
     _flightAnimation = Tween<double>(begin: -10.0, end: 10.0).animate(
       CurvedAnimation(parent: _flightController, curve: Curves.easeInOutSine),
@@ -88,7 +102,8 @@ class _SplashScreenState extends State<SplashScreen>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_pulseController, reverse: true, restValue: 0.5);
 
     _pulseAnimation = Tween<double>(begin: 0.95, end: 1.08).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
@@ -98,19 +113,22 @@ class _SplashScreenState extends State<SplashScreen>
     _orbitController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
-    )..repeat();
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_orbitController);
 
     // 4. Ondas de radar de búsqueda
     _radarController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
-    )..repeat();
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_radarController);
 
     // 5. Barra de progreso fluida
     _progressController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
-    )..repeat();
+    );
+    AdaptivePerformanceService.repeatIfAmbient(_progressController, restValue: 0.65);
 
     // Rotación de mensajes cada 2.2 segundos
     _messageTimer = Timer.periodic(const Duration(milliseconds: 2200), (_) {
@@ -149,21 +167,20 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF051124),
+      backgroundColor: AppColors.sidebarBottom,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. FONDO DEGRADADO ULTRA-PROFUNDO Y TECNOLÓGICO
           Container(
             decoration: const BoxDecoration(
               gradient: RadialGradient(
                 center: Alignment(0, -0.2),
                 radius: 1.25,
                 colors: [
-                  Color(0xFF0F3066), // Azul policial iluminado
-                  Color(0xFF0A1E3F), // Navy táctico
-                  Color(0xFF061021), // Midnight blue profundo
-                  Color(0xFF020710), // Base oscura
+                  AppColors.sidebarTop,
+                  AppColors.sidebarMid,
+                  AppColors.sidebarBottom,
+                  AppColors.obsidianNavy,
                 ],
                 stops: [0.0, 0.4, 0.75, 1.0],
               ),
@@ -223,7 +240,7 @@ class _SplashScreenState extends State<SplashScreen>
                       const Text(
                         'RED NACIONAL DE BÚSQUEDA Y SOLIDARIDAD',
                         style: TextStyle(
-                          color: Color(0xFF64B5F6),
+                          color: AppColors.accentColor,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 2.2,
@@ -258,31 +275,30 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Insignia superior institucional
   Widget _buildInstitutionalBadge() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(30),
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: AppRadii.pillRadius,
         border: Border.all(
-          color: const Color(0xFFD4AF37).withOpacity(0.55), // Oro pulido
+          color: AppColors.accentColor.withValues(alpha: 0.55),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD4AF37).withOpacity(0.18),
+            color: AppColors.accentColor.withValues(alpha: 0.16),
             blurRadius: 16,
             spreadRadius: 1,
           ),
         ],
       ),
-      child: Row(
+      child: const Row(
         mainAxisSize: MainAxisSize.min,
-        children: const [
+        children: [
           Icon(
             Icons.people_alt_rounded,
-            color: Color(0xFFFFD700), // Dorado
+            color: AppColors.accentColor,
             size: 15,
           ),
           SizedBox(width: 8),
@@ -330,13 +346,13 @@ class _SplashScreenState extends State<SplashScreen>
                         (0.8 + (0.3 * (1.0 - floatProgress))),
                     height: 14 * (0.8 + (0.3 * (1.0 - floatProgress))),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.6),
+                      color: Colors.black.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.all(
                         Radius.elliptical(mascotSize * 0.65, 14),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF00E5FF).withOpacity(0.2),
+                          color: AppColors.accentColor.withValues(alpha: 0.2),
                           blurRadius: 14 + (8 * floatProgress),
                           spreadRadius: 2,
                         ),
@@ -364,8 +380,8 @@ class _SplashScreenState extends State<SplashScreen>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                const Color(0xFF00E5FF).withOpacity(0.55),
-                                const Color(0xFF1D4ED8).withOpacity(0.25),
+                                AppColors.accentColor.withValues(alpha: 0.42),
+                                AppColors.actionBlue.withValues(alpha: 0.22),
                                 Colors.transparent,
                               ],
                               stops: const [0.45, 0.75, 1.0],
@@ -387,8 +403,8 @@ class _SplashScreenState extends State<SplashScreen>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: const Color(0xFF00E5FF)
-                                        .withOpacity(0.35),
+                                    color: AppColors.accentColor
+                                        .withValues(alpha: 0.35),
                                     width: 1.5,
                                   ),
                                 ),
@@ -408,14 +424,14 @@ class _SplashScreenState extends State<SplashScreen>
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: i % 2 == 0
-                                          ? const Color(0xFFFFD700)
-                                          : const Color(0xFF00E5FF),
+                                          ? AppColors.sidebarActiveFg
+                                          : AppColors.accentColor,
                                       boxShadow: [
                                         BoxShadow(
                                           color: (i % 2 == 0
-                                                  ? const Color(0xFFFFD700)
-                                                  : const Color(0xFF00E5FF))
-                                              .withOpacity(0.85),
+                                                  ? AppColors.sidebarActiveFg
+                                                  : AppColors.accentColor)
+                                              .withValues(alpha: 0.75),
                                           blurRadius: 7,
                                           spreadRadius: 2,
                                         ),
@@ -436,17 +452,17 @@ class _SplashScreenState extends State<SplashScreen>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.85),
-                            width: 3.0,
+                            color: AppColors.goldLight.withValues(alpha: 0.85),
+                            width: 2.5,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00E5FF).withOpacity(0.55),
-                              blurRadius: 25,
-                              spreadRadius: 4,
+                              color: AppColors.accentColor.withValues(alpha: 0.38),
+                              blurRadius: 24,
+                              spreadRadius: 3,
                             ),
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.4),
+                              color: Colors.black.withValues(alpha: 0.45),
                               blurRadius: 18,
                               offset: const Offset(0, 10),
                             ),
@@ -471,7 +487,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Título principal con efectos de luz
   Widget _buildAppTitle() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -479,24 +494,24 @@ class _SplashScreenState extends State<SplashScreen>
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
+            Text(
               'ALERTA',
               style: TextStyle(
+                fontFamily: AppTheme.displayFontFamily,
                 color: Colors.white,
                 fontSize: 32,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 4.0,
                 shadows: [
                   Shadow(
-                    offset: Offset(0, 3),
+                    offset: const Offset(0, 3),
                     blurRadius: 12,
-                    color: Color(0xFF00E5FF),
+                    color: AppColors.accentColor.withValues(alpha: 0.45),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            // Punto de pulso de emergencia
+            const SizedBox(width: AppSpacing.xs),
             AnimatedBuilder(
               animation: _pulseAnimation,
               builder: (context, _) {
@@ -505,14 +520,14 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Container(
                     width: 10,
                     height: 10,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Color(0xFFFF3B30),
+                      color: AppColors.errorColor,
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0xFFFF3B30),
+                          color: AppColors.errorColor.withValues(alpha: 0.75),
                           blurRadius: 10,
-                          spreadRadius: 3,
+                          spreadRadius: 2,
                         ),
                       ],
                     ),
@@ -526,17 +541,18 @@ class _SplashScreenState extends State<SplashScreen>
         ShaderMask(
           shaderCallback: (bounds) => const LinearGradient(
             colors: [
-              Color(0xFFFFD54F), // Oro luminoso
-              Color(0xFFFFB300), // Oro cálido
-              Color(0xFFFF8F00), // Ámbar
+              AppColors.sidebarActiveFg,
+              AppColors.accentColor,
+              AppColors.goldBrass,
             ],
           ).createShader(bounds),
           child: const Text(
             'DESAPARECIDOS',
             style: TextStyle(
+              fontFamily: AppTheme.displayFontFamily,
               color: Colors.white,
               fontSize: 26,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               letterSpacing: 3.5,
               shadows: [
                 Shadow(
@@ -552,7 +568,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Carrusel de mensajes inspiradores con animación suave
   Widget _buildInspirationalCarousel() {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 600),
@@ -575,26 +590,20 @@ class _SplashScreenState extends State<SplashScreen>
         key: ValueKey<int>(_currentMessageIndex),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.07),
-          borderRadius: BorderRadius.circular(22),
+          color: Colors.white.withValues(alpha: 0.07),
+          borderRadius: AppRadii.modalRadius,
           border: Border.all(
-            color: Colors.white.withOpacity(0.18),
-            width: 1.0,
+            color: AppColors.accentColor.withValues(alpha: 0.3),
+            width: AppBorders.hairline,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: AppShadows.card(isDark: true),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(
               Icons.stars_rounded,
-              color: Color(0xFFFFD700),
+              color: AppColors.accentColor,
               size: 18,
             ),
             const SizedBox(width: 10),
@@ -617,18 +626,16 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Barra de progreso y texto de inicio dinámico
   Widget _buildModernLoadingTrack() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Pista de progreso luminosa
         Container(
           width: 200,
           height: 4,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(4),
+            color: Colors.white.withValues(alpha: 0.15),
+            borderRadius: AppRadii.pillRadius,
           ),
           child: AnimatedBuilder(
             animation: _progressController,
@@ -644,16 +651,16 @@ class _SplashScreenState extends State<SplashScreen>
                         gradient: const LinearGradient(
                           colors: [
                             Colors.transparent,
-                            Color(0xFF00E5FF),
-                            Colors.white,
+                            AppColors.accentColor,
+                            AppColors.sidebarActiveFg,
                           ],
                         ),
-                        borderRadius: BorderRadius.circular(4),
-                        boxShadow: const [
+                        borderRadius: AppRadii.pillRadius,
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0xFF00E5FF),
+                            color: AppColors.accentColor.withValues(alpha: 0.8),
                             blurRadius: 8,
-                            spreadRadius: 2,
+                            spreadRadius: 1,
                           ),
                         ],
                       ),
@@ -665,19 +672,19 @@ class _SplashScreenState extends State<SplashScreen>
           ),
         ),
         const SizedBox(height: 10),
-        Row(
+        const Row(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             Icon(
               Icons.lock_clock_outlined,
-              color: Color(0xFF00E5FF),
+              color: AppColors.accentColor,
               size: 13,
             ),
             SizedBox(width: 6),
             Text(
               'Iniciando Red de Búsqueda Ciudadana...',
               style: TextStyle(
-                color: Color(0xFFE2E8F0),
+                color: AppColors.sidebarItemFg,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.5,
@@ -689,7 +696,6 @@ class _SplashScreenState extends State<SplashScreen>
     );
   }
 
-  // Información del pie de página institucional
   Widget _buildFooterInfo() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -697,12 +703,12 @@ class _SplashScreenState extends State<SplashScreen>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFD32F2F).withOpacity(0.85),
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.errorColor,
+            borderRadius: AppRadii.pillRadius,
           ),
-          child: Row(
+          child: const Row(
             mainAxisSize: MainAxisSize.min,
-            children: const [
+            children: [
               Icon(Icons.phone_in_talk, color: Colors.white, size: 12),
               SizedBox(width: 4),
               Text(
@@ -717,11 +723,11 @@ class _SplashScreenState extends State<SplashScreen>
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.sm),
         Text(
-          'v2.0 • Plataforma Ciudadana Independiente',
+          'Red Solidaria · Búsqueda Ciudadana',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.45),
+            color: Colors.white.withValues(alpha: 0.5),
             fontSize: 11.0,
             fontWeight: FontWeight.w500,
           ),
@@ -747,46 +753,46 @@ class _RadarWavesPainter extends CustomPainter {
       final radius = progress * maxRadius;
       final opacity = (1.0 - progress) * 0.22;
 
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..color = const Color(0xFF00E5FF).withOpacity(opacity);
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = AppColors.accentColor.withValues(alpha: opacity);
 
-      canvas.drawCircle(center, radius, paint);
+        canvas.drawCircle(center, radius, paint);
+      }
     }
+
+    @override
+    bool shouldRepaint(covariant _RadarWavesPainter oldDelegate) => true;
   }
 
-  @override
-  bool shouldRepaint(covariant _RadarWavesPainter oldDelegate) => true;
-}
+  // Pintor de partículas flotantes conectadas que representan la red comunitaria
+  class _CommunityParticlesPainter extends CustomPainter {
+    final double animationValue;
 
-// Pintor de partículas flotantes conectadas que representan la red comunitaria
-class _CommunityParticlesPainter extends CustomPainter {
-  final double animationValue;
+    _CommunityParticlesPainter(this.animationValue);
 
-  _CommunityParticlesPainter(this.animationValue);
+    @override
+    void paint(Canvas canvas, Size size) {
+      final paint = Paint()..style = PaintingStyle.fill;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
+      for (int i = 0; i < 18; i++) {
+        final seed = i * 42.0;
+        final baseX = ((seed * 17) % size.width);
+        final baseY = ((seed * 31) % size.height);
 
-    for (int i = 0; i < 18; i++) {
-      final seed = i * 42.0;
-      final baseX = ((seed * 17) % size.width);
-      final baseY = ((seed * 31) % size.height);
+        final dx = math.sin(animationValue * 2 * math.pi + i) * 18;
+        final dy = math.cos(animationValue * 2 * math.pi + i * 0.7) * 22;
 
-      final dx = math.sin(animationValue * 2 * math.pi + i) * 18;
-      final dy = math.cos(animationValue * 2 * math.pi + i * 0.7) * 22;
+        final x = (baseX + dx) % size.width;
+        final y = (baseY + dy) % size.height;
 
-      final x = (baseX + dx) % size.width;
-      final y = (baseY + dy) % size.height;
+        final opacity =
+            (0.25 + 0.35 * math.sin(animationValue * 2 * math.pi + i)).clamp(0.05, 0.7);
 
-      final opacity =
-          (0.25 + 0.35 * math.sin(animationValue * 2 * math.pi + i)).clamp(0.05, 0.7);
-
-      paint.color = i % 3 == 0
-          ? const Color(0xFFFFD700).withOpacity(opacity) // Dorado
-          : const Color(0xFF00E5FF).withOpacity(opacity); // Cian
+        paint.color = i % 3 == 0
+            ? AppColors.accentColor.withValues(alpha: opacity)
+            : AppColors.actionBlue.withValues(alpha: opacity);
 
       final particleRadius = 1.6 + (i % 3) * 0.8;
       canvas.drawCircle(Offset(x, y), particleRadius, paint);
