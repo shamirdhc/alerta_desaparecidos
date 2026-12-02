@@ -986,6 +986,25 @@ def run_sync(dry_run=False, origin='local_script'):
     
     token = get_access_token()
     print("🔑 Autenticación con Firebase verificada.")
+
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and not (
+        os.environ.get('PNP_PROXY', '').strip()
+        or os.environ.get('HTTP_PROXY', '').strip()
+        or os.environ.get('HTTPS_PROXY', '').strip()
+    ):
+        try:
+            probe_req = urllib.request.Request(
+                'https://desaparecidosenperu.policia.gob.pe/Desaparecidos/Index',
+                headers=HEADERS,
+            )
+            with urllib.request.urlopen(probe_req, context=ctx, timeout=8):
+                pass
+        except Exception as e:
+            print(
+                f"⚠️ Portal PNP bloqueado o inaccesible desde GitHub Actions sin secreto PNP_PROXY ({e}). "
+                "Omitiendo ciclo en CI para evitar timeout."
+            )
+            return 0
     
     known_ids, known_names, known_photos = load_known_cases_cache()
     known_fichas = load_known_fichas_cache()
