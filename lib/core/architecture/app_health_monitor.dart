@@ -147,8 +147,8 @@ class AppHealthMonitor {
                           future: PackageInfo.fromPlatform(),
                           builder: (context, snapshot) {
                             final pkg = snapshot.data;
-                            final ver = pkg?.version ?? '1.1.7';
-                            final build = pkg?.buildNumber ?? '17';
+                            final ver = pkg?.version ?? '1.1.9';
+                            final build = pkg?.buildNumber ?? '19';
                             return _buildMetricTile(
                               sem: sem,
                               icon: Icons.system_update_rounded,

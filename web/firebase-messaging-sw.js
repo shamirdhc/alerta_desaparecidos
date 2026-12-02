@@ -4,7 +4,7 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
-const STATIC_CACHE = 'pnp-alerta-static-v1';
+const STATIC_CACHE = 'pnp-alerta-static-v19';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',

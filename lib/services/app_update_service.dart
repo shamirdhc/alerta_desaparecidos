@@ -72,13 +72,13 @@ class AppUpdateService {
 
   /// Consulta si existe una versión superior disponible en la nube (exclusivo para `directOta`)
   static Future<AppUpdateInfo> checkForUpdate() async {
-    String currentVersion = '1.1.8';
-    int currentBuild = 18;
+    String currentVersion = '1.1.9';
+    int currentBuild = 19;
 
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       currentVersion = packageInfo.version;
-      currentBuild = int.tryParse(packageInfo.buildNumber) ?? 18;
+      currentBuild = int.tryParse(packageInfo.buildNumber) ?? 19;
     } catch (e) {
       debugPrint('No se pudo leer package_info: $e');
     }
