@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ota_update/ota_update.dart';
 import '../common/styles/styles.dart';
@@ -67,8 +68,51 @@ class AppUpdateInfo {
 
 class AppUpdateService {
   static const String fallbackJsonUrl = 'https://pnpalerta.web.app/version.json';
+  static const String _kSnoozedBuildKey = 'ota_snoozed_build_v1';
+  static const String _kSnoozedUntilMsKey = 'ota_snoozed_until_ms_v1';
   static bool _isChecking = false;
   static int? _lastPromptedBuild;
+
+  @visibleForTesting
+  static bool isSnoozedForBuild(
+    int build, {
+    required int? snoozedBuild,
+    required int? snoozedUntilMs,
+    DateTime? now,
+  }) {
+    if (snoozedBuild == null || snoozedUntilMs == null) return false;
+    if (snoozedBuild != build) return false;
+    final refMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    return refMs < snoozedUntilMs;
+  }
+
+  static bool shouldNotifyForRemoteUpdate({
+    required int currentBuild,
+    required int remoteBuild,
+    required bool supportsOta,
+  }) {
+    if (!supportsOta) return false;
+    if (remoteBuild <= 0) return false;
+    return remoteBuild > currentBuild;
+  }
+
+  static Future<void> _snoozeBuild(int build) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final untilMs =
+          DateTime.now().add(const Duration(hours: 24)).millisecondsSinceEpoch;
+      await prefs.setInt(_kSnoozedBuildKey, build);
+      await prefs.setInt(_kSnoozedUntilMsKey, untilMs);
+    } catch (_) {}
+  }
+
+  static Future<void> _clearSnooze() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kSnoozedBuildKey);
+      await prefs.remove(_kSnoozedUntilMsKey);
+    } catch (_) {}
+  }
 
   /// Consulta si existe una versión superior disponible en la nube (exclusivo para `directOta`)
   static Future<AppUpdateInfo> checkForUpdate() async {
@@ -270,9 +314,10 @@ class AppUpdateService {
   static Future<void> checkAndPromptIfAvailable(
     BuildContext context, {
     bool isManualCheck = false,
+    bool fromNotification = false,
   }) async {
     if (!AppDistribution.supportsInAppApkOta) {
-      if (isManualCheck && context.mounted) {
+      if ((isManualCheck || fromNotification) && context.mounted) {
         final sem = context.semantic;
         final isStore = AppDistribution.isManagedStore;
         final storeLabel = AppDistribution.current == StoreChannel.appStore
@@ -330,14 +375,30 @@ class AppUpdateService {
       if (!context.mounted) return;
 
       if (info.hasUpdate) {
-        if (!isManualCheck &&
-            _lastPromptedBuild != null &&
-            info.latestBuild <= _lastPromptedBuild!) {
-          return;
+        if (isManualCheck || fromNotification) {
+          await _clearSnooze();
+        } else if (!info.forceUpdate) {
+          if (_lastPromptedBuild != null &&
+              info.latestBuild <= _lastPromptedBuild!) {
+            return;
+          }
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            final snoozedBuild = prefs.getInt(_kSnoozedBuildKey);
+            final snoozedUntilMs = prefs.getInt(_kSnoozedUntilMsKey);
+            if (isSnoozedForBuild(
+              info.latestBuild,
+              snoozedBuild: snoozedBuild,
+              snoozedUntilMs: snoozedUntilMs,
+            )) {
+              return;
+            }
+          } catch (_) {}
         }
         _lastPromptedBuild = info.latestBuild;
+        if (!context.mounted) return;
         showUpdateDialog(context, info);
-      } else if (isManualCheck) {
+      } else if (isManualCheck || fromNotification) {
         final sem = context.semantic;
         showDialog(
           context: context,
@@ -756,7 +817,10 @@ class AppUpdateService {
                           Expanded(
                             flex: 2,
                             child: OutlinedButton(
-                              onPressed: () => Navigator.pop(ctx),
+                              onPressed: () {
+                                _snoozeBuild(info.latestBuild);
+                                Navigator.pop(ctx);
+                              },
                               style: AppButtonStyles.secondaryButtonStyle(isDark: isDark),
                               child: const Text('Más tarde'),
                             ),

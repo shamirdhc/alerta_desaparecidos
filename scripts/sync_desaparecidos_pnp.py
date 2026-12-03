@@ -1625,11 +1625,18 @@ def run_delta_sync(mode: str = "daily") -> None:
     ops_in_batch = 0
     nuevos_nombres: List[str] = []
     ubicados_nombres: List[str] = []
+    truly_new_active_items = [
+        item for item in prepared_results
+        if item["estado"] == "activo" and item["doc_id"] not in previous_hashes
+    ]
+    suppress_bulk_push = len(truly_new_active_items) > 1
 
     for item in prepared_results:
         doc_id = item["doc_id"]
         estado = item["estado"]
-        payload = item["payload"]
+        payload = dict(item["payload"])
+        if suppress_bulk_push and estado == "activo" and doc_id not in previous_hashes:
+            payload["suppress_individual_push"] = True
         hist_payload = item["hist_payload"]
         legacy_id = item["legacy_id"]
 
@@ -1719,6 +1726,34 @@ def run_delta_sync(mode: str = "daily") -> None:
             ),
         },
     )
+
+    if suppress_bulk_push and truly_new_active_items:
+        batch_cases_push = []
+        for it in truly_new_active_items:
+            pl = it["payload"]
+            f_desap = pl.get("fecha_desaparicion")
+            batch_cases_push.append(
+                {
+                    "id": it["doc_id"],
+                    "nombreCompleto": f"{it['nombres']} {it['apellidos']}".strip(),
+                    "departamento": it["dep"],
+                    "provincia": pl.get("provincia", ""),
+                    "distrito": pl.get("distrito", ""),
+                    "foto_url": pl.get("foto_url", ""),
+                    "edad": str(pl.get("edad", "")),
+                    "fecha_desaparicion": f_desap.isoformat() if hasattr(f_desap, "isoformat") else "",
+                    "tipo_alerta": str(pl.get("tipo_alerta", "DESAPARECIDO")),
+                }
+            )
+        batch.set(
+            db.collection("sync_push_batches").document(),
+            {
+                "origen": f"Motor Unificado v7.0 ({mode})",
+                "created_at": now_utc,
+                "processed": False,
+                "cases": batch_cases_push,
+            },
+        )
 
     batch.commit()
 

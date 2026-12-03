@@ -46,8 +46,7 @@ class _NotificationCenterDialogState extends State<NotificationCenterDialog> {
       
       for (final entry in allGrouped.entries) {
         final departmentFiltered = entry.value.where((notification) {
-          // Aquí puedes agregar lógica adicional de filtrado si es necesario
-          return true; // Por ahora, mostrar todas las notificaciones del historial
+          return notification.type == 'comment';
         }).toList();
         
         if (departmentFiltered.isNotEmpty) {

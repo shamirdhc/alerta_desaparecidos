@@ -18,7 +18,9 @@
 // ============================================================================
 
 import 'dart:async';
+import 'package:alerta_desaparecidos/presentation/citizen/screens/citizen_home_screen.dart';
 import 'package:alerta_desaparecidos/presentation/citizen/screens/missing_person_details_screen.dart';
+import 'package:alerta_desaparecidos/presentation/citizen/screens/view_missing_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -28,6 +30,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'firebase_options.dart';
 import 'injection.dart' as di;
 import 'my_app.dart';
+import 'services/app_update_service.dart';
 import 'services/session_service.dart';
 import 'services/agenda_policial_service.dart';
 import 'services/cem_service.dart';
@@ -228,6 +231,10 @@ void _initializeBackgroundServices() {
   _fcmService!.initialize(
     onPoliceNotificationTapped: _navigateToCommentsManagement,
     onCitizenNotificationTapped: _navigateToMissingPersonDetails,
+    onCitizenCaseTapped: (caseId, {bool openShareSheet = false}) =>
+        _navigateToMissingPersonDetails(caseId, openShareSheet: openShareSheet),
+    onAppUpdateTapped: _navigateToAppUpdatePrompt,
+    onDepartmentBatchTapped: _navigateToDepartmentCases,
     requestPermissionIfNeeded: false,
   ).then((_) {
     AppLogger.debug('Main', '✅ FCM inicializado en segundo plano');
@@ -357,22 +364,96 @@ Future<void> _initializePoliceNotifications() async {
 bool _authUiReadyForNotificationNav = false;
 String? _pendingNotificationCaseId;
 bool _pendingNotificationIsPolice = false;
+bool _pendingNotificationShareSheet = false;
+bool _pendingAppUpdateTap = false;
+bool _pendingDepartmentBatchTap = false;
+String? _pendingBatchDepartment;
+String? _pendingBatchFallbackCaseId;
+
+String? _lastNavigatedCaseId;
+DateTime? _lastNavigatedCaseAt;
 
 void markAuthUiReadyForNotifications() {
   if (_authUiReadyForNotificationNav) return;
   _authUiReadyForNotificationNav = true;
   final pendingId = _pendingNotificationCaseId;
   final pendingPolice = _pendingNotificationIsPolice;
+  final pendingShare = _pendingNotificationShareSheet;
+  final pendingUpdate = _pendingAppUpdateTap;
+  final pendingBatch = _pendingDepartmentBatchTap;
+  final batchDept = _pendingBatchDepartment;
+  final batchFallback = _pendingBatchFallbackCaseId;
+
   if (pendingId != null && pendingId.isNotEmpty) {
     _pendingNotificationCaseId = null;
+    _pendingNotificationShareSheet = false;
     Future.delayed(const Duration(milliseconds: 220), () {
       if (pendingPolice) {
         _navigateToCommentsManagement(pendingId);
       } else {
-        _navigateToMissingPersonDetails(pendingId);
+        _navigateToMissingPersonDetails(pendingId, openShareSheet: pendingShare);
       }
     });
+  } else if (pendingUpdate) {
+    _pendingAppUpdateTap = false;
+    Future.delayed(const Duration(milliseconds: 250), _navigateToAppUpdatePrompt);
+  } else if (pendingBatch) {
+    _pendingDepartmentBatchTap = false;
+    _pendingBatchDepartment = null;
+    _pendingBatchFallbackCaseId = null;
+    Future.delayed(
+      const Duration(milliseconds: 220),
+      () => _navigateToDepartmentCases(batchDept, batchFallback),
+    );
   }
+}
+
+void _showNavigationFeedback(String message, {bool isError = false}) {
+  final ctx = navigatorKey.currentContext;
+  if (ctx == null) return;
+  final sem = ctx.semantic;
+  ScaffoldMessenger.of(ctx).hideCurrentSnackBar();
+  ScaffoldMessenger.of(ctx).showSnackBar(
+    SnackBar(
+      content: Text(message),
+      backgroundColor: isError ? sem.emergencyCrimson : sem.brandNavy,
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 3),
+    ),
+  );
+}
+
+Future<void> _navigateToAppUpdatePrompt() async {
+  if (!_authUiReadyForNotificationNav || navigatorKey.currentContext == null) {
+    _pendingAppUpdateTap = true;
+    return;
+  }
+  await AppUpdateService.checkAndPromptIfAvailable(
+    navigatorKey.currentContext!,
+    fromNotification: true,
+  );
+}
+
+Future<void> _navigateToDepartmentCases(
+  String? department,
+  String? fallbackCaseId,
+) async {
+  if (!_authUiReadyForNotificationNav || navigatorKey.currentState == null) {
+    _pendingDepartmentBatchTap = true;
+    _pendingBatchDepartment = department;
+    _pendingBatchFallbackCaseId = fallbackCaseId;
+    return;
+  }
+
+  navigatorKey.currentState?.push(
+    MaterialPageRoute(
+      settings: const RouteSettings(name: '/casos_departamento'),
+      builder: (_) => const CitizenHomeScreen(
+        initialIndex: 1,
+        initialMissingFilter: MissingQuickFilter.miDepartamento,
+      ),
+    ),
+  );
 }
 
 // Función para navegar a gestión de comentarios (POLICÍAS)
@@ -401,6 +482,7 @@ Future<void> _navigateToCommentsManagement(String desaparecidoId) async {
       // Navegar a la pantalla de gestión de comentarios
       navigatorKey.currentState?.push(
         MaterialPageRoute(
+          settings: RouteSettings(name: '/police_comments/$desaparecidoId'),
           builder:
               (context) =>
                   PoliceCommentsManagementScreen(desaparecido: desaparecido),
@@ -410,6 +492,7 @@ Future<void> _navigateToCommentsManagement(String desaparecidoId) async {
       AppLogger.debug('Main', '📱 [NAVIGATION] Navegación exitosa a gestión de comentarios');
     } else {
       AppLogger.error('Main', '❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
+      _showNavigationFeedback('No se encontró la ficha solicitada.', isError: true);
     }
   } catch (e) {
     AppLogger.error('Main', '❌ [NAVIGATION] Error al navegar a gestión de comentarios: $e');
@@ -441,21 +524,41 @@ Future<void> checkAndOpenInitialCaseDeepLink() async {
   }
 }
 
-// Función para navegar a detalles de persona desaparecida (CIUDADANOS)
-Future<void> _navigateToMissingPersonDetails(String desaparecidoId) async {
+// Función para navegar directo a la ficha de la persona desaparecida
+Future<void> _navigateToMissingPersonDetails(
+  String desaparecidoId, {
+  bool openShareSheet = false,
+}) async {
+  final cleanId = desaparecidoId.trim();
+  if (cleanId.isEmpty) return;
+
   if (!_authUiReadyForNotificationNav || navigatorKey.currentState == null) {
-    _pendingNotificationCaseId = desaparecidoId;
+    _pendingNotificationCaseId = cleanId;
     _pendingNotificationIsPolice = false;
+    _pendingNotificationShareSheet = openShareSheet;
     return;
   }
-  try {
-    AppLogger.debug('Main', '🧭 [NAVIGATION] Navegando CIUDADANO a detalles de persona desaparecida para caso: $desaparecidoId',);
 
-    // Obtener datos del desaparecido
+  final now = DateTime.now();
+  if (_lastNavigatedCaseId == cleanId &&
+      _lastNavigatedCaseAt != null &&
+      now.difference(_lastNavigatedCaseAt!) < const Duration(seconds: 2)) {
+    return;
+  }
+  _lastNavigatedCaseId = cleanId;
+  _lastNavigatedCaseAt = now;
+
+  try {
+    AppLogger.debug('Main', '🧭 [NAVIGATION] Navegando directo a ficha de persona desaparecida: $cleanId',);
+
+    await SessionService.ensureFirebaseAuth(
+      timeout: const Duration(seconds: 4),
+    );
+
     final doc =
         await FirebaseFirestore.instance
             .collection('desaparecidos')
-            .doc(desaparecidoId)
+            .doc(cleanId)
             .get();
 
     if (doc.exists) {
@@ -464,20 +567,30 @@ Future<void> _navigateToMissingPersonDetails(String desaparecidoId) async {
 
       AppLogger.debug('Main', '✅ [NAVIGATION] Caso encontrado: ${desaparecido.nombres} ${desaparecido.apellidos}',);
 
-      // Navegar a la pantalla de detalles para ciudadanos
       navigatorKey.currentState?.push(
         MaterialPageRoute(
+          settings: RouteSettings(name: '/caso/$cleanId'),
           builder:
-              (context) =>
-                  MissingPersonDetailsScreen(desaparecido: desaparecido),
+              (context) => MissingPersonDetailsScreen(
+                desaparecido: desaparecido,
+                autoOpenShare: openShareSheet,
+              ),
         ),
       );
 
-      AppLogger.debug('Main', '📱 [NAVIGATION] Navegación exitosa a detalles de persona desaparecida',);
+      AppLogger.debug('Main', '📱 [NAVIGATION] Navegación exitosa a ficha del desaparecido',);
     } else {
-      AppLogger.error('Main', '❌ [NAVIGATION] Caso no encontrado: $desaparecidoId');
+      AppLogger.error('Main', '❌ [NAVIGATION] Caso no encontrado: $cleanId');
+      _showNavigationFeedback(
+        'La ficha solicitada ya no se encuentra disponible.',
+        isError: true,
+      );
     }
   } catch (e) {
     AppLogger.error('Main', '❌ [NAVIGATION] Error al navegar a detalles de persona desaparecida: $e',);
+    _showNavigationFeedback(
+      'No se pudo abrir la ficha por conexión inestable. Reintenta en unos segundos.',
+      isError: true,
+    );
   }
 }

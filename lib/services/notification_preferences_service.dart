@@ -68,6 +68,7 @@ class NotificationPreferencesService extends ChangeNotifier {
   static const String _kAmberCriticalKey = 'notif_pref_amber_v1';
   static const String _kFoundUpdatesKey = 'notif_pref_found_v1';
   static const String _kQuietHoursKey = 'notif_pref_quiet_hours_v1';
+  static const String _kAppUpdatesKey = 'notif_pref_app_updates_v1';
   static const String _kPrePromptDoneKey = 'notif_pre_prompt_completed_v1';
 
   static const int defaultQuietStartHour = 22;
@@ -79,6 +80,7 @@ class NotificationPreferencesService extends ChangeNotifier {
   bool _amberCriticalEnabled = true;
   bool _foundUpdatesEnabled = true;
   bool _quietHoursEnabled = false;
+  bool _appUpdatesEnabled = true;
   bool _prePromptCompleted = false;
 
   bool get isLoaded => _loaded;
@@ -87,6 +89,7 @@ class NotificationPreferencesService extends ChangeNotifier {
   bool get amberCriticalEnabled => _amberCriticalEnabled;
   bool get foundUpdatesEnabled => _foundUpdatesEnabled;
   bool get quietHoursEnabled => _quietHoursEnabled;
+  bool get appUpdatesEnabled => _appUpdatesEnabled;
   bool get prePromptCompleted => _prePromptCompleted;
 
   Future<void> ensureLoaded() async {
@@ -99,6 +102,7 @@ class NotificationPreferencesService extends ChangeNotifier {
       _amberCriticalEnabled = prefs.getBool(_kAmberCriticalKey) ?? true;
       _foundUpdatesEnabled = prefs.getBool(_kFoundUpdatesKey) ?? true;
       _quietHoursEnabled = prefs.getBool(_kQuietHoursKey) ?? false;
+      _appUpdatesEnabled = prefs.getBool(_kAppUpdatesKey) ?? true;
       _prePromptCompleted = prefs.getBool(_kPrePromptDoneKey) ?? false;
     } catch (e) {
       debugPrint('⚠️ [NotifPrefs] Error cargando preferencias: $e');
@@ -112,6 +116,7 @@ class NotificationPreferencesService extends ChangeNotifier {
     bool? amberCriticalEnabled,
     bool? foundUpdatesEnabled,
     bool? quietHoursEnabled,
+    bool? appUpdatesEnabled,
     bool? prePromptCompleted,
   }) async {
     await ensureLoaded();
@@ -133,6 +138,9 @@ class NotificationPreferencesService extends ChangeNotifier {
     if (quietHoursEnabled != null) {
       _quietHoursEnabled = quietHoursEnabled;
     }
+    if (appUpdatesEnabled != null) {
+      _appUpdatesEnabled = appUpdatesEnabled;
+    }
     if (prePromptCompleted != null) {
       _prePromptCompleted = prePromptCompleted;
     }
@@ -147,6 +155,7 @@ class NotificationPreferencesService extends ChangeNotifier {
         prefs.setBool(_kAmberCriticalKey, _amberCriticalEnabled),
         prefs.setBool(_kFoundUpdatesKey, _foundUpdatesEnabled),
         prefs.setBool(_kQuietHoursKey, _quietHoursEnabled),
+        prefs.setBool(_kAppUpdatesKey, _appUpdatesEnabled),
         prefs.setBool(_kPrePromptDoneKey, _prePromptCompleted),
       ]);
     } catch (e) {
@@ -164,6 +173,7 @@ class NotificationPreferencesService extends ChangeNotifier {
     _amberCriticalEnabled = true;
     _foundUpdatesEnabled = true;
     _quietHoursEnabled = false;
+    _appUpdatesEnabled = true;
     _prePromptCompleted = false;
     _loaded = true;
     notifyListeners();
@@ -175,6 +185,7 @@ class NotificationPreferencesService extends ChangeNotifier {
         prefs.remove(_kAmberCriticalKey),
         prefs.remove(_kFoundUpdatesKey),
         prefs.remove(_kQuietHoursKey),
+        prefs.remove(_kAppUpdatesKey),
         prefs.remove(_kPrePromptDoneKey),
       ]);
     } catch (_) {}
@@ -191,13 +202,27 @@ class NotificationPreferencesService extends ChangeNotifier {
         .replaceAll('Ó', 'O')
         .replaceAll('Ú', 'U')
         .replaceAll('Ñ', 'N');
-    return upper
+    final clean = upper
         .replaceAll(RegExp(r'[^A-Z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
+    if (clean == 'CUZCO') return 'CUSCO';
+    if (clean == 'LIMA_METROPOLITANA' ||
+        clean == 'LIMA_PROVINCIAS' ||
+        clean == 'REGPOL_LIMA') {
+      return 'LIMA';
+    }
+    if (clean == 'PROVINCIA_CONSTITUCIONAL_DEL_CALLAO' ||
+        clean == 'PROV_CONST_DEL_CALLAO') {
+      return 'CALLAO';
+    }
+    return clean;
   }
 
   /// Calcula la lista determinista de Topics FCM activos según las preferencias actuales.
-  Set<String> computeDesiredTopics({String? department}) {
+  Set<String> computeDesiredTopics({
+    String? department,
+    bool includeDirectOtaUpdateTopic = false,
+  }) {
     if (!_notificationsEnabled || _scope == AlertScope.muted) {
       return const <String>{};
     }
@@ -209,6 +234,12 @@ class NotificationPreferencesService extends ChangeNotifier {
 
     if (_foundUpdatesEnabled) {
       topics.add('alerts_found');
+    }
+
+    if (includeDirectOtaUpdateTopic &&
+        _appUpdatesEnabled &&
+        _scope != AlertScope.amberOnly) {
+      topics.add('updates_direct_ota');
     }
 
     switch (_scope) {
@@ -255,6 +286,14 @@ class NotificationPreferencesService extends ChangeNotifier {
 
     if (!_notificationsEnabled || _scope == AlertScope.muted) {
       return false;
+    }
+
+    if (type == 'app_update') {
+      if (!_appUpdatesEnabled || _scope == AlertScope.amberOnly) {
+        return false;
+      }
+      if (isCurrentlyInQuietHours(now)) return false;
+      return true;
     }
 
     if (type == 'case_found') {
@@ -328,6 +367,7 @@ class NotificationPreferencesService extends ChangeNotifier {
     bool? amberCriticalEnabled,
     bool? foundUpdatesEnabled,
     bool? quietHoursEnabled,
+    bool? appUpdatesEnabled,
     bool? prePromptCompleted,
   }) {
     _loaded = true;
@@ -343,6 +383,9 @@ class NotificationPreferencesService extends ChangeNotifier {
     }
     if (quietHoursEnabled != null) {
       _quietHoursEnabled = quietHoursEnabled;
+    }
+    if (appUpdatesEnabled != null) {
+      _appUpdatesEnabled = appUpdatesEnabled;
     }
     if (prePromptCompleted != null) {
       _prePromptCompleted = prePromptCompleted;

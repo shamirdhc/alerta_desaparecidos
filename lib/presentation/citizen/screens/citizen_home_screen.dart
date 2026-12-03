@@ -38,6 +38,9 @@ import '../widgets/citizen_user_hub_sheet.dart';
 import '../../../common/constants/peru_locations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../main.dart' show navigatorKey;
+import '../../../services/fcm_notification_service.dart';
+import '../../../services/notification_counter_service.dart';
+import '../../../services/notification_history_service.dart';
 import '../../../services/pwa_install_service.dart';
 import '../../../services/app_update_service.dart';
 import '../../../core/config/app_distribution.dart';
@@ -59,7 +62,12 @@ import '../../../core/utils/executive_and_duplicate_helpers.dart';
 /// 4. Acceso Rápido a Ajustes y Temas (Claro/Oscuro con contraste WCAG AAA).
 class CitizenHomeScreen extends StatefulWidget {
   final int initialIndex;
-  const CitizenHomeScreen({super.key, this.initialIndex = 0});
+  final MissingQuickFilter initialMissingFilter;
+  const CitizenHomeScreen({
+    super.key,
+    this.initialIndex = 0,
+    this.initialMissingFilter = MissingQuickFilter.todos,
+  });
 
   @override
   State<CitizenHomeScreen> createState() => _CitizenHomeScreenState();
@@ -84,6 +92,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
     _selectedIndex = widget.initialIndex;
     _checkInitialTabPreference();
     _loadUserProfile();
+    unawaited(NotificationHistoryService().initialize());
+    unawaited(NotificationCounterService().initialize());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null &&
@@ -95,36 +105,36 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
         }
       }
 
-      // UX Experto: No abrir el Drawer automáticamente encima del Inicio para no marear ni desorientar al usuario.
-
-      // PwaInstallService se gestiona de forma interactiva y no intrusiva
+      // UX Experto: coordinar prompts iniciales de forma secuencial para nunca apilar modales.
       PwaInstallService.checkAndShowAutoInstallPrompt(
         context,
         delay: const Duration(seconds: 4),
       );
-
-      // Verificación automática de actualizaciones OTA exclusiva del canal directOta
-      if (AppDistribution.supportsInAppApkOta) {
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) {
-            AppUpdateService.checkAndPromptIfAvailable(context);
-          }
-        });
-      }
-
-      // Pre-prompt contextual de notificaciones (solo una vez si aún no decidió en OS)
-      if (!kIsWeb || !PwaInstallService.isInstallOptionAvailable) {
-        unawaited(
-          Future.delayed(const Duration(seconds: 2), () {
-            if (!mounted) return;
-            NotificationPreferencesSheet.showContextualPromptIfNeeded(
-              context,
-              userDepartment: _userDepartment,
-            );
-          }),
-        );
-      }
+      unawaited(_runStartupPrompts());
     });
+  }
+
+  Future<void> _runStartupPrompts() async {
+    await Future.delayed(const Duration(seconds: 2));
+    if (!mounted) return;
+
+    bool showedNotifPrompt = false;
+    if (!kIsWeb || !PwaInstallService.isInstallOptionAvailable) {
+      showedNotifPrompt =
+          await NotificationPreferencesSheet.showContextualPromptIfNeeded(
+            context,
+            userDepartment: _userDepartment,
+          );
+    }
+
+    if (AppDistribution.supportsInAppApkOta && mounted) {
+      await Future.delayed(
+        Duration(seconds: showedNotifPrompt ? 2 : 1),
+      );
+      if (mounted) {
+        await AppUpdateService.checkAndPromptIfAvailable(context);
+      }
+    }
   }
 
   Future<void> _checkInitialTabPreference() async {
@@ -219,6 +229,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
         ),
         body: _CitizenHomeScreenBody(
           selectedIndex: _selectedIndex,
+          initialMissingFilter: widget.initialMissingFilter,
           onIndexChanged: (index) {
             setState(() {
               _selectedIndex = index;
@@ -348,6 +359,12 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
               departamento: finalDept,
               provincia: finalProv,
             );
+
+            if (finalDept != cachedDept.trim().toUpperCase()) {
+              unawaited(
+                FCMNotificationService().syncCurrentSessionAndPreferences(),
+              );
+            }
           }
         }
       }
@@ -584,81 +601,98 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
     final isDesktop = AdaptiveCommandScaffold.isDesktopViewport(context);
     final hasInstallPrompt = PwaInstallService.isInstallOptionAvailable;
 
-    return Semantics(
-      button: true,
-      label: 'Cuenta y accesos rápidos',
-      child: InkWell(
-        borderRadius: AppRadii.pillRadius,
-        onTap: () => _openUserHubMenu(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-          child: isDesktop
-              ? Container(
-                  padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
-                  decoration: BoxDecoration(
-                    color: sem.surfaceSubtle,
-                    borderRadius: AppRadii.pillRadius,
-                    border: Border.all(
-                      color: sem.borderHairline,
-                      width: AppBorders.hairline,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildAvatarCircle(sem, initials, size: 32, showInstallDot: hasInstallPrompt),
-                      const SizedBox(width: 8),
-                      Text(
-                        SpectatorModeService.isSpectator ? 'Cuenta' : _firstNameLabel(),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: sem.textPrimary,
+    return ValueListenableBuilder<List<NotificationHistoryItem>>(
+      valueListenable: NotificationHistoryService().historyNotifier,
+      builder: (context, historyItems, _) {
+        final hasUnreadAlerts = historyItems.any(
+          (item) => item.type != 'comment' && !item.isRead,
+        );
+        final showBadgeDot = hasInstallPrompt || hasUnreadAlerts;
+
+        return Semantics(
+          button: true,
+          label: 'Cuenta y accesos rápidos',
+          child: InkWell(
+            borderRadius: AppRadii.pillRadius,
+            onTap: () => _openUserHubMenu(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+              child: isDesktop
+                  ? Container(
+                      padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
+                      decoration: BoxDecoration(
+                        color: sem.surfaceSubtle,
+                        borderRadius: AppRadii.pillRadius,
+                        border: Border.all(
+                          color: sem.borderHairline,
+                          width: AppBorders.hairline,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 17,
-                        color: sem.textSecondary,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildAvatarCircle(
+                            sem,
+                            initials,
+                            size: 32,
+                            showInstallDot: showBadgeDot,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            SpectatorModeService.isSpectator
+                                ? 'Cuenta'
+                                : _firstNameLabel(),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: sem.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 17,
+                            color: sem.textSecondary,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                )
-              : Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    _buildAvatarCircle(
-                      sem,
-                      initials,
-                      size: 38,
-                      showInstallDot: hasInstallPrompt,
-                    ),
-                    Positioned(
-                      right: -2,
-                      bottom: -2,
-                      child: Container(
-                        width: 15,
-                        height: 15,
-                        decoration: BoxDecoration(
-                          color: sem.surfaceCard,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: sem.goldAccent,
-                            width: 1.1,
+                    )
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        _buildAvatarCircle(
+                          sem,
+                          initials,
+                          size: 38,
+                          showInstallDot: showBadgeDot,
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              color: sem.surfaceCard,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: sem.goldAccent,
+                                width: 1.1,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 11,
+                              color: sem.textPrimary,
+                            ),
                           ),
                         ),
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 11,
-                          color: sem.textPrimary,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1330,10 +1364,12 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
 
 class _CitizenHomeScreenBody extends StatefulWidget {
   final int selectedIndex;
+  final MissingQuickFilter initialMissingFilter;
   final Function(int) onIndexChanged;
 
   const _CitizenHomeScreenBody({
     required this.selectedIndex,
+    this.initialMissingFilter = MissingQuickFilter.todos,
     required this.onIndexChanged,
   });
 
@@ -1352,7 +1388,7 @@ class _CitizenHomeScreenBodyState extends State<_CitizenHomeScreenBody> {
           onNavigateToGeneralCatalog: () => widget.onIndexChanged(1),
         ),
         // Index 1: Personas Desaparecidas (Carga sólo al pulsar 'Buscar')
-        (context) => const ViewMissingScreen(),
+        (context) => ViewMissingScreen(initialFilter: widget.initialMissingFilter),
         // Index 2: Personas Encontradas (Carga sólo al pulsar 'Encontrados')
         (context) => const ViewFoundScreen(),
         // Index 3: Guías Educativas (con videos didácticos oficiales)

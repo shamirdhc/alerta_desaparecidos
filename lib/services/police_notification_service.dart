@@ -133,6 +133,18 @@ class PoliceNotificationService {
       onDidReceiveNotificationResponse: _onNotificationResponse,
     );
 
+    try {
+      final launchDetails =
+          await _flutterLocalNotificationsPlugin.getNotificationAppLaunchDetails();
+      if (launchDetails != null &&
+          launchDetails.didNotificationLaunchApp &&
+          launchDetails.notificationResponse != null) {
+        Future.microtask(
+          () => _onNotificationResponse(launchDetails.notificationResponse!),
+        );
+      }
+    } catch (_) {}
+
     // Crear canal de notificación para Android
     const AndroidNotificationChannel channel = AndroidNotificationChannel(
       'police_comments_channel',

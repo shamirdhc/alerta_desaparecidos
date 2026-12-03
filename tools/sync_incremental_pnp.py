@@ -748,7 +748,7 @@ def record_photo_in_cache(case_id, photo_url):
     except Exception as e:
         print(f"⚠️ Error actualizando foto en caché local: {e}")
 
-def process_and_save_case(token, case_info):
+def process_and_save_case(token, case_info, suppress_individual_push=False):
     """Procesa los detalles completos de un caso nuevo, extrae ficha oficial y lo guarda en Firestore."""
     try:
         detail_url = case_info['detail_url']
@@ -893,6 +893,8 @@ def process_and_save_case(token, case_info):
         if is_ubicado:
             doc_fields['fecha_encontrado'] = {'timestampValue': now_iso}
             doc_fields['encontradoDetalles'] = {'stringValue': encontrado_detalles}
+        elif suppress_individual_push:
+            doc_fields['suppress_individual_push'] = {'booleanValue': True}
             
         if fecha_nacimiento_iso:
             doc_fields['fecha_nacimiento'] = {'timestampValue': fecha_nacimiento_iso}
@@ -941,6 +943,7 @@ def process_and_save_case(token, case_info):
         return {
             'doc_id': case_doc_id,
             'id': case_doc_id,
+            'estado': estado_val,
             'nombres': nombres.upper(),
             'apellidos': apellidos.upper(),
             'nombre': f"{nombres} {apellidos}".upper(),
@@ -949,7 +952,8 @@ def process_and_save_case(token, case_info):
             'distrito': distrito,
             'foto_url': uploaded_photo_url,
             'imagen_ficha_url': uploaded_ficha_url or '',
-            'fecha_desaparicion': fecha_desaparicion_iso
+            'fecha_desaparicion': fecha_desaparicion_iso,
+            'edad': edad or '',
         }
     except Exception as e:
         print(f"❌ Error procesando nuevo caso {case_info.get('id')}: {e}")
@@ -1121,13 +1125,59 @@ def run_sync(dry_run=False, origin='local_script'):
     print(f"\n🚀 Procesando e ingiriendo {total_new} casos a Firestore y Storage (incluyendo Nota de Alerta)...")
     ingested_count = 0
     ingested_records = []
+    suppress_bulk = total_new > 1
     with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = [executor.submit(process_and_save_case, token, case) for case in new_cases_to_process]
+        futures = [
+            executor.submit(process_and_save_case, token, case, suppress_bulk)
+            for case in new_cases_to_process
+        ]
         for f in as_completed(futures):
             res = f.result()
             if res:
                 ingested_records.append(res)
                 ingested_count += 1
+
+    if suppress_bulk and ingested_records:
+        active_records = [r for r in ingested_records if r.get('estado', 'activo') == 'activo']
+        if active_records:
+            try:
+                now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                cases_values = []
+                for rec in active_records:
+                    cases_values.append({
+                        'mapValue': {
+                            'fields': {
+                                'id': {'stringValue': rec['id']},
+                                'nombreCompleto': {'stringValue': rec['nombre']},
+                                'departamento': {'stringValue': rec['departamento']},
+                                'provincia': {'stringValue': rec.get('provincia', '')},
+                                'distrito': {'stringValue': rec.get('distrito', '')},
+                                'foto_url': {'stringValue': rec.get('foto_url', '')},
+                                'edad': {'stringValue': str(rec.get('edad', ''))},
+                                'fecha_desaparicion': {'stringValue': rec.get('fecha_desaparicion', '')},
+                                'tipo_alerta': {'stringValue': 'DESAPARECIDO'},
+                            }
+                        }
+                    })
+                batch_url = f"https://firestore.googleapis.com/v1/projects/{FIRESTORE_PROJECT}/databases/(default)/documents/sync_push_batches"
+                batch_payload = {
+                    'fields': {
+                        'origen': {'stringValue': origin},
+                        'created_at': {'timestampValue': now_iso},
+                        'processed': {'booleanValue': False},
+                        'cases': {'arrayValue': {'values': cases_values}},
+                    }
+                }
+                b_req = urllib.request.Request(
+                    batch_url,
+                    data=json.dumps(batch_payload).encode('utf-8'),
+                    headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'},
+                    method='POST',
+                )
+                with urllib.request.urlopen(b_req, timeout=15):
+                    print(f"📣 Lote push segmentado por departamento encolado ({len(active_records)} casos).")
+            except Exception as batch_err:
+                print(f"⚠️ No se pudo encolar lote push por departamento: {batch_err}")
                 
     # Actualizar caché local
     if ingested_records:

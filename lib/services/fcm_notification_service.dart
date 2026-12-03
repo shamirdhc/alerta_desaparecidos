@@ -8,16 +8,35 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../common/styles/styles.dart';
+import '../core/config/app_distribution.dart';
 import '../core/utils/app_logger.dart';
 import '../helpers/web_notification_helper.dart';
 import '../main.dart' show navigatorKey;
+import 'app_update_service.dart';
 import 'notification_counter_service.dart';
 import 'notification_history_service.dart';
 import 'notification_preferences_service.dart';
 import 'session_service.dart';
+
+class ParsedNotificationPayload {
+  final String caseId;
+  final String type;
+  final String? department;
+  final int? buildNumber;
+  final String? actionId;
+
+  const ParsedNotificationPayload({
+    required this.caseId,
+    required this.type,
+    this.department,
+    this.buildNumber,
+    this.actionId,
+  });
+}
 
 class FCMNotificationService {
   static final FCMNotificationService _instance =
@@ -47,6 +66,10 @@ class FCMNotificationService {
   String? _currentUserId;
   Function(String)? _onPoliceNotificationTapped;
   Function(String)? _onCitizenNotificationTapped;
+  void Function(String caseId, {bool openShareSheet})? _onCaseTappedWithAction;
+  VoidCallback? _onAppUpdateTapped;
+  void Function(String? department, String? fallbackCaseId)?
+      _onDepartmentBatchTapped;
 
   NotificationHistoryService? _historyService;
   NotificationCounterService? _counterService;
@@ -76,6 +99,11 @@ class FCMNotificationService {
   Future<void> initialize({
     Function(String)? onPoliceNotificationTapped,
     Function(String)? onCitizenNotificationTapped,
+    void Function(String caseId, {bool openShareSheet})?
+        onCitizenCaseTapped,
+    VoidCallback? onAppUpdateTapped,
+    void Function(String? department, String? fallbackCaseId)?
+        onDepartmentBatchTapped,
     bool requestPermissionIfNeeded = false,
   }) async {
     try {
@@ -86,6 +114,9 @@ class FCMNotificationService {
 
       _onPoliceNotificationTapped = onPoliceNotificationTapped;
       _onCitizenNotificationTapped = onCitizenNotificationTapped;
+      _onCaseTappedWithAction = onCitizenCaseTapped;
+      _onAppUpdateTapped = onAppUpdateTapped;
+      _onDepartmentBatchTapped = onDepartmentBatchTapped;
 
       await NotificationPreferencesService.instance.ensureLoaded();
       await _initializeNotificationServices();
@@ -189,17 +220,14 @@ class FCMNotificationService {
     try {
       final session = await SessionService.getUserSession();
       if (session != null) {
-        _currentUserRole = session['userRole'];
-        _currentUserId = session['userId'];
-
-        if (_currentUserRole == 'police') {
-          _historyService = NotificationHistoryService();
-          await _historyService!.initialize();
-          _counterService = NotificationCounterService();
-          await _counterService!.initialize();
-          _servicesInitialized = true;
-        }
+        _currentUserRole = session['userRole']?.toString();
+        _currentUserId = session['userId']?.toString();
       }
+      _historyService ??= NotificationHistoryService();
+      await _historyService!.initialize();
+      _counterService ??= NotificationCounterService();
+      await _counterService!.initialize();
+      _servicesInitialized = true;
     } catch (e) {
       AppLogger.error(
         'FcmNotificationService',
@@ -229,14 +257,29 @@ class FCMNotificationService {
     await _localNotifications.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        final caseId = _extractCaseIdFromPayload(response.payload);
-        if (caseId.isEmpty) return;
-        _handleNotificationTapFromPayload(
-          caseId,
+        final parsed = parseLocalPayload(
+          response.payload,
           actionId: response.actionId,
         );
+        _dispatchParsedNotificationTap(parsed);
       },
     );
+
+    // Capturar apertura en frío (Cold Start) desde notificación local Android/iOS
+    try {
+      final launchDetails =
+          await _localNotifications.getNotificationAppLaunchDetails();
+      if (launchDetails != null &&
+          launchDetails.didNotificationLaunchApp &&
+          launchDetails.notificationResponse != null) {
+        final resp = launchDetails.notificationResponse!;
+        final parsed = parseLocalPayload(
+          resp.payload,
+          actionId: resp.actionId,
+        );
+        Future.microtask(() => _dispatchParsedNotificationTap(parsed));
+      }
+    } catch (_) {}
 
     const amberChannel = AndroidNotificationChannel(
       'amber_critical_alerts',
@@ -298,6 +341,16 @@ class FCMNotificationService {
       showBadge: true,
     );
 
+    const updatesChannel = AndroidNotificationChannel(
+      'app_updates_channel',
+      '🔄 Actualizaciones de la App',
+      description: 'Avisos informativos cuando hay una nueva versión disponible',
+      importance: Importance.defaultImportance,
+      playSound: false,
+      enableVibration: false,
+      showBadge: true,
+    );
+
     final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
@@ -307,6 +360,7 @@ class FCMNotificationService {
     await androidPlugin?.createNotificationChannel(foundChannel);
     await androidPlugin?.createNotificationChannel(urgentModerationChannel);
     await androidPlugin?.createNotificationChannel(generalChannel);
+    await androidPlugin?.createNotificationChannel(updatesChannel);
   }
 
   /// Sincroniza el token FCM, las preferencias granulares y los Topics suscritos
@@ -332,7 +386,10 @@ class FCMNotificationService {
       final session = await SessionService.getUserSession();
       final userDept = session?['departamento']?.toString();
       final desiredTopics = isAllowed
-          ? prefsService.computeDesiredTopics(department: userDept)
+          ? prefsService.computeDesiredTopics(
+              department: userDept,
+              includeDirectOtaUpdateTopic: AppDistribution.supportsInAppApkOta,
+            )
           : const <String>{};
       await _syncTopics(desiredTopics);
     } catch (e) {
@@ -532,45 +589,129 @@ class FCMNotificationService {
     });
   }
 
-  String _extractCaseIdFromPayload(String? rawPayload) {
+  @visibleForTesting
+  static ParsedNotificationPayload parseLocalPayload(
+    String? rawPayload, {
+    String? actionId,
+  }) {
     final clean = (rawPayload ?? '').trim();
-    if (clean.isEmpty) return '';
+    if (clean.isEmpty) {
+      return ParsedNotificationPayload(
+        caseId: '',
+        type: 'generic',
+        actionId: actionId,
+      );
+    }
     if (clean.startsWith('{')) {
       try {
         final decoded = jsonDecode(clean);
         if (decoded is Map<String, dynamic>) {
-          return (decoded['caseId'] ??
+          final rawType = (decoded['type'] ?? 'generic').toString().trim();
+          final rawDept = (decoded['departamento'] ?? decoded['department'] ?? '')
+              .toString()
+              .trim();
+          final rawBuild = int.tryParse(
+            (decoded['buildNumber'] ?? decoded['build_number'] ?? '')
+                .toString()
+                .trim(),
+          );
+          final rawCaseId = (decoded['caseId'] ??
                   decoded['missingPersonId'] ??
                   decoded['desaparecidoId'] ??
                   '')
               .toString()
               .trim();
+          return ParsedNotificationPayload(
+            caseId: rawCaseId,
+            type: rawType.isEmpty ? 'generic' : rawType,
+            department: rawDept.isEmpty ? null : rawDept,
+            buildNumber: rawBuild,
+            actionId: actionId,
+          );
         }
       } catch (_) {}
     }
-    return clean;
+    return ParsedNotificationPayload(
+      caseId: clean,
+      type: 'generic',
+      actionId: actionId,
+    );
+  }
+
+  @visibleForTesting
+  static bool shouldRouteToPoliceComments({
+    required String? userRole,
+    required String? notificationType,
+  }) {
+    if (userRole != 'police') return false;
+    final cleanType = (notificationType ?? '').trim().toLowerCase();
+    return cleanType == 'comment';
+  }
+
+  void _dispatchParsedNotificationTap(ParsedNotificationPayload parsed) {
+    _handleNotificationTapFromPayload(
+      parsed.caseId,
+      actionId: parsed.actionId,
+      notificationType: parsed.type,
+      department: parsed.department,
+    );
   }
 
   void _handleNotificationTapFromPayload(
     String missingPersonId, {
     String? actionId,
     String? notificationType,
+    String? department,
   }) {
+    final cleanType = (notificationType ?? '').trim().toLowerCase();
     final cleanId = missingPersonId.trim();
+
+    if (cleanType == 'app_update') {
+      AppLogger.debug(
+        'FcmNotificationService',
+        '🔄 [FCM] Tap en aviso de actualización disponible',
+      );
+      _onAppUpdateTapped?.call();
+      return;
+    }
+
+    if (cleanType == 'batch_missing_summary') {
+      AppLogger.debug(
+        'FcmNotificationService',
+        '📣 [FCM] Tap en resumen por departamento (dept=$department, fallback=$cleanId)',
+      );
+      if (_onDepartmentBatchTapped != null) {
+        _onDepartmentBatchTapped!(department, cleanId.isEmpty ? null : cleanId);
+        return;
+      }
+      if (cleanId.isNotEmpty) {
+        _onCitizenNotificationTapped?.call(cleanId);
+      }
+      return;
+    }
+
     if (cleanId.isEmpty) return;
 
     AppLogger.debug(
       'FcmNotificationService',
-      '👆 [FCM] Tap notificación ($cleanId, action=$actionId, rol=$_currentUserRole)',
+      '👆 [FCM] Tap notificación ($cleanId, type=$cleanType, action=$actionId, rol=$_currentUserRole)',
     );
 
-    if (_currentUserRole == 'police' && notificationType == 'comment') {
+    if (shouldRouteToPoliceComments(
+      userRole: _currentUserRole,
+      notificationType: cleanType,
+    )) {
       _onPoliceNotificationTapped?.call(cleanId);
       return;
     }
 
-    if (_currentUserRole == 'police' && notificationType == null) {
-      _onPoliceNotificationTapped?.call(cleanId);
+    if (actionId == 'share_info' && _onCaseTappedWithAction != null) {
+      _onCaseTappedWithAction!(cleanId, openShareSheet: true);
+      return;
+    }
+
+    if (_onCaseTappedWithAction != null) {
+      _onCaseTappedWithAction!(cleanId, openShareSheet: false);
       return;
     }
 
@@ -584,8 +725,13 @@ class FCMNotificationService {
         (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
             .toString()
             .trim();
+    final department = (data['departamento'] ?? data['department'] ?? '')
+        .toString()
+        .trim();
 
-    if (missingPersonId.isEmpty) {
+    if (notificationType != 'app_update' &&
+        notificationType != 'batch_missing_summary' &&
+        missingPersonId.isEmpty) {
       AppLogger.warn(
         'FcmNotificationService',
         '⚠️ [FCM] Notificación sin ID de caso navegable (type=$notificationType)',
@@ -595,7 +741,8 @@ class FCMNotificationService {
 
     _handleNotificationTapFromPayload(
       missingPersonId,
-      notificationType: notificationType.isEmpty ? null : notificationType,
+      notificationType: notificationType.isEmpty ? 'generic' : notificationType,
+      department: department.isEmpty ? null : department,
     );
   }
 
@@ -610,17 +757,40 @@ class FCMNotificationService {
             .toString()
             .trim();
     final commentId = (data['commentId'] ?? '').toString().trim();
+    final remoteBuild = int.tryParse(
+          (data['buildNumber'] ?? data['build_number'] ?? '').toString().trim(),
+        ) ??
+        0;
 
     final dedupKey = commentId.isNotEmpty
         ? 'comment_$commentId'
         : (message.messageId ??
-              '${notificationType}_${missingPersonId}_${notification?.title ?? data['title'] ?? ''}');
+              '${notificationType}_${missingPersonId}_${remoteBuild > 0 ? remoteBuild : (notification?.title ?? data['title'] ?? '')}');
     if (hasRecentlyProcessedKey(dedupKey)) {
       AppLogger.debug(
         'FcmNotificationService',
         '⏭️ [FCM] Mensaje duplicado omitido ($dedupKey)',
       );
       return;
+    }
+
+    if (notificationType == 'app_update') {
+      int currentBuild = 0;
+      try {
+        final pkg = await PackageInfo.fromPlatform();
+        currentBuild = int.tryParse(pkg.buildNumber) ?? 0;
+      } catch (_) {}
+      if (!AppUpdateService.shouldNotifyForRemoteUpdate(
+        currentBuild: currentBuild,
+        remoteBuild: remoteBuild,
+        supportsOta: AppDistribution.supportsInAppApkOta,
+      )) {
+        AppLogger.debug(
+          'FcmNotificationService',
+          '⏭️ [FCM] Aviso app_update omitido (build=$currentBuild vs remoto=$remoteBuild, canal=${AppDistribution.current.name})',
+        );
+        return;
+      }
     }
 
     final isAmber =
@@ -658,15 +828,28 @@ class FCMNotificationService {
     final nombreCompleto =
         data['nombreCompleto'] ?? data['desaparecidoNombre'] ?? 'Alerta de Búsqueda';
 
+    if (notificationType != 'comment') {
+      await _saveNotificationToHistory(
+        desaparecidoId: missingPersonId,
+        desaparecidoNombre: nombreCompleto.toString(),
+        title: title,
+        body: body,
+        departamento: caseDept,
+        commentId: commentId,
+        type: notificationType,
+      );
+    }
+
     if (kIsWeb) {
       if (_currentUserRole == 'police' && notificationType == 'comment') {
         await _saveNotificationToHistory(
           desaparecidoId: missingPersonId,
-          desaparecidoNombre: nombreCompleto,
+          desaparecidoNombre: nombreCompleto.toString(),
           title: title,
           body: body,
           departamento: caseDept,
           commentId: commentId,
+          type: 'comment',
         );
       }
 
@@ -684,11 +867,15 @@ class FCMNotificationService {
         title: title,
         body: body,
         missingPersonId: missingPersonId,
+        notificationType: notificationType,
+        department: caseDept,
       );
       return;
     }
 
-    if (notificationType == 'new_missing_person' ||
+    if (notificationType == 'app_update') {
+      await _showAppUpdateNotification(message);
+    } else if (notificationType == 'new_missing_person' ||
         notificationType == 'amber_alert') {
       await _showMissingPersonNotification(message, isAmber: isAmber);
     } else if (notificationType == 'comment') {
@@ -702,10 +889,15 @@ class FCMNotificationService {
     required String title,
     required String body,
     required String missingPersonId,
+    String notificationType = 'generic',
+    String? department,
   }) {
     try {
       final context = navigatorKey.currentContext;
       if (context == null) return;
+      final canTap = missingPersonId.isNotEmpty ||
+          notificationType == 'app_update' ||
+          notificationType == 'batch_missing_summary';
 
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -768,12 +960,16 @@ class FCMNotificationService {
                   ],
                 ),
               ),
-              if (missingPersonId.isNotEmpty) ...[
+              if (canTap) ...[
                 const SizedBox(width: AppSpacing.xs),
                 ElevatedButton(
                   onPressed: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    _handleNotificationTapFromPayload(missingPersonId);
+                    _handleNotificationTapFromPayload(
+                      missingPersonId,
+                      notificationType: notificationType,
+                      department: department,
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.goldBrass,
@@ -811,11 +1007,13 @@ class FCMNotificationService {
     required String body,
     required String departamento,
     String? commentId,
+    String type = 'comment',
   }) async {
     try {
-      if (_currentUserRole == 'police' &&
-          _servicesInitialized &&
-          _historyService != null) {
+      if (!_servicesInitialized || _historyService == null) {
+        await _initializeNotificationServices();
+      }
+      if (_historyService != null) {
         final added = await _historyService!.addNotification(
           desaparecidoId: desaparecidoId,
           desaparecidoNombre: desaparecidoNombre,
@@ -826,9 +1024,16 @@ class FCMNotificationService {
               (commentId != null && commentId.trim().isNotEmpty)
                   ? commentId.trim()
                   : '',
+          type: type,
         );
 
-        if (added && _counterService != null && !_counterService!.isDisposed) {
+        final shouldIncrementBadge =
+            added &&
+            _counterService != null &&
+            !_counterService!.isDisposed &&
+            ((_currentUserRole == 'police' && type == 'comment') ||
+                _currentUserRole != 'police');
+        if (shouldIncrementBadge) {
           await _counterService!.incrementUnreadCount();
         }
         return added;
@@ -876,11 +1081,13 @@ class FCMNotificationService {
             .toString()
             .trim();
 
+    final departamento = (data['departamento'] ?? '').toString().trim();
+    final deptSuffix = departamento.isNotEmpty ? departamento : 'Perú';
     final title = isAmber
-        ? '🚨 ALERTA AMBER PRIORITARIA'
-        : '🆘 NUEVA PERSONA DESAPARECIDA';
+        ? '🚨 ALERTA AMBER · $deptSuffix'
+        : '🆘 Desaparecido en $deptSuffix';
     final body =
-        '👤 $nombreCompleto${edad.isNotEmpty && edad != 'Edad no especificada' ? ' ($edad años)' : ''}\n📍 $ubicacion\n⚠️ Tu ayuda compartiendo es vital';
+        '👤 $nombreCompleto${edad.isNotEmpty && edad != 'Edad no especificada' ? ' ($edad años)' : ''}\n📍 $ubicacion\nToca para abrir su ficha completa y difundir.';
 
     final bigText = '''
 $title
@@ -1067,6 +1274,55 @@ ${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
     await _showSummaryNotificationIfNeeded();
   }
 
+  Future<void> _showAppUpdateNotification(RemoteMessage message) async {
+    final notification = message.notification;
+    final data = message.data;
+    final version = (data['version'] ?? '').toString().trim();
+    final buildNumber =
+        int.tryParse((data['buildNumber'] ?? '').toString().trim()) ?? 0;
+    final title = notification?.title ??
+        (version.isNotEmpty
+            ? '🔄 Nueva actualización disponible (v$version)'
+            : '🔄 Nueva actualización disponible');
+    final body = notification?.body ??
+        data['body'] ??
+        'Hay mejoras listas para instalar sin perder tus datos.';
+
+    final androidDetails = AndroidNotificationDetails(
+      'app_updates_channel',
+      '🔄 Actualizaciones de la App',
+      channelDescription:
+          'Avisos informativos cuando hay una nueva versión disponible',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+      icon: '@drawable/ic_stat_alerta',
+      largeIcon: const DrawableResourceAndroidBitmap('@mipmap/launcher_icon'),
+      color: AppColors.goldAmber,
+      playSound: false,
+      enableVibration: false,
+      autoCancel: true,
+      styleInformation: BigTextStyleInformation(body),
+    );
+
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: false,
+    );
+
+    await _localNotifications.show(
+      'app_update'.hashCode,
+      title,
+      body,
+      NotificationDetails(android: androidDetails, iOS: iosDetails),
+      payload: jsonEncode({
+        'type': 'app_update',
+        'version': version,
+        'buildNumber': buildNumber,
+      }),
+    );
+  }
+
   Future<void> _showGenericNotification(RemoteMessage message) async {
     final notification = message.notification;
     final data = message.data;
@@ -1076,7 +1332,9 @@ ${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
         (data['missingPersonId'] ?? data['desaparecidoId'] ?? '')
             .toString()
             .trim();
-    final isFound = data['type'] == 'case_found';
+    final departamento = (data['departamento'] ?? '').toString().trim();
+    final msgType = (data['type'] ?? 'generic').toString().trim();
+    final isFound = msgType == 'case_found';
 
     final androidDetails = AndroidNotificationDetails(
       isFound ? 'case_found_updates' : 'police_general',
@@ -1098,14 +1356,21 @@ ${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
       presentSound: true,
     );
 
+    final notificationId = missingPersonId.isNotEmpty
+        ? missingPersonId.hashCode
+        : (departamento.isNotEmpty
+              ? '${msgType}_$departamento'.hashCode
+              : message.hashCode);
+
     await _localNotifications.show(
-      missingPersonId.isNotEmpty ? missingPersonId.hashCode : message.hashCode,
+      notificationId,
       title,
       body,
       NotificationDetails(android: androidDetails, iOS: iosDetails),
       payload: jsonEncode({
         'caseId': missingPersonId,
-        'type': data['type'] ?? 'generic',
+        'type': msgType,
+        if (departamento.isNotEmpty) 'departamento': departamento,
       }),
     );
   }
@@ -1156,7 +1421,7 @@ ${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
     _currentUserRole = newRole;
     _currentUserId = userId;
 
-    if (newRole == 'police' && !_servicesInitialized) {
+    if (!_servicesInitialized) {
       await _initializeNotificationServices();
     }
 
@@ -1203,6 +1468,9 @@ ${fechaNotificacion.isNotEmpty ? '\n🕐 $fechaNotificacion' : ''}
     _currentUserId = null;
     _onPoliceNotificationTapped = null;
     _onCitizenNotificationTapped = null;
+    _onCaseTappedWithAction = null;
+    _onAppUpdateTapped = null;
+    _onDepartmentBatchTapped = null;
     _historyService = null;
     _counterService = null;
     _servicesInitialized = false;

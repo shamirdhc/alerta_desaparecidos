@@ -38,11 +38,13 @@ import '../../../core/utils/app_logger.dart';
 class MissingPersonDetailsScreen extends StatefulWidget {
   final Desaparecido desaparecido;
   final bool autoOpenPista;
+  final bool autoOpenShare;
 
   const MissingPersonDetailsScreen({
     super.key,
     required this.desaparecido,
     this.autoOpenPista = false,
+    this.autoOpenShare = false,
   });
 
   @override
@@ -89,6 +91,12 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _showReportSightingModal();
+        }
+      });
+    } else if (widget.autoOpenShare) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _shareDetails();
         }
       });
     }

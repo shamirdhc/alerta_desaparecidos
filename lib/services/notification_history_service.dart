@@ -16,6 +16,7 @@ class NotificationHistoryItem {
   final String departamento;
   final bool isRead;
   final String commentId;
+  final String type;
 
   NotificationHistoryItem({
     required this.id,
@@ -27,6 +28,7 @@ class NotificationHistoryItem {
     required this.departamento,
     this.isRead = false,
     required this.commentId,
+    this.type = 'comment',
   });
 
   Map<String, dynamic> toMap() {
@@ -40,6 +42,7 @@ class NotificationHistoryItem {
       'departamento': departamento,
       'isRead': isRead,
       'commentId': commentId,
+      'type': type,
     };
   }
 
@@ -54,6 +57,7 @@ class NotificationHistoryItem {
       departamento: map['departamento'] ?? '',
       isRead: map['isRead'] ?? false,
       commentId: map['commentId'] ?? '',
+      type: (map['type'] ?? 'comment').toString(),
     );
   }
 
@@ -67,6 +71,7 @@ class NotificationHistoryItem {
     String? departamento,
     bool? isRead,
     String? commentId,
+    String? type,
   }) {
     return NotificationHistoryItem(
       id: id ?? this.id,
@@ -78,6 +83,7 @@ class NotificationHistoryItem {
       departamento: departamento ?? this.departamento,
       isRead: isRead ?? this.isRead,
       commentId: commentId ?? this.commentId,
+      type: type ?? this.type,
     );
   }
 }
@@ -155,6 +161,7 @@ class NotificationHistoryService {
     required String body,
     required String departamento,
     required String commentId,
+    String type = 'comment',
   }) async {
     try {
       if (!_isInitialized) {
@@ -183,6 +190,7 @@ class NotificationHistoryService {
         departamento: departamento,
         isRead: false,
         commentId: commentId,
+        type: type,
       );
 
       final currentHistory = List<NotificationHistoryItem>.from(_historyNotifier.value);

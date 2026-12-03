@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../common/styles/app_colors.dart';
 import '../../common/styles/app_theme.dart';
 import '../../common/styles/app_tokens.dart';
+import '../../core/config/app_distribution.dart';
 import '../../services/fcm_notification_service.dart';
 import '../../services/language_service.dart';
 import '../../services/notification_preferences_service.dart';
@@ -39,13 +40,14 @@ class NotificationPreferencesSheet extends StatefulWidget {
 
   /// Muestra un pre-prompt contextual no intrusivo una sola vez cuando el permiso
   /// del sistema aún está sin decidir (`AuthorizationStatus.notDetermined`).
-  static Future<void> showContextualPromptIfNeeded(
+  /// Retorna `true` si mostró el diálogo para coordinar otros avisos iniciales.
+  static Future<bool> showContextualPromptIfNeeded(
     BuildContext context, {
     String? userDepartment,
   }) async {
     final prefsService = NotificationPreferencesService.instance;
     await prefsService.ensureLoaded();
-    if (prefsService.prePromptCompleted) return;
+    if (prefsService.prePromptCompleted) return false;
 
     final status = await FCMNotificationService().getCurrentPermissionStatus();
     if (status == AuthorizationStatus.authorized ||
@@ -54,15 +56,15 @@ class NotificationPreferencesSheet extends StatefulWidget {
       await FCMNotificationService().syncCurrentSessionAndPreferences(
         ensureToken: true,
       );
-      return;
+      return false;
     }
 
     if (status == AuthorizationStatus.denied) {
       await prefsService.markPrePromptCompleted();
-      return;
+      return false;
     }
 
-    if (!context.mounted) return;
+    if (!context.mounted) return false;
     AlertScope chosenScope = prefsService.scope == AlertScope.muted
         ? AlertScope.myDepartment
         : prefsService.scope;
@@ -238,6 +240,7 @@ class NotificationPreferencesSheet extends StatefulWidget {
         },
       ),
     );
+    return true;
   }
 
   @override
@@ -283,6 +286,7 @@ class _NotificationPreferencesSheetState
     bool? amber,
     bool? found,
     bool? quietHours,
+    bool? appUpdates,
   }) async {
     setState(() => _isSyncing = true);
     try {
@@ -300,6 +304,7 @@ class _NotificationPreferencesSheetState
         amberCriticalEnabled: amber,
         foundUpdatesEnabled: found,
         quietHoursEnabled: quietHours,
+        appUpdatesEnabled: appUpdates,
         prePromptCompleted: true,
       );
       await FCMNotificationService().syncCurrentSessionAndPreferences(
@@ -587,6 +592,29 @@ class _NotificationPreferencesSheetState
                             ? null
                             : (val) => _applyUpdate(quietHours: val),
                       ),
+                      if (AppDistribution.supportsInAppApkOta)
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                            'Avisos de nueva versión',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Recibe una notificación silenciosa cuando exista una actualización disponible',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: sem.textSecondary,
+                            ),
+                          ),
+                          value: _prefsService.appUpdatesEnabled,
+                          activeTrackColor: sem.brandNavy,
+                          onChanged: !enabled || _isSyncing
+                              ? null
+                              : (val) => _applyUpdate(appUpdates: val),
+                        ),
                     ],
                   ),
                 ),
@@ -664,9 +692,9 @@ class _ScopeChoiceTile extends StatelessWidget {
                 ],
               ),
             ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
+      );
   }
 }

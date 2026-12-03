@@ -7,6 +7,7 @@ import '../../../common/styles/app_theme.dart';
 import '../../../common/styles/app_tokens.dart';
 import '../../../services/account_deletion_service.dart';
 import '../../../services/language_service.dart';
+import '../../../services/notification_history_service.dart';
 import '../../../services/notification_preferences_service.dart';
 import '../../../services/theme_service.dart';
 import '../../../services/ugc_safety_service.dart';
@@ -14,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../common_widgets/adaptive_command_scaffold.dart';
 import '../../common_widgets/notification_preferences_sheet.dart';
 import '../../common_widgets/sintrap_textured_card.dart';
+import 'citizen_alert_history_sheet.dart';
 
 /// Hub ejecutivo de usuario que agrupa Perfil, SOS 114, Tema/Idioma,
 /// Instalación de App/APK, Actualizaciones OTA, Privacidad y Diagnóstico en un solo acceso,
@@ -412,6 +414,33 @@ class CitizenUserHubSheet extends StatelessWidget {
                           onTap: () {
                             Navigator.pop(context);
                             NotificationPreferencesSheet.show(context);
+                          },
+                        );
+                      },
+                    ),
+                    Divider(height: 1, color: sem.borderHairline),
+                    ValueListenableBuilder<List<NotificationHistoryItem>>(
+                      valueListenable: NotificationHistoryService().historyNotifier,
+                      builder: (ctx, items, _) {
+                        final unreadAlerts = items
+                            .where((i) => i.type != 'comment' && !i.isRead)
+                            .length;
+                        return _buildGroupedMenuRow(
+                          context,
+                          icon: Icons.history_rounded,
+                          iconColor: unreadAlerts > 0
+                              ? sem.emergencyCrimson
+                              : sem.goldAccent,
+                          title: strings.isQuechua
+                              ? 'Qayna Willakuykuna'
+                              : 'Historial de Alertas recientes',
+                          subtitle: unreadAlerts > 0
+                              ? '$unreadAlerts aviso(s) nuevo(s) · tocar para ver fichas'
+                              : 'Revisa alertas recibidas y abre fichas directas',
+                          badgeText: unreadAlerts > 0 ? '$unreadAlerts' : null,
+                          onTap: () {
+                            Navigator.pop(context);
+                            CitizenAlertHistorySheet.show(context);
                           },
                         );
                       },
