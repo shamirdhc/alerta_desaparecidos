@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import '../../services/session_service.dart';
@@ -22,8 +23,15 @@ class ErrorTelemetryService {
   String? _appVersion;
   Map<String, dynamic>? _deviceMeta;
 
-  /// Inicializa los datos del entorno (versión, sistema operativo, etc.)
+  /// Inicializa los datos del entorno (versión, sistema operativo, etc.) y Crashlytics nativo
   Future<void> init() async {
+    if (!kIsWeb) {
+      try {
+        await FirebaseCrashlytics.instance
+            .setCrashlyticsCollectionEnabled(!kDebugMode);
+      } catch (_) {}
+    }
+
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       _appVersion = '${packageInfo.version}+${packageInfo.buildNumber}';
@@ -127,8 +135,23 @@ class ErrorTelemetryService {
         'status': 'pendiente', // pendiente, revisado, corregido
       };
 
+      // 3.5 Enviar a Firebase Crashlytics nativo en móvil/desktop cuando corresponda
+      if (!kIsWeb) {
+        try {
+          unawaited(
+            FirebaseCrashlytics.instance.recordError(
+              exception,
+              stackTrace,
+              reason: reason,
+              fatal: isFatal,
+            ),
+          );
+        } catch (_) {}
+      }
+
       // 4. Garantizar auth y guardar en Firestore de forma asíncrona sin bloquear la app
-      await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 3));
+      final authUser = await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 3));
+      if (authUser == null) return;
       await FirebaseFirestore.instance
           .collection(_collectionName)
           .add(errorDoc)

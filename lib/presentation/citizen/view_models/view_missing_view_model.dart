@@ -48,7 +48,42 @@ class ViewMissingViewModel extends ChangeNotifier {
   int _totalCount = 0;
   int get totalCount => _totalCount;
 
-  // 🔥 MÉTODO ROBUSTO PARA EVITAR DUPLICADOS Y FUSIONAR MEJORAS
+  final Map<String, int> _indexById = {};
+  final Map<String, int> _indexByDni = {};
+  final Map<String, int> _indexByNameDept = {};
+  final Map<String, int> _indexByNameDate = {};
+
+  void _clearLoadedData() {
+    _desaparecidos.clear();
+    _indexById.clear();
+    _indexByDni.clear();
+    _indexByNameDept.clear();
+    _indexByNameDate.clear();
+    _fetchedCount = 0;
+  }
+
+  void _registerIndices(Desaparecido d, int idx) {
+    final id = d.id?.trim();
+    final dni = d.dni?.trim();
+    final normName = PeruLocations.normalize('${d.nombres} ${d.apellidos}');
+    final normDept = PeruLocations.normalize(d.departamento ?? '');
+    final dateStr = d.fechaDesaparicion != null
+        ? '${d.fechaDesaparicion!.year}-${d.fechaDesaparicion!.month}-${d.fechaDesaparicion!.day}'
+        : '';
+
+    if (id != null && id.isNotEmpty) _indexById[id] = idx;
+    if (dni != null && dni.isNotEmpty && dni.length >= 8) _indexByDni[dni] = idx;
+    if (normName.isNotEmpty) {
+      if (normDept.isNotEmpty) {
+        _indexByNameDept['$normName|$normDept'] = idx;
+      }
+      if (dateStr.isNotEmpty) {
+        _indexByNameDate['$normName|$dateStr'] = idx;
+      }
+    }
+  }
+
+  // Deduplicación O(1) amortizada para evitar escaneos cuadráticos al paginar
   void _addUniqueDesaparecidos(List<Desaparecido> newData) {
     for (final d in newData) {
       final id = d.id?.trim();
@@ -62,37 +97,36 @@ class ViewMissingViewModel extends ChangeNotifier {
       int existingIdx = -1;
 
       if (id != null && id.isNotEmpty) {
-        existingIdx = _desaparecidos.indexWhere((item) => item.id == id);
+        existingIdx = _indexById[id] ?? -1;
       }
 
       if (existingIdx == -1 && dni != null && dni.isNotEmpty && dni.length >= 8) {
-        existingIdx = _desaparecidos.indexWhere((item) {
-          final itemDni = item.dni?.trim();
-          return itemDni != null && itemDni == dni;
-        });
+        existingIdx = _indexByDni[dni] ?? -1;
       }
 
       if (existingIdx == -1 && normName.isNotEmpty) {
-        existingIdx = _desaparecidos.indexWhere((item) {
-          final itemNormName = PeruLocations.normalize('${item.nombres} ${item.apellidos}');
-          if (itemNormName != normName) return false;
-
-          final itemNormDept = PeruLocations.normalize(item.departamento ?? '');
-          final itemDateStr = item.fechaDesaparicion != null
-              ? '${item.fechaDesaparicion!.year}-${item.fechaDesaparicion!.month}-${item.fechaDesaparicion!.day}'
-              : '';
-
-          final sameDept = normDept.isNotEmpty &&
-              itemNormDept.isNotEmpty &&
-              (normDept == itemNormDept ||
-                  PeruLocations.matchesDepartment(
-                    caseDept: item.departamento,
-                    targetDept: d.departamento ?? '',
-                  ));
-          final sameDate = dateStr.isNotEmpty && itemDateStr.isNotEmpty && dateStr == itemDateStr;
-
-          return sameDept || sameDate;
-        });
+        if (normDept.isNotEmpty) {
+          existingIdx = _indexByNameDept['$normName|$normDept'] ?? -1;
+        }
+        if (existingIdx == -1 && dateStr.isNotEmpty) {
+          existingIdx = _indexByNameDate['$normName|$dateStr'] ?? -1;
+        }
+        if (existingIdx == -1 && normDept.isNotEmpty) {
+          for (int i = 0; i < _desaparecidos.length; i++) {
+            final item = _desaparecidos[i];
+            if (PeruLocations.normalize('${item.nombres} ${item.apellidos}') != normName) {
+              continue;
+            }
+            if ((item.departamento ?? '').isNotEmpty &&
+                PeruLocations.matchesDepartment(
+                  caseDept: item.departamento,
+                  targetDept: d.departamento ?? '',
+                )) {
+              existingIdx = i;
+              break;
+            }
+          }
+        }
       }
 
       if (existingIdx != -1) {
@@ -105,9 +139,12 @@ class ViewMissingViewModel extends ChangeNotifier {
         if ((!existingFoto.contains('firebasestorage') && newFoto.contains('firebasestorage')) ||
             (existingFicha.isEmpty && newFicha.isNotEmpty)) {
           _desaparecidos[existingIdx] = d;
+          _registerIndices(d, existingIdx);
         }
       } else {
+        final idx = _desaparecidos.length;
         _desaparecidos.add(d);
+        _registerIndices(d, idx);
       }
     }
   }
@@ -122,8 +159,7 @@ class ViewMissingViewModel extends ChangeNotifier {
     final int requestId = ++_activeRequestId;
 
     if (forceRefresh) {
-      _desaparecidos.clear();
-      _fetchedCount = 0;
+      _clearLoadedData();
       _lastDesaparecido = null;
       _hasMoreData = true;
       _totalCount = 0;
@@ -152,7 +188,7 @@ class ViewMissingViewModel extends ChangeNotifier {
       limit: _itemsPerPage,
       filter: _currentStatusFilter,
       searchQuery: _currentSearchQuery,
-      offset: 0,
+      offset: _fetchedCount,
     );
 
     if (requestId != _activeRequestId) {
@@ -168,7 +204,7 @@ class ViewMissingViewModel extends ChangeNotifier {
       (response) {
         final newData = response.data;
         _totalCount = response.totalCount;
-        _fetchedCount = newData.length;
+        _fetchedCount += newData.length;
 
         if (newData.isEmpty) {
           _hasMoreData = false;
@@ -176,7 +212,7 @@ class ViewMissingViewModel extends ChangeNotifier {
           _lastDesaparecido = newData.last;
 
           List<Desaparecido> filteredByStatus = newData;
-          if (status == 'encontrado') {
+          if (_currentStatusFilter == MissingFilter.found) {
             filteredByStatus = newData
                 .where((d) => (d.estado ?? '').trim().toLowerCase() == 'encontrado')
                 .toList();

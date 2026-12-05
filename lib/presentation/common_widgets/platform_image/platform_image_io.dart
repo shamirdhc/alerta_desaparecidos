@@ -14,7 +14,7 @@ Widget buildWebOrNativeImage({
   Widget? placeholder,
   Widget? errorWidget,
 }) {
-  Widget img = CachedNetworkImage(
+  return CachedNetworkImage(
     imageUrl: imageUrl,
     width: width,
     height: height,
@@ -22,6 +22,7 @@ Widget buildWebOrNativeImage({
     filterQuality: filterQuality,
     memCacheWidth: memCacheWidth,
     memCacheHeight: memCacheHeight,
+    maxWidthDiskCache: memCacheWidth * 2,
     placeholder: (context, url) => placeholder ?? const SizedBox.shrink(),
     errorWidget: (context, url, err) {
       if (fallbackImageUrl != null &&
@@ -35,6 +36,7 @@ Widget buildWebOrNativeImage({
           filterQuality: filterQuality,
           memCacheWidth: memCacheWidth,
           memCacheHeight: memCacheHeight,
+          maxWidthDiskCache: memCacheWidth * 2,
           placeholder: (context, url) => placeholder ?? const SizedBox.shrink(),
           errorWidget: (context, url, e) => errorWidget ?? const SizedBox.shrink(),
         );
@@ -42,10 +44,5 @@ Widget buildWebOrNativeImage({
       return errorWidget ?? const SizedBox.shrink();
     },
   );
-
-  if (borderRadius != null) {
-    return ClipRRect(borderRadius: borderRadius, child: img);
-  }
-  return img;
 }
 

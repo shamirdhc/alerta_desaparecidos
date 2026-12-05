@@ -445,7 +445,7 @@ class DesaparecidoRemoteDataSource {
     String? provincia,
   }) async {
     try {
-      if (lastDesaparecido == null) {
+      if (lastDesaparecido == null && _cursorSnapshots.length > 600) {
         _cursorSnapshots.clear();
       }
 
@@ -762,9 +762,11 @@ class DesaparecidoRemoteDataSource {
         final futures = await Future.wait([
           query.where('nombres', isGreaterThanOrEqualTo: searchQueryUpper)
                .where('nombres', isLessThan: '${searchQueryUpper}z\uFFFF')
+               .limit(250)
                .get(),
           query.where('apellidos', isGreaterThanOrEqualTo: searchQueryUpper)
                .where('apellidos', isLessThan: '${searchQueryUpper}z\uFFFF')
+               .limit(250)
                .get(),
         ]);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -33,7 +34,8 @@ class AnalyticsTelemetryService {
       _instanceId = prefs.getString('telemetry_instance_id');
       final bool isFirstLaunch = _instanceId == null;
       if (isFirstLaunch) {
-        _instanceId = 'inst_${DateTime.now().millisecondsSinceEpoch}_${(1000 + (DateTime.now().microsecond % 9000))}';
+        final rand = Random.secure().nextInt(900000) + 100000;
+        _instanceId = 'inst_${DateTime.now().millisecondsSinceEpoch}_$rand';
         await prefs.setString('telemetry_instance_id', _instanceId!);
         await prefs.setString('telemetry_first_launch', DateTime.now().toIso8601String());
       }
@@ -73,15 +75,20 @@ class AnalyticsTelemetryService {
       _initialized = true;
 
       // 4. Registrar o actualizar sesión silenciosa garantizando Auth previa
-      await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 4));
-      await _recordSessionHeartbeat(isFirstLaunch, prefs);
+      final authUser = await SessionService.ensureFirebaseAuth(timeout: const Duration(seconds: 4));
+      if (authUser == null) return;
+      await _recordSessionHeartbeat(isFirstLaunch, prefs, authUser.uid);
     } catch (e) {
       debugPrint('⚠️ [AnalyticsTelemetry] Error en init: $e');
     }
   }
 
   /// Registra apertura de sesión e instalación inicial
-  Future<void> _recordSessionHeartbeat(bool isFirstLaunch, SharedPreferences prefs) async {
+  Future<void> _recordSessionHeartbeat(
+    bool isFirstLaunch,
+    SharedPreferences prefs,
+    String uid,
+  ) async {
     try {
       final now = DateTime.now();
       final String monthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
@@ -99,6 +106,7 @@ class AnalyticsTelemetryService {
       
       if (isFirstLaunch) {
         await deviceDocRef.set({
+          'uid': uid,
           'instance_id': _instanceId,
           'platform': _platformName,
           'device_model': _deviceModel,
@@ -118,6 +126,7 @@ class AnalyticsTelemetryService {
         }
       } else {
         await deviceDocRef.set({
+          'uid': uid,
           'last_open': FieldValue.serverTimestamp(),
           'total_sessions': FieldValue.increment(1),
           'app_version': _appVersion,

@@ -27,12 +27,21 @@ class DesaparecidoLocalDataSource {
   static const int currentSeedVersion = 3;
 
   static Database? _database;
+  static Future<Database>? _initFuture;
+
+  static List<int> _decodeGzipIsolate(Uint8List compressed) => gzip.decode(compressed);
 
   Future<Database?> get database async {
     if (kIsWeb) return null;
-    if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    if (_database != null && _database!.isOpen) return _database!;
+    _initFuture ??= _initDatabase();
+    try {
+      _database = await _initFuture!;
+      return _database!;
+    } catch (e) {
+      _initFuture = null;
+      rethrow;
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -49,8 +58,8 @@ class DesaparecidoLocalDataSource {
       try {
         debugPrint('🚀 [LOCAL-DB] Instalando/Actualizando base de datos nacional SQLite precompilada (seed v$currentSeedVersion)...');
         final ByteData data = await rootBundle.load('assets/data/desaparecidos_seed.db.gz');
-        final List<int> compressed = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-        final List<int> bytes = gzip.decode(compressed);
+        final Uint8List compressed = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        final List<int> bytes = await compute(_decodeGzipIsolate, compressed);
         await dbFile.writeAsBytes(bytes, flush: true);
         await prefs.setInt(keySeedVersion, currentSeedVersion);
         await prefs.setInt(keyLastSync, DateTime.now().millisecondsSinceEpoch);
@@ -155,30 +164,21 @@ class DesaparecidoLocalDataSource {
     await batch.commit(noResult: true);
   }
 
-  /// Obtiene los casos de la base de datos local con filtros y paginación
-  Future<List<Desaparecido>> getDesaparecidos({
-    MissingFilter filter = MissingFilter.active,
+  ({String? whereString, List<dynamic> whereArgs}) _buildFilterWhere({
+    required MissingFilter filter,
     String? departamento,
     String? provincia,
     String? searchQuery,
-    int limit = 30,
-    int offset = 0,
-  }) async {
-    if (kIsWeb) return [];
-    final db = await database;
-    if (db == null) return [];
-
+  }) {
     final whereClauses = <String>[];
     final whereArgs = <dynamic>[];
 
-    // 1. Filtro por estado
     if (filter == MissingFilter.found) {
       whereClauses.add("estado = 'encontrado'");
     } else if (filter == MissingFilter.active) {
       whereClauses.add("estado != 'encontrado'");
     }
 
-    // 2. Filtro por departamento
     final cleanDept = departamento?.trim();
     if (cleanDept != null &&
         cleanDept.isNotEmpty &&
@@ -196,7 +196,6 @@ class DesaparecidoLocalDataSource {
       }
     }
 
-    // 2.1 Filtro por provincia
     final cleanProv = provincia?.trim();
     if (cleanProv != null &&
         cleanProv.isNotEmpty &&
@@ -207,7 +206,6 @@ class DesaparecidoLocalDataSource {
       whereArgs.addAll([pLike, pLike]);
     }
 
-    // 3. Filtro por búsqueda de texto (robusto, por partes de nombres, apellidos y sin sensibilidad a tildes)
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
       final tokens = searchQuery.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
       for (final rawToken in tokens) {
@@ -227,7 +225,6 @@ class DesaparecidoLocalDataSource {
       }
     }
 
-    // 4. Regla estricta de 5 meses (150 días)
     final limiteCincoMesesMs = DateTime.now().subtract(const Duration(days: 150)).millisecondsSinceEpoch;
     if (filter == MissingFilter.active) {
       whereClauses.add("fecha_desaparicion >= ?");
@@ -237,12 +234,33 @@ class DesaparecidoLocalDataSource {
       whereArgs.addAll([limiteCincoMesesMs, limiteCincoMesesMs]);
     }
 
-    // 5. Sólo mostrar en feed casos con fotografía o Nota de Alerta disponible
     whereClauses.add(
       "((foto_url IS NOT NULL AND TRIM(foto_url) != '') OR (imagen_ficha_url IS NOT NULL AND TRIM(imagen_ficha_url) != ''))",
     );
 
     final whereString = whereClauses.isNotEmpty ? whereClauses.join(' AND ') : null;
+    return (whereString: whereString, whereArgs: whereArgs);
+  }
+
+  /// Obtiene los casos de la base de datos local con filtros y paginación
+  Future<List<Desaparecido>> getDesaparecidos({
+    MissingFilter filter = MissingFilter.active,
+    String? departamento,
+    String? provincia,
+    String? searchQuery,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    if (kIsWeb) return [];
+    final db = await database;
+    if (db == null) return [];
+
+    final built = _buildFilterWhere(
+      filter: filter,
+      departamento: departamento,
+      provincia: provincia,
+      searchQuery: searchQuery,
+    );
 
     // Ordenamiento: Encontrados por fecha de hallazgo desc, activos por fecha de desaparición desc
     final orderBy = filter == MissingFilter.found
@@ -251,8 +269,8 @@ class DesaparecidoLocalDataSource {
 
     final rows = await db.query(
       tableName,
-      where: whereString,
-      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
+      where: built.whereString,
+      whereArgs: built.whereArgs.isNotEmpty ? built.whereArgs : null,
       orderBy: orderBy,
       limit: limit,
       offset: offset,
@@ -272,80 +290,16 @@ class DesaparecidoLocalDataSource {
     final db = await database;
     if (db == null) return 0;
 
-    final whereClauses = <String>[];
-    final whereArgs = <dynamic>[];
-
-    if (filter == MissingFilter.found) {
-      whereClauses.add("estado = 'encontrado'");
-    } else if (filter == MissingFilter.active) {
-      whereClauses.add("estado != 'encontrado'");
-    }
-
-    final cleanDept = departamento?.trim();
-    if (cleanDept != null &&
-        cleanDept.isNotEmpty &&
-        cleanDept.toLowerCase() != 'todos' &&
-        cleanDept.toLowerCase() != 'todos los departamentos') {
-      final variants = GpsLocationService.getDepartmentVariants(cleanDept);
-      final upperVariants = variants.map((v) => v.toUpperCase().trim()).toSet().toList();
-      if (upperVariants.isNotEmpty) {
-        final placeholders = List.filled(upperVariants.length, '?').join(', ');
-        whereClauses.add("UPPER(TRIM(departamento)) IN ($placeholders)");
-        whereArgs.addAll(upperVariants);
-      } else {
-        whereClauses.add("UPPER(TRIM(departamento)) = ?");
-        whereArgs.add(cleanDept.toUpperCase());
-      }
-    }
-
-    final cleanProv = provincia?.trim();
-    if (cleanProv != null &&
-        cleanProv.isNotEmpty &&
-        cleanProv.toLowerCase() != 'todas' &&
-        cleanProv.toLowerCase() != 'todas las provincias') {
-      final pLike = '%${cleanProv.toUpperCase()}%';
-      whereClauses.add("(UPPER(COALESCE(provincia, '')) LIKE ? OR UPPER(COALESCE(distrito, '')) LIKE ?)");
-      whereArgs.addAll([pLike, pLike]);
-    }
-
-    if (searchQuery != null && searchQuery.trim().isNotEmpty) {
-      final tokens = searchQuery.trim().split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-      for (final rawToken in tokens) {
-        final normToken = rawToken
-            .toUpperCase()
-            .replaceAll('Á', 'A')
-            .replaceAll('É', 'E')
-            .replaceAll('Í', 'I')
-            .replaceAll('Ó', 'O')
-            .replaceAll('Ú', 'U');
-        final q = '%$normToken%';
-        whereClauses.add('''
-          (REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(COALESCE(nombres, '') || ' ' || COALESCE(apellidos, '')), 'Á', 'A'), 'É', 'E'), 'Í', 'I'), 'Ó', 'O'), 'Ú', 'U') LIKE ?
-           OR UPPER(COALESCE(dni, '')) LIKE ?)
-        ''');
-        whereArgs.addAll([q, q]);
-      }
-    }
-
-    final limiteCincoMesesMs = DateTime.now().subtract(const Duration(days: 150)).millisecondsSinceEpoch;
-    if (filter == MissingFilter.active) {
-      whereClauses.add("fecha_desaparicion >= ?");
-      whereArgs.add(limiteCincoMesesMs);
-    } else {
-      whereClauses.add("(fecha_encontrado >= ? OR fecha_desaparicion >= ?)");
-      whereArgs.addAll([limiteCincoMesesMs, limiteCincoMesesMs]);
-    }
-
-    // Sólo casos con fotografía o Nota de Alerta
-    whereClauses.add(
-      "((foto_url IS NOT NULL AND TRIM(foto_url) != '') OR (imagen_ficha_url IS NOT NULL AND TRIM(imagen_ficha_url) != ''))",
+    final built = _buildFilterWhere(
+      filter: filter,
+      departamento: departamento,
+      provincia: provincia,
+      searchQuery: searchQuery,
     );
 
-    final whereString = whereClauses.isNotEmpty ? whereClauses.join(' AND ') : null;
-
     final result = await db.rawQuery(
-      'SELECT COUNT(*) as total FROM $tableName ${whereString != null ? 'WHERE $whereString' : ''}',
-      whereArgs.isNotEmpty ? whereArgs : null,
+      'SELECT COUNT(*) as total FROM $tableName ${built.whereString != null ? 'WHERE ${built.whereString}' : ''}',
+      built.whereArgs.isNotEmpty ? built.whereArgs : null,
     );
 
     if (result.isNotEmpty && result.first['total'] != null) {

@@ -2,9 +2,9 @@ name: Flutter CI & Cloud Functions Quality Gate
 
 on:
   push:
-    branches: [ main, master, develop ]
+    branches: [ main, master, develop, web-ciudadana ]
   pull_request:
-    branches: [ main, master, develop ]
+    branches: [ main, master, develop, web-ciudadana ]
 
 jobs:
   flutter_analyze_and_test:

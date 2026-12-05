@@ -31,13 +31,13 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_23
-        targetCompatibility = JavaVersion.VERSION_23
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
         isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
-        jvmTarget = "23"
+        jvmTarget = "21"
     }
 
     // Configuración de firma según documentación oficial Flutter 2024
@@ -96,12 +96,6 @@ android {
 
 flutter {
     source = "../.."
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(23)
-    }
 }
 
 dependencies {

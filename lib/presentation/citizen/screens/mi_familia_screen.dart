@@ -253,6 +253,7 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
     String selectedEstiloCarnet = existing?.estiloCarnet ?? 'auto';
 
     String? fotoBase64 = existing?.fotoBase64;
+    Uint8List? previewFotoBytes = existing?.decodedFotoBytes;
 
     showModalBottomSheet(
       context: context,
@@ -322,8 +323,13 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
                                 _mostrarOpcionesOrigenFoto(context, (source) async {
                                   final base64Result = await _tomarOSeleccionarFoto(source);
                                   if (base64Result != null) {
+                                    Uint8List? decoded;
+                                    try {
+                                      decoded = base64Decode(base64Result);
+                                    } catch (_) {}
                                     setModalState(() {
                                       fotoBase64 = base64Result;
+                                      previewFotoBytes = decoded;
                                     });
                                   }
                                 });
@@ -343,8 +349,12 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
                                           .withValues(alpha: 0.08),
                                     ),
                                     child: ClipOval(
-                                      child: hasPhoto
-                                          ? Image.memory(base64Decode(fotoBase64!), fit: BoxFit.cover)
+                                      child: (hasPhoto && previewFotoBytes != null)
+                                          ? Image.memory(
+                                              previewFotoBytes!,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: 260,
+                                            )
                                           : Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
@@ -1779,8 +1789,12 @@ class _MiFamiliaScreenState extends State<MiFamiliaScreen> {
                             color: AppColors.goldLight.withValues(alpha: 0.14),
                           ),
                           child: ClipOval(
-                            child: f.fotoBase64 != null && f.fotoBase64!.isNotEmpty
-                                ? Image.memory(base64Decode(f.fotoBase64!), fit: BoxFit.cover)
+                            child: f.decodedFotoBytes != null
+                                ? Image.memory(
+                                    f.decodedFotoBytes!,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: 220,
+                                  )
                                 : Center(
                                     child: Text(
                                       f.nombreCompleto.isNotEmpty ? f.nombreCompleto[0].toUpperCase() : '?',

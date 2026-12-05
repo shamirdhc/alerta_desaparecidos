@@ -169,6 +169,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
               if (newCases.isNotEmpty) {
                 debugPrint('📥 [DELTA-SYNC] Actualizando ${newCases.length} casos modificados en SQLite...');
                 await localDataSource.saveDesaparecidosBatch(newCases);
+                SmartMemoryCache.shared.invalidateWhere((k) => k.startsWith('cases_'));
               } else {
                 debugPrint('✨ [DELTA-SYNC] No hubo cambios en Firebase. Base de datos local al día.');
               }
@@ -216,14 +217,27 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     return dataResult.fold(
       (failure) => Left(failure),
       (data) async {
+        final bool isSearch = searchQuery != null && searchQuery.trim().isNotEmpty;
+        final bool hasMore = !isSearch && remoteDataSource.lastQueryHadMore;
+
+        if (isSearch) {
+          final response = PaginatedResponse(
+            data: data,
+            totalCount: data.length,
+            hasMore: false,
+          );
+          if (lastDesaparecido == null) {
+            SmartMemoryCache.shared.set(cacheKey, response, ttl: const Duration(minutes: 3));
+          }
+          return Right(response);
+        }
+
         final totalResult = await remoteDataSource.getTotalCount(
           filter: filter,
           searchQuery: searchQuery,
           departamento: departamento,
           provincia: provincia,
         );
-
-        final bool hasMore = remoteDataSource.lastQueryHadMore;
 
         return totalResult.fold(
           (failure) => Left(failure),
@@ -287,7 +301,7 @@ class DesaparecidoRepositoryImpl implements DesaparecidoRepository {
     }
     return await remoteDataSource.getDesaparecidos(
       filter: MissingFilter.all,
-      limit: null,
+      limit: 500,
     );
   }
 

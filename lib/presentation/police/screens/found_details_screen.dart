@@ -5,6 +5,7 @@ import '../../../common/styles/styles.dart';
 import '../../../domain/entities/desaparecido.dart';
 import '../../../helpers/share_helper.dart';
 import '../../common_widgets/theme_sun_moon_toggle.dart';
+import '../../common_widgets/app_cached_image.dart';
 import '../../citizen/screens/full_screen_image_screen.dart';
 
 class FoundDetailsScreen extends StatefulWidget {
@@ -168,27 +169,22 @@ class _FoundDetailsScreenState extends State<FoundDetailsScreen>
                   borderRadius: AppRadii.heroRadius,
                   border: Border.all(color: AppColors.successColor, width: 3),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadii.card - 1),
-                  child: widget.encontrado.fotoUrl != null &&
-                          widget.encontrado.fotoUrl!.isNotEmpty
-                      ? Image.network(
-                          widget.encontrado.fotoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            child: const Center(
-                              child: FaIcon(FontAwesomeIcons.user, color: Colors.white, size: 40),
-                            ),
-                          ),
-                        )
-                      : Container(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          child: const Center(
-                            child: FaIcon(FontAwesomeIcons.user, color: Colors.white, size: 40),
-                          ),
-                        ),
-                ),
+                  child: AppCachedImage(
+                    imageUrl: widget.encontrado.fotoUrl,
+                    fallbackImageUrl: widget.encontrado.imagenFichaUrl,
+                    width: 100,
+                    height: 110,
+                    memCacheWidth: 300,
+                    memCacheHeight: 330,
+                    fit: BoxFit.cover,
+                    borderRadius: BorderRadius.circular(AppRadii.card - 1),
+                    errorWidget: Container(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      child: const Center(
+                        child: FaIcon(FontAwesomeIcons.user, color: Colors.white, size: 40),
+                      ),
+                    ),
+                  ),
               ),
               Positioned(
                 bottom: 0,
@@ -320,21 +316,22 @@ class _FoundDetailsScreenState extends State<FoundDetailsScreen>
             child: Stack(
               alignment: Alignment.center,
               children: [
-                ClipRRect(
+                AppCachedImage(
+                  imageUrl: widget.encontrado.imagenFichaUrl,
+                  fallbackImageUrl: widget.encontrado.fotoUrl,
+                  height: 180,
+                  width: double.infinity,
+                  memCacheWidth: 640,
+                  memCacheHeight: 400,
+                  fit: BoxFit.cover,
                   borderRadius: AppRadii.tileRadius,
-                  child: Image.network(
-                    widget.encontrado.imagenFichaUrl!,
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 100,
-                      color: sem.surfaceSubtle,
-                      child: Center(
-                        child: Text(
-                          'Documento registrado en expediente',
-                          style: TextStyle(color: sem.textSecondary),
-                        ),
+                  errorWidget: Container(
+                    height: 100,
+                    color: sem.surfaceSubtle,
+                    child: Center(
+                      child: Text(
+                        'Documento registrado en expediente',
+                        style: TextStyle(color: sem.textSecondary),
                       ),
                     ),
                   ),

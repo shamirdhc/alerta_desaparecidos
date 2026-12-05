@@ -46,6 +46,23 @@ class FamiliarProfile {
   final String ropaDelDia; // Ropa que lleva puesta hoy
   final DateTime fechaActualizacionRopa;
 
+  Uint8List? _cachedFotoBytes;
+  bool _fotoDecodeAttempted = false;
+
+  /// Decodifica una única vez la fotografía Base64 y reutiliza los bytes en rebuilds.
+  Uint8List? get decodedFotoBytes {
+    if (_fotoDecodeAttempted) return _cachedFotoBytes;
+    _fotoDecodeAttempted = true;
+    final raw = fotoBase64;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      _cachedFotoBytes = base64Decode(raw);
+    } catch (_) {
+      _cachedFotoBytes = null;
+    }
+    return _cachedFotoBytes;
+  }
+
   FamiliarProfile({
     required this.id,
     required this.nombreCompleto,

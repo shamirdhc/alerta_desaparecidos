@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +134,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Widget _homeWidget = const WelcomeScreen();
   bool _hasNavigated = false;
   bool _isCheckingAuth = false;
+  bool _markedUiReady = false;
+  StreamSubscription<User?>? _authSubscription;
 
   bool _isManualLogoutActive() {
     return CitizenLogoutService.isManualLogout() || PoliceLogoutService.isManualLogout();
@@ -146,8 +149,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
       const Duration(milliseconds: 700),
       checkAndOpenInitialCaseDeepLink,
     );
-    
-    FirebaseAuth.instance.authStateChanges().listen((User? user) {
+
+    _authSubscription = FirebaseAuth.instance.authStateChanges().listen((User? user) {
       Future.delayed(const Duration(milliseconds: 120), () {
         if (!mounted || _isCheckingAuth) return;
         // En iPhone (Safari iOS), authStateChanges puede emitir el usuario autenticado
@@ -379,8 +382,15 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!_isLoading && _hasNavigated) {
+    if (!_isLoading && _hasNavigated && !_markedUiReady) {
+      _markedUiReady = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         markAuthUiReadyForNotifications();
       });

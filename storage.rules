@@ -36,10 +36,11 @@ service firebase.storage {
       allow write: if isOwner(userId) && isValidImage(5);
     }
 
-    // 💬 3. Evidencias fotográficas en comentarios y pistas de avistamiento (Solo PNP y dueño autenticado)
-    match /pistas/{allPaths=**} {
-      allow read: if isPolice();
-      allow write: if isAuthenticated() && isValidImage(3);
+    // 💬 3. Evidencias fotográficas en comentarios y pistas de avistamiento (Solo dueño autenticado crea sin sobrescribir, lectura PNP o dueño)
+    match /pistas/{userId}/{fileId} {
+      allow read: if isPolice() || isOwner(userId);
+      allow create: if isOwner(userId) && isValidImage(3);
+      allow update, delete: if false;
     }
 
     // 📄 4. Documentos oficiales y actas policiales (PDF estricto máx 10 MB, solo PNP)

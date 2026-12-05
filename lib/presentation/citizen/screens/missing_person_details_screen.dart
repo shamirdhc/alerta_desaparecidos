@@ -1057,23 +1057,32 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
 
                                     final user = await SessionService.ensureFirebaseAuth();
                                     final currentUid = user?.uid;
+                                    if (currentUid == null || currentUid.isEmpty) {
+                                      if (!context.mounted) return;
+                                      setModalState(() => isSubmitting = false);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('No se pudo verificar la sesión. Intenta nuevamente.'),
+                                          backgroundColor: AppColors.errorColor,
+                                        ),
+                                      );
+                                      return;
+                                    }
                                     String remitente = 'Ciudadano Colaborador';
 
-                                    if (currentUid != null) {
-                                      try {
-                                        final userDoc = await FirebaseFirestore.instance
-                                            .collection('ciudadanos')
-                                            .doc(currentUid)
-                                            .get();
-                                        if (userDoc.exists) {
-                                          final d = userDoc.data();
-                                          final nom = '${d?['nombres'] ?? ''} ${d?['apellidos'] ?? ''}'.trim();
-                                          if (nom.isNotEmpty) remitente = nom;
-                                        }
-                                      } catch (_) {}
-                                    }
+                                    try {
+                                      final userDoc = await FirebaseFirestore.instance
+                                          .collection('ciudadanos')
+                                          .doc(currentUid)
+                                          .get();
+                                      if (userDoc.exists) {
+                                        final d = userDoc.data();
+                                        final nom = '${d?['nombres'] ?? ''} ${d?['apellidos'] ?? ''}'.trim();
+                                        if (nom.isNotEmpty) remitente = nom;
+                                      }
+                                    } catch (_) {}
 
-                                    final contactoStr = contacto.isNotEmpty ? '\n• Teléfono de contacto: $contacto' : '';
+                                    final contactoStr = contacto.isNotEmpty ? '\n• Contacto: Protegido en Bandeja PNP' : '';
                                     final pistaTexto = '📍 PISTA DE AVISTAMIENTO CIUDADANO:\n'
                                         '• Lugar: $lugar\n'
                                         '• Momento: $momentoSeleccionado\n'
@@ -1094,8 +1103,8 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
                                         'lugar_visto': lugar,
                                         'momento_visto': momentoSeleccionado,
                                         'detalles': detalles,
-                                        'phoneNumber': contacto.isNotEmpty ? contacto : 'Reservado',
-                                        'userId': currentUid ?? 'anonimo',
+                                        'phoneNumber': 'Reservado PNP',
+                                        'userId': currentUid,
                                         'userName': '$remitente (Pista)',
                                         'timestamp': FieldValue.serverTimestamp(),
                                         'createdAt': DateTime.now().toIso8601String(),
@@ -1338,7 +1347,9 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         .collection('desaparecidos')
         .doc(widget.desaparecido.id)
         .collection('comments')
+        .where('estado_moderacion', isEqualTo: 'aprobado')
         .orderBy('timestamp', descending: true)
+        .limit(100)
         .snapshots()
         .listen(
       (snapshot) {
@@ -1886,12 +1897,19 @@ class _MissingPersonDetailsScreenState extends State<MissingPersonDetailsScreen>
         return;
       }
 
-      // 6. Guardar comentario aprobado instantáneamente por IA
+      if (user == null) {
+        if (mounted) {
+          _showErrorMessage('No se pudo autenticar la sesión para publicar el comentario.');
+        }
+        return;
+      }
+
+      // 6. Guardar comentario aprobado instantáneamente por IA (nunca exponer teléfono en doc público)
       final commentData = {
         'text': commentText,
         'timestamp': FieldValue.serverTimestamp(),
-        'userId': citizenUid,
-        'phoneNumber': phoneNumber,
+        'userId': user.uid,
+        'phoneNumber': 'Protegido PNP',
         'userName': soloNombres, // SÓLO NOMBRES (sin apellidos)
         'nombres': soloNombres,  // SÓLO NOMBRES (sin apellidos)
         'createdAt': DateTime.now().toIso8601String(),

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:intl/intl.dart';
@@ -35,10 +34,9 @@ class AficheVisualPreviewWidget extends StatelessWidget {
         : 'ALERTA DE DESAPARECIDO(A)\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCentral Policia Nacional: 105\nLinea Desaparecidos: 114';
 
     ImageProvider? fotoProvider;
-    if (familiar.fotoBase64 != null && familiar.fotoBase64!.isNotEmpty) {
-      try {
-        fotoProvider = MemoryImage(base64Decode(familiar.fotoBase64!));
-      } catch (_) {}
+    final decodedBytes = familiar.decodedFotoBytes;
+    if (decodedBytes != null) {
+      fotoProvider = ResizeImage(MemoryImage(decodedBytes), width: 720);
     }
 
     return SingleChildScrollView(

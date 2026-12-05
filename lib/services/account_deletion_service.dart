@@ -189,14 +189,48 @@ class AccountDeletionService {
       final auth = FirebaseAuth.instance;
       User? user = auth.currentUser;
 
-      // 1. Limpiar datos del usuario en Firestore (mientras la sesión sigue vigente)
+      // 1. Verificar/refrescar sesión antes de borrar Firestore para nunca dejar
+      //    datos eliminados si Auth exige re-autenticación reciente
       if (user != null) {
+        final hasGoogle = user.providerData
+            .any((info) => info.providerId == 'google.com');
+        final lastSignIn = user.metadata.lastSignInTime;
+        final isSessionStale = lastSignIn == null ||
+            DateTime.now().difference(lastSignIn).inMinutes >= 4;
+
+        if (isSessionStale && hasGoogle) {
+          try {
+            await GoogleAuthService.signInWithGoogle();
+            user = auth.currentUser;
+            if (user == null) {
+              return const AccountDeletionResult(
+                outcome: AccountDeletionOutcome.requiresRecentLogin,
+                message:
+                    'Por seguridad, vuelve a iniciar sesión recientemente para completar la eliminación de tu cuenta o solicítala en https://pnpalerta.web.app/eliminar-cuenta.html.',
+              );
+            }
+          } catch (_) {
+            return const AccountDeletionResult(
+              outcome: AccountDeletionOutcome.requiresRecentLogin,
+              message:
+                  'Por seguridad, vuelve a iniciar sesión recientemente para completar la eliminación de tu cuenta o solicítala en https://pnpalerta.web.app/eliminar-cuenta.html.',
+            );
+          }
+        } else if (isSessionStale && !user.isAnonymous) {
+          return const AccountDeletionResult(
+            outcome: AccountDeletionOutcome.requiresRecentLogin,
+            message:
+                'Por seguridad, cierra sesión y vuelve a ingresar antes de eliminar tu cuenta, o solicítalo en https://pnpalerta.web.app/eliminar-cuenta.html.',
+          );
+        }
+
         final uid = user.uid;
         try {
           final blockedSnap = await FirebaseFirestore.instance
               .collection('ciudadanos')
               .doc(uid)
               .collection('usuarios_bloqueados')
+              .limit(200)
               .get()
               .timeout(const Duration(seconds: 5));
           for (final doc in blockedSnap.docs) {
@@ -214,18 +248,18 @@ class AccountDeletionService {
           debugPrint('ℹ️ [DeleteAccount] Limpieza Firestore ciudadanos: $e');
         }
 
-        // 2. Eliminar cuenta de Firebase Auth (con reautenticación Google si hace falta)
+        // 2. Eliminar cuenta de Firebase Auth
         try {
           await user.delete().timeout(const Duration(seconds: 8));
         } on FirebaseAuthException catch (e) {
           if (e.code == 'requires-recent-login') {
-            final hasGoogle = user.providerData
-                .any((info) => info.providerId == 'google.com');
             if (hasGoogle) {
               try {
                 await GoogleAuthService.signInWithGoogle();
                 user = auth.currentUser;
-                await user?.delete().timeout(const Duration(seconds: 8));
+                if (user != null) {
+                  await user.delete().timeout(const Duration(seconds: 8));
+                }
               } catch (_) {
                 return const AccountDeletionResult(
                   outcome: AccountDeletionOutcome.requiresRecentLogin,
@@ -240,6 +274,12 @@ class AccountDeletionService {
                     'Por seguridad, vuelve a iniciar sesión para confirmar el borrado o solicítalo desde https://pnpalerta.web.app/eliminar-cuenta.html.',
               );
             }
+          } else {
+            return AccountDeletionResult(
+              outcome: AccountDeletionOutcome.failed,
+              message:
+                  'No se pudo eliminar la cuenta de autenticación (${e.code}). Intenta nuevamente.',
+            );
           }
         }
       }

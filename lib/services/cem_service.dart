@@ -4,32 +4,35 @@ import 'package:flutter/services.dart';
 import '../data/models/cem_model.dart';
 import '../common/constants/peru_locations.dart';
 
+List<CemModel> _parseCemCatalogIsolate(String jsonString) {
+  final List<dynamic> list = jsonDecode(jsonString) as List<dynamic>;
+  return list.map((item) => CemModel.fromJson(item as Map<String, dynamic>)).toList();
+}
+
 class CemService {
   static List<CemModel> _cache = [];
-  static bool _cargando = false;
+  static Future<List<CemModel>>? _initFuture;
 
   /// Carga inicial del directorio nacional de CEM desde assets/data/directorio_cem.json
   static Future<List<CemModel>> inicializar() async {
     if (_cache.isNotEmpty) return _cache;
-    if (_cargando) {
-      while (_cargando) {
-        await Future.delayed(const Duration(milliseconds: 50));
-      }
+    _initFuture ??= _loadCemCatalog();
+    try {
+      return await _initFuture!;
+    } catch (_) {
+      _initFuture = null;
       return _cache;
     }
+  }
 
-    _cargando = true;
+  static Future<List<CemModel>> _loadCemCatalog() async {
     try {
       final jsonString = await rootBundle.loadString('assets/data/directorio_cem.json');
-      final List<dynamic> list = jsonDecode(jsonString);
-      _cache = list.map((item) => CemModel.fromJson(item as Map<String, dynamic>)).toList();
+      _cache = await compute(_parseCemCatalogIsolate, jsonString);
       debugPrint('✅ [CEM] Cargados ${_cache.length} Centros Emergencia Mujer a nivel nacional');
     } catch (e) {
       debugPrint('⚠️ [CEM] Error al cargar directorio_cem.json: $e');
-    } finally {
-      _cargando = false;
     }
-
     return _cache;
   }
 

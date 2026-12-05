@@ -5,6 +5,7 @@ import '../../../core/performance/adaptive_performance_service.dart';
 import '../../../domain/entities/desaparecido.dart';
 import 'package:intl/intl.dart';
 import 'full_screen_image_screen.dart';
+import '../../common_widgets/app_cached_image.dart';
 
 class FoundPersonDetailsScreen extends StatefulWidget {
   final Desaparecido desaparecido;
@@ -281,32 +282,30 @@ class _FoundPersonDetailsScreenState extends State<FoundPersonDetailsScreen>
                                                   borderRadius: AppRadii.heroRadius,
                                                   boxShadow: AppShadows.elevated(isDark: isDark),
                                                 ),
-                                                child: ClipRRect(
+                                                child: AppCachedImage(
+                                                  imageUrl: widget.desaparecido.fotoUrl,
+                                                  fallbackImageUrl: widget.desaparecido.imagenFichaUrl,
+                                                  width: 200,
+                                                  height: 200,
+                                                  memCacheWidth: 400,
+                                                  memCacheHeight: 400,
+                                                  fit: BoxFit.cover,
                                                   borderRadius: AppRadii.heroRadius,
-                                                  child: Image.network(
-                                                    widget.desaparecido.fotoUrl!,
-                                                    fit: BoxFit.cover,
-                                                    loadingBuilder: (context, child, loadingProgress) {
-                                                      if (loadingProgress == null) return child;
-                                                      return Container(
-                                                        color: sem.surfaceSubtle,
-                                                        child: Center(
-                                                          child: CircularProgressIndicator(
-                                                            color: sem.foundEmerald,
-                                                          ),
-                                                        ),
-                                                      );
-                                                    },
-                                                    errorBuilder: (context, error, stackTrace) {
-                                                      return Container(
-                                                        color: sem.surfaceSubtle,
-                                                        child: Icon(
-                                                          Icons.person,
-                                                          size: 80,
-                                                          color: sem.textMuted,
-                                                        ),
-                                                      );
-                                                    },
+                                                  placeholder: Container(
+                                                    color: sem.surfaceSubtle,
+                                                    child: Center(
+                                                      child: CircularProgressIndicator(
+                                                        color: sem.foundEmerald,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  errorWidget: Container(
+                                                    color: sem.surfaceSubtle,
+                                                    child: Icon(
+                                                      Icons.person,
+                                                      size: 80,
+                                                      color: sem.textMuted,
+                                                    ),
                                                   ),
                                                 ),
                                               ),

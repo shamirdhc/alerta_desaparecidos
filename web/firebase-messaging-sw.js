@@ -4,7 +4,7 @@
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js');
 
-const STATIC_CACHE = 'pnp-alerta-static-v19';
+const STATIC_CACHE = 'pnp-alerta-static-v20';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.json',
@@ -18,6 +18,18 @@ function isCacheableStaticRequest(request) {
   if (url.origin !== self.location.origin) return false;
   if (url.pathname === '/version.json') return false;
   return true;
+}
+
+function isNetworkFirstPath(pathname) {
+  return pathname === '/' ||
+    pathname === '/index.html' ||
+    pathname === '/manifest.json' ||
+    pathname.endsWith('flutter_bootstrap.js') ||
+    pathname.endsWith('main.dart.js') ||
+    pathname.endsWith('flutter.js') ||
+    pathname.endsWith('AssetManifest.json') ||
+    pathname.endsWith('AssetManifest.bin') ||
+    pathname.endsWith('FontManifest.json');
 }
 
 // Ciclo de vida, precarga mínima de shell y compatibilidad completa PWA / WebAPK
@@ -42,14 +54,15 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Estrategia híbrida: Network-First en navegación, Stale-While-Revalidate en estáticos locales
+// Estrategia híbrida: Network-First en HTML/bundles JS críticos, Stale-While-Revalidate en estáticos inmutables
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (!isCacheableStaticRequest(request)) {
     return;
   }
 
-  if (request.mode === 'navigate') {
+  const url = new URL(request.url);
+  if (request.mode === 'navigate' || isNetworkFirstPath(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -59,7 +72,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+        .catch(() => caches.match(request).then((cached) => cached || (request.mode === 'navigate' ? caches.match('/') : undefined)))
     );
     return;
   }

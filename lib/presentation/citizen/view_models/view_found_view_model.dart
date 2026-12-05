@@ -34,14 +34,28 @@ class ViewFoundViewModel extends ChangeNotifier {
 
   final int _itemsPerPage = 40;
   int _activeRequestId = 0;
+  int _fetchedCount = 0;
 
   int _totalCount = 0;
   int get totalCount => _totalCount;
 
+  final Map<String, int> _indexById = {};
+
+  void _clearLoadedData() {
+    _desaparecidos.clear();
+    _indexById.clear();
+    _fetchedCount = 0;
+  }
+
   void _addUniqueDesaparecidos(List<Desaparecido> newData) {
-    final existingIds = _desaparecidos.map((d) => d.id).toSet();
-    final uniqueData = newData.where((d) => !existingIds.contains(d.id)).toList();
-    _desaparecidos.addAll(uniqueData);
+    for (final d in newData) {
+      final id = d.id?.trim();
+      if (id != null && id.isNotEmpty) {
+        if (_indexById.containsKey(id)) continue;
+        _indexById[id] = _desaparecidos.length;
+      }
+      _desaparecidos.add(d);
+    }
   }
 
   Future<void> getFoundPeople({
@@ -53,7 +67,7 @@ class ViewFoundViewModel extends ChangeNotifier {
     final int requestId = ++_activeRequestId;
 
     if (forceRefresh) {
-      _desaparecidos.clear();
+      _clearLoadedData();
       _lastDesaparecido = null;
       _hasMoreData = true;
       _totalCount = 0;
@@ -74,6 +88,7 @@ class ViewFoundViewModel extends ChangeNotifier {
       limit: _itemsPerPage,
       filter: _currentStatusFilter,
       searchQuery: _currentSearchQuery,
+      offset: _fetchedCount,
     );
 
     if (requestId != _activeRequestId) {
@@ -96,6 +111,7 @@ class ViewFoundViewModel extends ChangeNotifier {
           _hasMoreData = false;
         } else {
           _lastDesaparecido = response.data.last;
+          _fetchedCount += response.data.length;
           final filteredData = _filterLocally(foundPeople, _currentSearchQuery);
           _addUniqueDesaparecidos(filteredData);
 
@@ -138,6 +154,7 @@ class ViewFoundViewModel extends ChangeNotifier {
       limit: _itemsPerPage,
       filter: _currentStatusFilter,
       searchQuery: _currentSearchQuery,
+      offset: _fetchedCount,
     );
 
     if (requestId != _activeRequestId) {
@@ -162,6 +179,7 @@ class ViewFoundViewModel extends ChangeNotifier {
           _hasMoreData = false;
         } else {
           _lastDesaparecido = response.data.last;
+          _fetchedCount += response.data.length;
           final filteredData = _filterLocally(foundPeople, _currentSearchQuery);
           _addUniqueDesaparecidos(filteredData);
           _hasMoreData = response.hasMore;

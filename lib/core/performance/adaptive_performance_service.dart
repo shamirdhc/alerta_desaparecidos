@@ -333,8 +333,6 @@ class AdaptivePerformanceService extends ChangeNotifier {
 
     if (notify && changed) {
       notifyListeners();
-    } else if (notify) {
-      notifyListeners();
     }
   }
 

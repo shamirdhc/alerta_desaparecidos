@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../common/styles/app_colors.dart';
 import '../../common/styles/app_theme.dart';
 import '../../common/styles/app_tokens.dart';
+import '../../core/performance/adaptive_performance_service.dart';
 import '../../core/utils/executive_and_duplicate_helpers.dart';
 import 'sintrap_textured_card.dart';
 
@@ -1043,10 +1044,21 @@ class ExecutiveSkeletonCard extends StatefulWidget {
 
 class _ExecutiveSkeletonCardState extends State<ExecutiveSkeletonCard>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    AdaptivePerformanceService.repeatIfAmbient(
+      _controller,
+      reverse: true,
+      restValue: 0.4,
+    );
+  }
 
   @override
   void dispose() {

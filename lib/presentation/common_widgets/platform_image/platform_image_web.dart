@@ -29,9 +29,13 @@ Widget buildWebOrNativeImage({
       !imageUrl.contains('storage.googleapis.com');
 
   if (isPoliceUrl) {
-    final viewType = 'pnp-img-${imageUrl.hashCode.abs()}';
+    final viewType =
+        'pnp-img-${imageUrl.hashCode.abs()}-${fallbackImageUrl?.hashCode.abs() ?? 0}-${fit.name}';
 
     if (!_registeredViews.contains(viewType)) {
+      if (_registeredViews.length > 500) {
+        _registeredViews.clear();
+      }
       _registeredViews.add(viewType);
       ui_web.platformViewRegistry.registerViewFactory(viewType, (int viewId) {
         final img = html.ImageElement()
@@ -50,7 +54,13 @@ Widget buildWebOrNativeImage({
         if (fallbackImageUrl != null &&
             fallbackImageUrl.isNotEmpty &&
             fallbackImageUrl != imageUrl) {
+          var fallbackApplied = false;
           img.onError.listen((_) {
+            if (fallbackApplied) {
+              img.style.display = 'none';
+              return;
+            }
+            fallbackApplied = true;
             img.src = fallbackImageUrl;
           });
         }
@@ -59,7 +69,7 @@ Widget buildWebOrNativeImage({
       });
     }
 
-    Widget htmlView = IgnorePointer(
+    return IgnorePointer(
       ignoring: true,
       child: SizedBox(
         width: width ?? double.infinity,
@@ -67,15 +77,10 @@ Widget buildWebOrNativeImage({
         child: HtmlElementView(viewType: viewType),
       ),
     );
-
-    if (borderRadius != null) {
-      return ClipRRect(borderRadius: borderRadius, child: htmlView);
-    }
-    return htmlView;
   }
 
   // Para otras URLs estándar en Web con soporte CORS:
-  Widget img = CachedNetworkImage(
+  return CachedNetworkImage(
     imageUrl: imageUrl,
     width: width,
     height: height,
@@ -104,10 +109,5 @@ Widget buildWebOrNativeImage({
       return errorWidget ?? const SizedBox.shrink();
     },
   );
-
-  if (borderRadius != null) {
-    return ClipRRect(borderRadius: borderRadius, child: img);
-  }
-  return img;
 }
 

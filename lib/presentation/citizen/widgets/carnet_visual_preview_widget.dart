@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:alerta_desaparecidos/services/mi_familia_service.dart';
@@ -190,10 +189,9 @@ class _CarnetVisualPreviewWidgetState extends State<CarnetVisualPreviewWidget> {
         : 'CREDENCIAL DE AUXILIO FAMILIAR\nNombre: ${familiar.nombreCompleto}\nEdad: ${familiar.edad} anos\nCondicion: ${familiar.condicionEspecial}\nCentral: 105 - Linea 114';
 
     ImageProvider? fotoProvider;
-    if (familiar.fotoBase64 != null && familiar.fotoBase64!.isNotEmpty) {
-      try {
-        fotoProvider = MemoryImage(base64Decode(familiar.fotoBase64!));
-      } catch (_) {}
+    final decodedBytes = familiar.decodedFotoBytes;
+    if (decodedBytes != null) {
+      fotoProvider = ResizeImage(MemoryImage(decodedBytes), width: 480);
     }
 
     return SingleChildScrollView(

@@ -52,10 +52,17 @@ class ComisariaMatchResult {
   }
 }
 
+List<ComisariaModel> _parseComisariasJsonIsolate(String jsonString) {
+  final List<dynamic> list = json.decode(jsonString) as List<dynamic>;
+  return list
+      .map((item) => ComisariaModel.fromMap(item as Map<String, dynamic>))
+      .toList();
+}
+
 /// Servicio singleton de resolución inteligente de comisarías con IA Gemini y catálogo nacional oficial
 class ComisariaMatcherService {
   static List<ComisariaModel>? _catalogoComisarias;
-  static bool _isLoading = false;
+  static Future<void>? _initFuture;
 
   /// Cache en memoria de resoluciones para 0ms de latencia en peticiones repetidas
   static final Map<String, ComisariaMatchResult> _cacheResoluciones = {};
@@ -112,24 +119,25 @@ class ComisariaMatcherService {
     'GRAN', 'VILLA'
   };
 
-  /// Carga inicial e indexación en memoria del catálogo oficial
+  /// Carga inicial e indexación en memoria del catálogo oficial (segura ante concurrencia)
   static Future<void> inicializar() async {
     if (_catalogoComisarias != null) return;
-    if (_isLoading) return;
-    _isLoading = true;
+    _initFuture ??= _loadCatalog();
+    try {
+      await _initFuture;
+    } catch (_) {
+      _initFuture = null;
+    }
+  }
 
+  static Future<void> _loadCatalog() async {
     try {
       final jsonString = await rootBundle.loadString('assets/data/comisarias_nacional.json');
-      final List<dynamic> list = json.decode(jsonString);
-      _catalogoComisarias = list
-          .map((item) => ComisariaModel.fromMap(item as Map<String, dynamic>))
-          .toList();
+      _catalogoComisarias = await compute(_parseComisariasJsonIsolate, jsonString);
       debugPrint('👮 [ComisariaMatcherService] ${_catalogoComisarias!.length} comisarías oficiales indexadas a nivel nacional');
     } catch (e) {
       debugPrint('⚠️ [ComisariaMatcherService] Error cargando catálogo de comisarías: $e');
       _catalogoComisarias = [];
-    } finally {
-      _isLoading = false;
     }
   }
 

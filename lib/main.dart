@@ -55,6 +55,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 /// Controladores globales de mensajería y notificaciones push en tiempo real
 PoliceNotificationService? _currentNotificationService;
 FCMNotificationService? _fcmService;
+StreamSubscription<User?>? _mainAuthSubscription;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -138,24 +139,29 @@ void main() async {
       );
     };
 
-    // Configurar persistencia offline y caché de alto rendimiento en móvil y Web
-    try {
-      FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: true,
-        cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-      );
-      AppLogger.debug('Main', '✅ Configuración de Firestore: persistencia y caché activada (móvil y Web)');
-    } catch (e) {
-      AppLogger.warn('Main', '⚠️ [Firestore Cache] Aviso al configurar caché: $e');
-    }
-
-    // Detectar canal de distribución (Play Store / iOS / Direct OTA) y perfil de rendimiento
+    // Detectar canal de distribución y perfil de rendimiento ANTES de fijar límites de caché Firestore
     try {
       await Future.wait([
         AppDistribution.initialize(),
         AdaptivePerformanceService.instance.initialize(),
-      ]).timeout(const Duration(milliseconds: 160), onTimeout: () => <void>[]);
+      ]).timeout(const Duration(milliseconds: 180), onTimeout: () => <void>[]);
     } catch (_) {}
+
+    // Configurar persistencia offline y caché acotada según RAM/gama del equipo
+    try {
+      final int firestoreCacheMb = switch (AdaptivePerformanceService.instance.effectiveTier) {
+        PerformanceTier.low => 25,
+        PerformanceTier.medium => 60,
+        PerformanceTier.high => 120,
+      };
+      FirebaseFirestore.instance.settings = Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: firestoreCacheMb * 1024 * 1024,
+      );
+      AppLogger.debug('Main', '✅ Firestore caché configurada: ${firestoreCacheMb}MB (${AdaptivePerformanceService.instance.effectiveTier.name})');
+    } catch (e) {
+      AppLogger.warn('Main', '⚠️ [Firestore Cache] Aviso al configurar caché: $e');
+    }
 
     // Renderizar la aplicación inmediatamente para que la UI aparezca al instante sin esperas
     runApp(const MyApp());
@@ -242,8 +248,9 @@ void _initializeBackgroundServices() {
     AppLogger.error('Main', '⚠️ Error al inicializar FCM en segundo plano: $e');
   });
 
-  // Configurar listener de cambios de autenticación con protección de concurrencia
-  FirebaseAuth.instance.authStateChanges().listen((User? user) async {
+  // Configurar listener único de cambios de autenticación con protección de concurrencia
+  _mainAuthSubscription?.cancel();
+  _mainAuthSubscription = FirebaseAuth.instance.authStateChanges().listen((User? user) async {
     AppLogger.debug('Main', '🔄 [AUTH] Estado de autenticación cambió: ${user?.uid ?? 'null'}');
 
     if (user != null) {

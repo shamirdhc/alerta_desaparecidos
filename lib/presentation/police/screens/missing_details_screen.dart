@@ -24,6 +24,7 @@ import '../widgets/mark_as_found_dialog.dart';
 import '../../../services/comisaria_matcher_service.dart';
 import '../../../helpers/share_helper.dart';
 import '../../common_widgets/theme_sun_moon_toggle.dart';
+import '../../common_widgets/app_cached_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/utils/app_logger.dart';
@@ -2183,91 +2184,40 @@ class _MissingDetailsScreenState extends State<MissingDetailsScreen>
                                                 itemBuilder: (context, index) {
                                                   return Stack(
                                                     children: [
-                                                      Image.network(
-                                                        imageUrls[index],
-
+                                                      AppCachedImage(
+                                                        imageUrl: imageUrls[index],
                                                         height: 280,
-
                                                         width: double.infinity,
-
+                                                        memCacheWidth: 800,
+                                                        memCacheHeight: 560,
                                                         fit: BoxFit.cover,
-
-                                                        loadingBuilder: (
-                                                          context,
-
-                                                          child,
-
-                                                          loadingProgress,
-                                                        ) {
-                                                          if (loadingProgress ==
-                                                              null) {
-                                                            return child;
-                                                          }
-
-                                                          return Container(
-                                                            height: 280,
-
-                                                            decoration: BoxDecoration(
-                                                              color:
-                                                                  Colors
-                                                                      .grey[200],
-
-                                                              borderRadius:
-                                                                  BorderRadius.circular(
-                                                                    16,
-                                                                  ),
+                                                        borderRadius: BorderRadius.circular(16),
+                                                        placeholder: Container(
+                                                          height: 280,
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.grey[200],
+                                                            borderRadius: BorderRadius.circular(16),
+                                                          ),
+                                                          child: Center(
+                                                            child: CircularProgressIndicator(
+                                                              color: primaryColor,
                                                             ),
-
-                                                            child: Center(
-                                                              child: CircularProgressIndicator(
-                                                                value:
-                                                                    loadingProgress.expectedTotalBytes !=
-                                                                            null
-                                                                        ? loadingProgress.cumulativeBytesLoaded /
-                                                                            loadingProgress.expectedTotalBytes!
-                                                                        : null,
-
-                                                                color:
-                                                                    primaryColor,
-                                                              ),
+                                                          ),
+                                                        ),
+                                                        errorWidget: Container(
+                                                          height: 280,
+                                                          decoration: BoxDecoration(
+                                                            color: Colors.grey[300],
+                                                            borderRadius: BorderRadius.circular(16),
+                                                          ),
+                                                          child: const Center(
+                                                            child: Icon(
+                                                              Icons.error_outline,
+                                                              size: 50,
+                                                              color: Colors.grey,
                                                             ),
-                                                          );
-                                                        },
-
-                                                        errorBuilder:
-                                                            (
-                                                              context,
-
-                                                              error,
-
-                                                              stackTrace,
-                                                            ) => Container(
-                                                              height: 280,
-
-                                                              decoration: BoxDecoration(
-                                                                color:
-                                                                    Colors
-                                                                        .grey[300],
-
-                                                                borderRadius:
-                                                                    BorderRadius.circular(
-                                                                      16,
-                                                                    ),
-                                                              ),
-
-                                                              child: const Center(
-                                                                child: Icon(
-                                                                  Icons
-                                                                      .error_outline,
-
-                                                                  size: 50,
-
-                                                                  color:
-                                                                      Colors
-                                                                          .grey,
-                                                                ),
-                                                              ),
-                                                            ),
+                                                          ),
+                                                        ),
                                                       ),
 
                                                       // Botón de pantalla completa mejorado

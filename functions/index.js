@@ -2061,8 +2061,42 @@ exports.linkMyPoliceAccount = onRequest(
     },
 );
 
+const GEMINI_RATE_BUCKETS = new Map();
+const GEMINI_RATE_WINDOW_MS = 60 * 1000;
+
+function checkGeminiRateLimit(uid, maxPerMin) {
+    const now = Date.now();
+    if (GEMINI_RATE_BUCKETS.size > 2000) {
+        for (const [k, entry] of GEMINI_RATE_BUCKETS.entries()) {
+            if (now - entry.windowStart >= GEMINI_RATE_WINDOW_MS) {
+                GEMINI_RATE_BUCKETS.delete(k);
+            }
+        }
+    }
+    const existing = GEMINI_RATE_BUCKETS.get(uid);
+    if (!existing || (now - existing.windowStart) >= GEMINI_RATE_WINDOW_MS) {
+        GEMINI_RATE_BUCKETS.set(uid, {windowStart: now, count: 1});
+        return true;
+    }
+    if (existing.count >= maxPerMin) {
+        return false;
+    }
+    existing.count += 1;
+    return true;
+}
+
+function extractJsonObjectFromText(rawText) {
+    const clean = String(rawText || "").replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+    const startIdx = clean.indexOf("{");
+    const endIdx = clean.lastIndexOf("}");
+    const slice = (startIdx !== -1 && endIdx > startIdx) ?
+        clean.substring(startIdx, endIdx + 1) :
+        clean;
+    return JSON.parse(slice);
+}
+
 /**
- * 6. PROXY SEGURO GEMINI IA (OCULTA LA API KEY DEL CLIENTE)
+ * 6. PROXY SEGURO GEMINI IA (OCULTA LA API KEY DEL CLIENTE Y CONTROLA CUOTA)
  */
 exports.geminiSecureProxy = onRequest(
     {cors: true, memory: "512MiB", timeoutSeconds: 60, secrets: [geminiApiKeySecret]},
@@ -2081,6 +2115,15 @@ exports.geminiSecureProxy = onRequest(
             return res.status(501).json({success: false, code: "proxy_not_configured"});
         }
 
+        const isPolice = await isPoliceUser(decoded.uid, decoded);
+        const maxPerMin = isPolice ? 120 : 20;
+        if (!checkGeminiRateLimit(decoded.uid, maxPerMin)) {
+            return res.status(429).json({
+                success: false,
+                error: "Límite temporal de consultas IA alcanzado. Intenta nuevamente en un minuto.",
+            });
+        }
+
         const body = req.body || {};
         const action = String(body.action || "");
 
@@ -2096,8 +2139,7 @@ exports.geminiSecureProxy = onRequest(
                     "Responde SOLO JSON {\"aprobado\": true|false, \"motivo\": \"...\"}.\n\nMensaje:\n" + text;
 
                 const rawText = await callGeminiRest(apiKey, [{text: prompt}], true, 0.0);
-                const clean = rawText.replace(/```json|```/g, "").trim();
-                const parsed = JSON.parse(clean);
+                const parsed = extractJsonObjectFromText(rawText);
                 return res.status(200).json({
                     success: true,
                     aprobado: parsed.aprobado === true,
@@ -2106,7 +2148,6 @@ exports.geminiSecureProxy = onRequest(
             }
 
             if (action === "extract_nota") {
-                const isPolice = await isPoliceUser(decoded.uid, decoded);
                 if (!isPolice) {
                     return res.status(403).json({success: false, error: "Solo personal policial autorizado"});
                 }
@@ -2125,8 +2166,7 @@ exports.geminiSecureProxy = onRequest(
                     true,
                     0.1,
                 );
-                const clean = rawText.replace(/```json|```/g, "").trim();
-                return res.status(200).json({success: true, data: JSON.parse(clean)});
+                return res.status(200).json({success: true, data: extractJsonObjectFromText(rawText)});
             }
 
             if (action === "chat_guidance") {

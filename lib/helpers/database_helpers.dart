@@ -7,10 +7,52 @@ import '../core/utils/app_logger.dart';
 /// Helper multiplataforma de Ubigeo Perú.
 /// Soporta Web y Safari parseando en memoria 'assets/ubigeo_peru.sql',
 /// y en Android/iOS nativo ejecuta un Batch transaccional optimizado.
+({
+  List<Map<String, dynamic>> departments,
+  List<Map<String, dynamic>> provinces,
+  List<Map<String, dynamic>> districts,
+}) _parseUbigeoSqlIsolate(String sqlScript) {
+  final depts = <Map<String, dynamic>>[];
+  final provs = <Map<String, dynamic>>[];
+  final dists = <Map<String, dynamic>>[];
+  final RegExp tupleRegex = RegExp(
+    r"\('([^']*)',\s*'([^']*)'(?:,\s*'([^']*)')?(?:,\s*'([^']*)')?\)",
+  );
+
+  for (final rawLine in sqlScript.split(';')) {
+    final line = rawLine.trim();
+    if (line.contains('ubigeo_peru_departments')) {
+      for (final m in tupleRegex.allMatches(line)) {
+        depts.add({'id': m.group(1) ?? '', 'name': m.group(2) ?? ''});
+      }
+    } else if (line.contains('ubigeo_peru_provinces')) {
+      for (final m in tupleRegex.allMatches(line)) {
+        provs.add({
+          'id': m.group(1) ?? '',
+          'name': m.group(2) ?? '',
+          'department_id': m.group(3) ?? '',
+        });
+      }
+    } else if (line.contains('ubigeo_peru_districts')) {
+      for (final m in tupleRegex.allMatches(line)) {
+        dists.add({
+          'id': m.group(1) ?? '',
+          'name': m.group(2) ?? '',
+          'province_id': m.group(3) ?? '',
+          'department_id': m.group(4) ?? '',
+        });
+      }
+    }
+  }
+  return (departments: depts, provinces: provs, districts: dists);
+}
+
 class DatabaseHelper {
   static const String sqlFileName = 'ubigeo_peru.sql';
   static const String dbName = 'ubigeo_peru.sqlite';
   static Database? _database;
+  static Future<Database>? _initFuture;
+  static Future<void>? _webInitFuture;
 
   static List<Map<String, dynamic>>? _webDepartmentsCache;
   static List<Map<String, dynamic>>? _webProvincesCache;
@@ -18,51 +60,42 @@ class DatabaseHelper {
 
   Future<Database?> get database async {
     if (kIsWeb) return null;
-    if (_database != null) return _database!;
-    _database = await _initDatabase();
-    return _database!;
+    if (_database != null && _database!.isOpen) return _database!;
+    _initFuture ??= _initDatabase();
+    try {
+      _database = await _initFuture!;
+      return _database!;
+    } catch (e) {
+      _initFuture = null;
+      rethrow;
+    }
   }
 
   Future<void> _ensureWebMemoryCache() async {
     if (_webDepartmentsCache != null) return;
-    _webDepartmentsCache = [];
-    _webProvincesCache = [];
-    _webDistrictsCache = [];
+    _webInitFuture ??= _loadWebMemoryCache();
+    try {
+      await _webInitFuture;
+    } catch (_) {
+      _webInitFuture = null;
+    }
+  }
 
+  Future<void> _loadWebMemoryCache() async {
     try {
       final String sqlScript = await rootBundle.loadString('assets/$sqlFileName');
-      final RegExp tupleRegex = RegExp(r"\('([^']*)',\s*'([^']*)'(?:,\s*'([^']*)')?(?:,\s*'([^']*)')?\)");
-
-      for (final rawLine in sqlScript.split(';')) {
-        final line = rawLine.trim();
-        if (line.contains('ubigeo_peru_departments')) {
-          for (final m in tupleRegex.allMatches(line)) {
-            _webDepartmentsCache!.add({
-              'id': m.group(1) ?? '',
-              'name': m.group(2) ?? '',
-            });
-          }
-        } else if (line.contains('ubigeo_peru_provinces')) {
-          for (final m in tupleRegex.allMatches(line)) {
-            _webProvincesCache!.add({
-              'id': m.group(1) ?? '',
-              'name': m.group(2) ?? '',
-              'department_id': m.group(3) ?? '',
-            });
-          }
-        } else if (line.contains('ubigeo_peru_districts')) {
-          for (final m in tupleRegex.allMatches(line)) {
-            _webDistrictsCache!.add({
-              'id': m.group(1) ?? '',
-              'name': m.group(2) ?? '',
-              'province_id': m.group(3) ?? '',
-              'department_id': m.group(4) ?? '',
-            });
-          }
-        }
-      }
-      AppLogger.debug('DatabaseHelpers', '✅ [UbigeoWeb] Departamentos: ${_webDepartmentsCache!.length}, Provincias: ${_webProvincesCache!.length}, Distritos: ${_webDistrictsCache!.length}');
+      final parsed = await compute(_parseUbigeoSqlIsolate, sqlScript);
+      _webDepartmentsCache = parsed.departments;
+      _webProvincesCache = parsed.provinces;
+      _webDistrictsCache = parsed.districts;
+      AppLogger.debug(
+        'DatabaseHelpers',
+        '✅ [UbigeoWeb] Departamentos: ${_webDepartmentsCache!.length}, Provincias: ${_webProvincesCache!.length}, Distritos: ${_webDistrictsCache!.length}',
+      );
     } catch (e) {
+      _webDepartmentsCache = const [];
+      _webProvincesCache = const [];
+      _webDistrictsCache = const [];
       debugPrint('[UbigeoMemory] Error cargando ubigeo en memoria: $e');
     }
   }

@@ -9,6 +9,7 @@ import '../../../common/state_enum.dart';
 import '../../../common/styles/styles.dart';
 import '../../../helpers/share_helper.dart';
 import '../../common_widgets/theme_sun_moon_toggle.dart';
+import '../../common_widgets/app_cached_image.dart';
 import '../../citizen/screens/full_screen_image_screen.dart';
 
 class ManageFoundScreen extends StatefulWidget {
@@ -643,31 +644,22 @@ class _ManageFoundScreenState extends State<ManageFoundScreen>
                             width: AppBorders.focus,
                           ),
                         ),
-                        child: ClipRRect(
+                        child: AppCachedImage(
+                          imageUrl: encontrado.fotoUrl,
+                          fallbackImageUrl: encontrado.imagenFichaUrl,
+                          width: 76,
+                          height: 96,
+                          memCacheWidth: 260,
+                          memCacheHeight: 320,
+                          fit: BoxFit.cover,
                           borderRadius: AppRadii.inputRadius,
-                          child: encontrado.fotoUrl != null &&
-                                  encontrado.fotoUrl!.isNotEmpty
-                              ? Image.network(
-                                  encontrado.fotoUrl!,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 300,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return Center(
-                                      child: FaIcon(
-                                        FontAwesomeIcons.user,
-                                        color: sem.foundEmerald,
-                                        size: 32,
-                                      ),
-                                    );
-                                  },
-                                )
-                              : Center(
-                                  child: FaIcon(
-                                    FontAwesomeIcons.user,
-                                    color: sem.foundEmerald,
-                                    size: 32,
-                                  ),
-                                ),
+                          errorWidget: Center(
+                            child: FaIcon(
+                              FontAwesomeIcons.user,
+                              color: sem.foundEmerald,
+                              size: 32,
+                            ),
+                          ),
                         ),
                       ),
                       Positioned(

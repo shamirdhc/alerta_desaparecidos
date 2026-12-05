@@ -655,7 +655,7 @@ class AgendaPolicialService {
 
     // Fusionar con actualizaciones de Cloud Firestore en tiempo real
     try {
-      final snapshot = await _firestore.collection('comisarias').get(
+      final snapshot = await _firestore.collection('comisarias').limit(1500).get(
         const GetOptions(source: Source.serverAndCache),
       );
       if (snapshot.docs.isNotEmpty) {

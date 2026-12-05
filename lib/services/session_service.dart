@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/utils/app_logger.dart';
+import 'logout_service.dart';
 /// ============================================================================
 /// 🔐 SESSION SERVICE: GESTOR CENTRAL DE SESIÓN Y PERSISTENCIA OFFLINE-FIRST
 /// ============================================================================
@@ -38,12 +39,28 @@ class SessionService {
     return isKnownSuperAdminEmail(user.email);
   }
 
+  static Future<User?>? _pendingAnonAuth;
+
   /// Garantiza sesión autenticada en Firebase Auth (anónima si aún no existe) antes de operaciones Firestore
   static Future<User?> ensureFirebaseAuth({
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    if (CitizenLogoutService.isManualLogout() ||
+        PoliceLogoutService.isManualLogout()) {
+      return FirebaseAuth.instance.currentUser;
+    }
     final current = FirebaseAuth.instance.currentUser;
     if (current != null) return current;
+
+    _pendingAnonAuth ??= _signInAnonymouslySafe(timeout);
+    try {
+      return await _pendingAnonAuth!;
+    } finally {
+      _pendingAnonAuth = null;
+    }
+  }
+
+  static Future<User?> _signInAnonymouslySafe(Duration timeout) async {
     try {
       final cred = await FirebaseAuth.instance.signInAnonymously().timeout(timeout);
       return cred.user;

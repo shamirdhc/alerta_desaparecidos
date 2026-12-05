@@ -91,6 +91,9 @@ class AppAssets {
         borderRadius: BorderRadius.circular(size / 2),
         child: Image.asset(
           badgePath,
+          width: size,
+          height: size,
+          cacheWidth: (size * 3).round(),
           fit: BoxFit.contain,
         ),
       ),

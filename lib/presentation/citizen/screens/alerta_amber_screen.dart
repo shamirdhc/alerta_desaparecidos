@@ -43,6 +43,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
 
+  late final Stream<QuerySnapshot> _amberStream;
   AmberSubFilter _currentFilter = AmberSubFilter.todas;
   String _searchQuery = '';
   Timer? _debounceTimer;
@@ -64,6 +65,12 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
     );
     _fadeController.forward();
     _searchController.addListener(_onSearchChanged);
+    _amberStream = FirebaseFirestore.instance
+        .collection('desaparecidos')
+        .where('tipo_alerta', isEqualTo: 'AMBER')
+        .where('estado', isEqualTo: 'activo')
+        .limit(60)
+        .snapshots();
   }
 
   void _onSearchChanged() {
@@ -122,10 +129,7 @@ class _AlertaAmberScreenState extends State<AlertaAmberScreen>
                 // 3. Lista de Casos de Alerta AMBER (Stream en Vivo desde Firestore)
                 Expanded(
                   child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('desaparecidos')
-                        .where('tipo_alerta', isEqualTo: 'AMBER')
-                        .snapshots(),
+                    stream: _amberStream,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting &&
                           !snapshot.hasData) {

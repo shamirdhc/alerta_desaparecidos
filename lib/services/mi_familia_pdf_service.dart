@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart' hide BoxDecoration, Border, Image, EdgeInsets, Alignment, TextStyle;
@@ -54,14 +53,7 @@ class MiFamiliaPdfService {
 
     final logoAppBytes = await _obtenerLogoAppBytes();
 
-    Uint8List? fotoBytes;
-    if (familiar.fotoBase64 != null && familiar.fotoBase64!.isNotEmpty) {
-      try {
-        fotoBytes = base64Decode(familiar.fotoBase64!);
-      } catch (e) {
-        debugPrint('⚠️ Error decodificando foto base64: $e');
-      }
-    }
+    final Uint8List? fotoBytes = familiar.decodedFotoBytes;
 
     final nowStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
 
@@ -551,14 +543,7 @@ class MiFamiliaPdfService {
     final fondoReversoBytes = await _obtenerAssetBytes(fondoReversoPath);
     final signatureBytes = await _obtenerAssetBytes('assets/images/carnet/signature_script.png');
 
-    Uint8List? fotoBytes;
-    if (familiar.fotoBase64 != null && familiar.fotoBase64!.isNotEmpty) {
-      try {
-        fotoBytes = base64Decode(familiar.fotoBase64!);
-      } catch (e) {
-        debugPrint('⚠️ Error decodificando foto base64 para carnet: $e');
-      }
-    }
+    final Uint8List? fotoBytes = familiar.decodedFotoBytes;
 
     // Preparar enlace de auxilio rápido para el QR
     final telSanitized = familiar.telefonoContacto.replaceAll(RegExp(r'[^0-9]'), '');
