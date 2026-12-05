@@ -35,6 +35,10 @@ enum MissingQuickFilter {
 }
 
 class ViewMissingScreen extends StatefulWidget {
+  /// Permite que el mapa interactivo del Dashboard navegue a un departamento pre-filtrado
+  static final ValueNotifier<String?> externalDepartmentFilter =
+      ValueNotifier<String?>(null);
+
   final MissingQuickFilter initialFilter;
   const ViewMissingScreen({
     super.key,
@@ -85,9 +89,28 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
     _initializeScreen();
+    ViewMissingScreen.externalDepartmentFilter.addListener(_onExternalDepartmentFilter);
     _searchController.addListener(_onSearchChanged);
     _scrollController.addListener(_onScroll);
     _animationController.forward();
+  }
+
+  void _onExternalDepartmentFilter() {
+    final ext = ViewMissingScreen.externalDepartmentFilter.value;
+    if (ext == null || !mounted) return;
+    ViewMissingScreen.externalDepartmentFilter.value = null;
+
+    setState(() {
+      if (ext == '__ALL__') {
+        _selectedDepartamento = 'Todos los departamentos';
+      } else {
+        _selectedDepartamento = PeruLocations.canonicalDepartment(ext) ?? ext;
+      }
+      _selectedProvincia = null;
+      _currentQuickFilter = MissingQuickFilter.todos;
+      _cachedFilteredList = null;
+    });
+    _fetchDataWithCurrentFilters();
   }
 
   Future<void> _initializeScreen() async {
@@ -184,6 +207,12 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
     if (!mounted) return;
 
     _userProvincia = provinciaDelUsuario;
+    final pendingExt = ViewMissingScreen.externalDepartmentFilter.value;
+    if (pendingExt != null) {
+      ViewMissingScreen.externalDepartmentFilter.value = null;
+      departamentoDelUsuario =
+          pendingExt == '__ALL__' ? null : pendingExt;
+    }
     bool departamentoFueEstablecido = false;
 
     // Normalizar y fijar el departamento del usuario como seleccionado por defecto
@@ -194,7 +223,9 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       setState(() {
         _selectedDepartamento = canonDept;
         _selectedProvincia = null; // "Todas las provincias" por defecto al inicio
-        _currentQuickFilter = widget.initialFilter;
+        _currentQuickFilter = pendingExt != null
+            ? MissingQuickFilter.todos
+            : widget.initialFilter;
         _cachedFilteredList = null;
       });
       departamentoFueEstablecido = true;
@@ -204,7 +235,9 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
       setState(() {
         _selectedDepartamento = 'Todos los departamentos';
         _selectedProvincia = null;
-        _currentQuickFilter = widget.initialFilter;
+        _currentQuickFilter = pendingExt != null
+            ? MissingQuickFilter.todos
+            : widget.initialFilter;
         _cachedFilteredList = null;
       });
     }
@@ -214,6 +247,7 @@ class _ViewMissingScreenState extends State<ViewMissingScreen>
 
   @override
   void dispose() {
+    ViewMissingScreen.externalDepartmentFilter.removeListener(_onExternalDepartmentFilter);
     _debounceTimer?.cancel();
     _animationController.dispose();
     _searchController.removeListener(_onSearchChanged);

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../services/session_service.dart';
+import '../../../services/peru_department_stats_service.dart';
+import '../../../data/data_sources/desaparecido_local_data_source.dart';
 import 'package:alerta_desaparecidos/services/police_preview_mode_service.dart';
 import '../../../common/styles/app_colors.dart';
 import '../../../common/styles/app_tokens.dart';
@@ -11,7 +14,10 @@ import '../../../common/styles/app_theme.dart';
 import '../../../common/localization/app_strings.dart';
 import '../../../common/assets/app_assets.dart';
 import '../../common_widgets/scale_on_tap.dart';
+import '../../common_widgets/peru_puzzle_map_card.dart';
 import 'directorio_cem_screen.dart';
+import 'view_missing_screen.dart';
+import 'view_found_screen.dart';
 import '../widgets/sos_dialog.dart';
 import 'package:intl/intl.dart';
 import '../../../core/utils/executive_and_duplicate_helpers.dart';
@@ -40,6 +46,15 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   String _userPhone = '';
   String _userZona = 'Perú';
   bool _isLoadingUserData = true;
+
+  PeruStatsSnapshot _deptStatsSnapshot =
+      PeruDepartmentStatsService.emptySnapshot();
+  String? _selectedMapDepartment;
+  String? _userHomeDepartment;
+  bool _isDetectingLocation = false;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _deptStatsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _syncStatusSub;
+  Map<String, dynamic>? _latestSyncPnpData;
 
   // 🏛️ Lista estructurada y agrupada de módulos con distintivos institucionales SINTRAP
   List<DashboardModule> _getModules(AppStrings s) => [
@@ -140,6 +155,115 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     super.initState();
     _initializeAnimations();
     _loadUserData();
+    _initPuzzleStatsAndRegion();
+  }
+
+  Future<void> _initPuzzleStatsAndRegion() async {
+    // 1. Resolver departamento del usuario (Sesión -> GPS silencioso -> Perfil -> Lima)
+    final regionFuture =
+        PeruDepartmentStatsService.resolveDefaultUserDepartment();
+    // 2. Semilla inmediata para evitar tarjetas en 0 durante el arranque
+    final seedFuture = PeruDepartmentStatsService.loadSeedBaseline();
+    // 3. Consulta SQLite local rápida en Android/iOS
+    final localFuture = PeruDepartmentStatsService.loadLocalSqliteStats(
+      DesaparecidoLocalDataSource(),
+    );
+
+    final res = await regionFuture;
+    if (mounted) {
+      setState(() {
+        _userHomeDepartment = res.detectedDepartment;
+        _selectedMapDepartment ??= res.initialSelection;
+        if (_userZona == 'Perú' && res.detectedDepartment != null) {
+          _userZona = PeruDepartmentStatsService.displayLabelFor(
+            res.detectedDepartment!,
+          );
+        }
+      });
+    }
+
+    final localStats = await localFuture;
+    final seedStats = await seedFuture;
+    if (mounted && _deptStatsSnapshot.source == 'empty') {
+      setState(() {
+        _deptStatsSnapshot = localStats ?? seedStats;
+      });
+    } else if (mounted &&
+        localStats != null &&
+        _deptStatsSnapshot.source == 'seed_baseline') {
+      setState(() {
+        _deptStatsSnapshot = localStats;
+      });
+    }
+
+    // 4. Asegurar auth antes de suscribirse a `system_status` para evitar errores iniciales de permisos
+    final authUser = await SessionService.ensureFirebaseAuth();
+    if (!mounted || authUser == null) return;
+
+    try {
+      _deptStatsSub?.cancel();
+      _deptStatsSub = FirebaseFirestore.instance
+          .collection('system_status')
+          .doc('estadisticas_departamentos')
+          .snapshots()
+          .listen(
+            (snap) {
+              final data = snap.data();
+              if (data != null && mounted) {
+                setState(() {
+                  _deptStatsSnapshot =
+                      PeruDepartmentStatsService.fromFirestoreMap(data);
+                });
+              }
+            },
+            onError: (_) {},
+          );
+
+      _syncStatusSub?.cancel();
+      _syncStatusSub = FirebaseFirestore.instance
+          .collection('system_status')
+          .doc('sync_pnp')
+          .snapshots()
+          .listen(
+            (snap) {
+              final data = snap.data();
+              if (data != null && mounted) {
+                setState(() {
+                  _latestSyncPnpData = data;
+                  _deptStatsSnapshot =
+                      PeruDepartmentStatsService.mergeSyncStatusFallback(
+                        _deptStatsSnapshot,
+                        data,
+                      );
+                });
+              }
+            },
+            onError: (_) {},
+          );
+    } catch (_) {}
+  }
+
+  Future<void> _handleDetectMyLocation() async {
+    if (_isDetectingLocation) return;
+    setState(() => _isDetectingLocation = true);
+    try {
+      final res = await PeruDepartmentStatsService.resolveDefaultUserDepartment(
+        promptGpsIfNeeded: true,
+      );
+      if (mounted && res.isVerifiedLocation && res.detectedDepartment != null) {
+        setState(() {
+          _userHomeDepartment = res.detectedDepartment;
+          _selectedMapDepartment = res.detectedDepartment;
+          _userZona = PeruDepartmentStatsService.displayLabelFor(
+            res.detectedDepartment!,
+          );
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDetectingLocation = false);
+      }
+    }
   }
 
   void _initializeAnimations() {
@@ -171,6 +295,8 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
 
   @override
   void dispose() {
+    _deptStatsSub?.cancel();
+    _syncStatusSub?.cancel();
     _headerAnimationController.dispose();
     _cardsAnimationController.dispose();
     super.dispose();
@@ -515,138 +641,131 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
     );
   }
 
-  Stream<DocumentSnapshot<Map<String, dynamic>>>? _safeSyncStream() {
-    try {
-      return FirebaseFirestore.instance
-          .collection('system_status')
-          .doc('sync_pnp')
-          .snapshots();
-    } catch (_) {
-      return null;
-    }
+  void _openMissingForSelectedRegion() {
+    final targetDep = _selectedMapDepartment ?? _userHomeDepartment;
+    ViewMissingScreen.externalDepartmentFilter.value =
+        targetDep ?? '__ALL__';
+    widget.onNavigateToModule(1);
+  }
+
+  void _openFoundForSelectedRegion() {
+    final targetDep = _selectedMapDepartment ?? _userHomeDepartment;
+    ViewFoundScreen.externalDepartmentFilter.value =
+        targetDep ?? '__ALL__';
+    widget.onNavigateToModule(2);
   }
 
   Widget _buildCitizenExecutiveOverview(AppStrings s) {
-    final stream = _safeSyncStream();
-    if (stream == null) {
-      return const SizedBox.shrink();
-    }
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: stream,
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data();
-        final totalFirestore =
-            (data?['total_firestore_actual'] as num?)?.toInt() ?? 0;
-        final totalUbicados =
-            (data?['total_ubicados_portal'] as num?)?.toInt() ?? 0;
-        final nuevos = (data?['casos_nuevos'] as num?)?.toInt() ?? 0;
-        final activos = totalFirestore > totalUbicados && totalUbicados > 0
-            ? totalFirestore - totalUbicados
-            : totalFirestore;
-        final totalCombined = activos + totalUbicados;
+    final currentStats = _deptStatsSnapshot.statsFor(_selectedMapDepartment);
+    final nacional = _deptStatsSnapshot.nacional;
+    final nuevosSync = (_latestSyncPnpData?['casos_nuevos'] as num?)?.toInt();
+    final nuevos = currentStats.nuevos7d > 0
+        ? currentStats.nuevos7d
+        : (nuevosSync ?? 0);
 
-        final insight = ExecutiveSummaryHelper.generate(
-          activos: activos,
-          localizados: totalUbicados,
-          nuevos: nuevos,
-          titleContext: s.isQuechua
-              ? 'Perú Suyu - Chinkasqakuna'
-              : 'Situación Nacional',
-        );
+    final insight = ExecutiveSummaryHelper.generate(
+      activos: currentStats.activos,
+      localizados: currentStats.ubicadosAnio,
+      nuevos: nuevos,
+      titleContext: _selectedMapDepartment == null
+          ? (s.isQuechua ? 'Perú Suyu - Chinkasqakuna' : 'Situación Nacional')
+          : 'Región ${currentStats.label}',
+    );
 
-        final donutCard = PeruInteractiveDonutCard(
-          kicker: s.isQuechua ? 'PERÚ SUYU • KUSKA' : 'COBERTURA NACIONAL',
-          total: totalCombined > 0 ? totalCombined : totalFirestore,
-          totalCaption: 'REGISTROS CONSOLIDADOS',
-          segments: [
-            ExecutiveSegment(
-              label: s.isQuechua ? 'Chinkasqa' : 'Alertas activas',
-              count: activos,
-              color: AppColors.errorColor,
-            ),
-            ExecutiveSegment(
-              label: s.isQuechua ? 'Tarisqa' : 'Ubicados',
-              count: totalUbicados,
-              color: AppColors.successColor,
-            ),
-          ],
-          actionLabel: s.isQuechua ? 'Qhaway listasqa' : 'Explorar casos activos',
-          onActionTap: () => widget.onNavigateToModule(1),
-        );
+    final puzzleSection = PeruPuzzleMapSection(
+      snapshot: _deptStatsSnapshot,
+      selectedDepartment: _selectedMapDepartment,
+      userHomeDepartment: _userHomeDepartment,
+      onSelectDepartment: (dep) {
+        if (mounted) {
+          setState(() => _selectedMapDepartment = dep);
+        }
+      },
+      onDetectMyLocationTap: _handleDetectMyLocation,
+      isDetectingLocation: _isDetectingLocation,
+      onExploreActiveTap: _openMissingForSelectedRegion,
+      onExploreFoundTap: _openFoundForSelectedRegion,
+      onExploreAmberTap: () => widget.onNavigateToModule(0),
+      isQuechua: s.isQuechua,
+    );
 
-        final kpisColumn = Column(
-          children: [
-            SintrapKpiCard(
-              title: s.isQuechua ? 'Kunan Alertakuna' : 'Alertas Vigentes',
-              subtitle: s.isQuechua
-                  ? 'Chinkasqa runakuna maskhaypi'
-                  : 'Casos activos en difusión nacional',
-              value: activos > 0
-                  ? NumberFormat('#,###').format(activos)
-                  : 'En línea',
-              icon: Icons.campaign_rounded,
-              color: AppColors.errorColor,
-              onTap: () => widget.onNavigateToModule(1),
-            ),
-            const SizedBox(height: 10),
-            SintrapKpiCard(
-              title: s.isQuechua ? 'Tarisqa Runakuna' : 'Personas Ubicadas',
-              subtitle: s.isQuechua
-                  ? 'Ayllunkuman kutipuqkuna'
-                  : 'Casos resueltos y verificados',
-              value: totalUbicados > 0
-                  ? NumberFormat('#,###').format(totalUbicados)
-                  : 'Consultar',
-              icon: Icons.verified_user_rounded,
-              color: AppColors.successColor,
-              onTap: () => widget.onNavigateToModule(2),
-            ),
-            const SizedBox(height: 10),
-            SintrapKpiCard(
-              title: 'Nuevos Ingresos',
-              subtitle: 'Sincronización en vivo',
-              value: nuevos > 0 ? '+$nuevos' : 'Al día',
-              icon: Icons.sync_rounded,
-              color: AppColors.kpiSteelBlue,
-              onTap: () => widget.onNavigateToModule(0),
-            ),
-          ],
-        );
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth >= 820;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isDesktop)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 5, child: donutCard),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        flex: 6,
-                        child: Column(
-                          children: [
-                            kpisColumn,
-                            const SizedBox(height: 12),
-                            ExecutiveReadingCallout(insight: insight),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                else ...[
-                  donutCard,
-                  const SizedBox(height: 12),
-                  kpisColumn,
-                  const SizedBox(height: 12),
-                  ExecutiveReadingCallout(insight: insight),
-                ],
-              ],
-            );
+    final kpisColumn = Column(
+      children: [
+        SintrapKpiCard(
+          title: s.isQuechua ? 'Kunan Alertakuna' : 'Alertas Vigentes (Perú)',
+          subtitle: s.isQuechua
+              ? 'Chinkasqa runakuna maskhaypi'
+              : 'Casos activos en difusión nacional',
+          value: nacional.activos > 0
+              ? NumberFormat('#,###').format(nacional.activos)
+              : 'En línea',
+          icon: Icons.campaign_rounded,
+          color: AppColors.errorColor,
+          onTap: () {
+            ViewMissingScreen.externalDepartmentFilter.value = '__ALL__';
+            widget.onNavigateToModule(1);
           },
+        ),
+        const SizedBox(height: 10),
+        SintrapKpiCard(
+          title: s.isQuechua
+              ? 'Tarisqa Runakuna'
+              : 'Personas Ubicadas (${_deptStatsSnapshot.anioActual})',
+          subtitle: s.isQuechua
+              ? 'Ayllunkuman kutipuqkuna'
+              : 'Retornos verificados a nivel nacional',
+          value: nacional.ubicadosAnio > 0
+              ? NumberFormat('#,###').format(nacional.ubicadosAnio)
+              : (nacional.ubicadosTotal > 0
+                    ? NumberFormat('#,###').format(nacional.ubicadosTotal)
+                    : 'Consultar'),
+          icon: Icons.verified_user_rounded,
+          color: AppColors.successColor,
+          onTap: () {
+            ViewFoundScreen.externalDepartmentFilter.value = '__ALL__';
+            widget.onNavigateToModule(2);
+          },
+        ),
+        const SizedBox(height: 10),
+        SintrapKpiCard(
+          title: 'Alertas AMBER D.L. 1428',
+          subtitle: 'Emergencia niños y mujeres vulnerables',
+          value: nacional.amberActivos > 0
+              ? '${nacional.amberActivos} activas'
+              : (nuevos > 0 ? '+$nuevos nuevos' : 'En vivo'),
+          icon: Icons.sync_rounded,
+          color: AppColors.kpiSteelBlue,
+          onTap: () => widget.onNavigateToModule(0),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 820;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            puzzleSection,
+            const SizedBox(height: 16),
+            if (isDesktop)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 5, child: kpisColumn),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 6,
+                    child: ExecutiveReadingCallout(insight: insight),
+                  ),
+                ],
+              )
+            else ...[
+              kpisColumn,
+              const SizedBox(height: 12),
+              ExecutiveReadingCallout(insight: insight),
+            ],
+          ],
         );
       },
     );
@@ -850,7 +969,7 @@ Widget _buildExecutiveHeader(AppStrings s) {
             ),
             const SizedBox(height: 14),
             InkWell(
-              onTap: () => widget.onNavigateToModule(1),
+              onTap: _openMissingForSelectedRegion,
               borderRadius: AppRadii.tileRadius,
               child: Container(
                 width: double.infinity,

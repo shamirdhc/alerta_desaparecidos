@@ -23,6 +23,10 @@ import 'package:alerta_desaparecidos/presentation/common_widgets/app_cached_imag
 import 'package:alerta_desaparecidos/presentation/common_widgets/sintrap_textured_card.dart';
 
 class ViewFoundScreen extends StatefulWidget {
+  /// Permite pre-filtrar desde el mapa interactivo del Dashboard
+  static final ValueNotifier<String?> externalDepartmentFilter =
+      ValueNotifier<String?>(null);
+
   const ViewFoundScreen({super.key});
 
   @override
@@ -56,9 +60,26 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
       CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
     );
     _initializeScreen();
+    ViewFoundScreen.externalDepartmentFilter.addListener(_onExternalDepartmentFilter);
     _searchController.addListener(_onSearchChanged);
     _scrollController.addListener(_onScroll);
     _animationController.forward();
+  }
+
+  void _onExternalDepartmentFilter() {
+    final ext = ViewFoundScreen.externalDepartmentFilter.value;
+    if (ext == null || !mounted) return;
+    ViewFoundScreen.externalDepartmentFilter.value = null;
+
+    setState(() {
+      if (ext == '__ALL__') {
+        _selectedDepartamento = 'Todos los departamentos';
+      } else {
+        _selectedDepartamento = PeruLocations.canonicalDepartment(ext) ?? ext;
+      }
+      _selectedProvincia = null;
+    });
+    _fetchDataWithCurrentFilters();
   }
 
   Future<void> _initializeScreen() async {
@@ -107,6 +128,12 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
 
     if (!mounted) return;
 
+    final pendingExt = ViewFoundScreen.externalDepartmentFilter.value;
+    if (pendingExt != null) {
+      ViewFoundScreen.externalDepartmentFilter.value = null;
+      departamentoDelUsuario = pendingExt == '__ALL__' ? null : pendingExt;
+    }
+
     _userDepartamento = departamentoDelUsuario;
 
     if (departamentoDelUsuario != null && _departamentosData.isNotEmpty) {
@@ -143,6 +170,7 @@ class _ViewFoundScreenState extends State<ViewFoundScreen>
 
   @override
   void dispose() {
+    ViewFoundScreen.externalDepartmentFilter.removeListener(_onExternalDepartmentFilter);
     _debounceTimer?.cancel();
     _animationController.dispose();
     _searchController.removeListener(_onSearchChanged);

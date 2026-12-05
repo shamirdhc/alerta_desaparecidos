@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../../services/peru_department_stats_service.dart';
+import '../../../data/data_sources/desaparecido_local_data_source.dart';
+import '../../common_widgets/peru_puzzle_map_card.dart';
 import '../../../common/styles/app_colors.dart';
 import '../../../common/styles/app_tokens.dart';
 import '../../../common/styles/app_theme.dart';
@@ -70,10 +74,19 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   DateTime? _lastBackPressed;
   late Future<Policia?> _policeInfoFuture;
 
+  PeruStatsSnapshot _deptStatsSnapshot =
+      PeruDepartmentStatsService.emptySnapshot();
+  String? _selectedMapDepartment;
+  String? _policeHomeDepartment;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _deptStatsSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _syncStatusSub;
+  Map<String, dynamic>? _latestSyncPnpData;
+
   @override
   void initState() {
     super.initState();
     _policeInfoFuture = _getCurrentPoliceInfo();
+    _initPolicePuzzleStats();
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,
@@ -113,8 +126,95 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
     });
   }
 
+  Future<void> _initPolicePuzzleStats() async {
+    final seedFuture = PeruDepartmentStatsService.loadSeedBaseline();
+    final localFuture = PeruDepartmentStatsService.loadLocalSqliteStats(
+      DesaparecidoLocalDataSource(),
+    );
+
+    final policia = await _policeInfoFuture;
+    final policiaCanon = PeruDepartmentStatsService.normalizeToCanonical(
+      policia?.departamento,
+    );
+    final res = policiaCanon != null
+        ? UserDepartmentResolution(
+            detectedDepartment: policiaCanon,
+            initialSelection: policiaCanon,
+            isVerifiedLocation: true,
+          )
+        : await PeruDepartmentStatsService.resolveDefaultUserDepartment();
+
+    if (mounted) {
+      setState(() {
+        _policeHomeDepartment = res.detectedDepartment;
+        _selectedMapDepartment ??= res.initialSelection;
+      });
+    }
+
+    final localStats = await localFuture;
+    final seedStats = await seedFuture;
+    if (mounted && _deptStatsSnapshot.source == 'empty') {
+      setState(() {
+        _deptStatsSnapshot = localStats ?? seedStats;
+      });
+    } else if (mounted &&
+        localStats != null &&
+        _deptStatsSnapshot.source == 'seed_baseline') {
+      setState(() {
+        _deptStatsSnapshot = localStats;
+      });
+    }
+
+    final authUser = await SessionService.ensureFirebaseAuth();
+    if (!mounted || authUser == null) return;
+
+    try {
+      _deptStatsSub?.cancel();
+      _deptStatsSub = FirebaseFirestore.instance
+          .collection('system_status')
+          .doc('estadisticas_departamentos')
+          .snapshots()
+          .listen(
+            (snap) {
+              final data = snap.data();
+              if (data != null && mounted) {
+                setState(() {
+                  _deptStatsSnapshot =
+                      PeruDepartmentStatsService.fromFirestoreMap(data);
+                });
+              }
+            },
+            onError: (_) {},
+          );
+
+      _syncStatusSub?.cancel();
+      _syncStatusSub = FirebaseFirestore.instance
+          .collection('system_status')
+          .doc('sync_pnp')
+          .snapshots()
+          .listen(
+            (snap) {
+              final data = snap.data();
+              if (data != null && mounted) {
+                setState(() {
+                  _latestSyncPnpData = data;
+                  _deptStatsSnapshot =
+                      PeruDepartmentStatsService.mergeSyncStatusFallback(
+                        _deptStatsSnapshot,
+                        data,
+                      );
+                });
+              }
+            },
+            onError: (_) {},
+          );
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
+    _deptStatsSub?.cancel();
+    _syncStatusSub?.cancel();
     _fadeController.dispose();
     _slideController.dispose();
     super.dispose();
@@ -897,208 +997,190 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Widget _buildOperationalMetricsSection(bool isDark) {
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance.collection('system_status').doc('sync_pnp').snapshots(),
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data() as Map<String, dynamic>?;
-        final totalFirestore = (data?['total_firestore_actual'] as num?)?.toInt() ?? 0;
-        final totalUbicados = (data?['total_ubicados_portal'] as num?)?.toInt() ?? 0;
-        final nuevosCasos = (data?['casos_nuevos'] as num?)?.toInt() ?? 0;
+    final currentStats = _deptStatsSnapshot.statsFor(_selectedMapDepartment);
+    final nacional = _deptStatsSnapshot.nacional;
+    final nuevosSync = (_latestSyncPnpData?['casos_nuevos'] as num?)?.toInt();
+    final nuevosCasos = currentStats.nuevos7d > 0
+        ? currentStats.nuevos7d
+        : (nuevosSync ?? 0);
+    final casosActivos = nacional.activos;
+    final totalUbicados = nacional.ubicadosAnio > 0
+        ? nacional.ubicadosAnio
+        : nacional.ubicadosTotal;
 
-        final casosActivos = totalFirestore > 0 && totalUbicados > 0
-            ? (totalFirestore - totalUbicados > 0 ? totalFirestore - totalUbicados : totalFirestore)
-            : totalFirestore;
-        final insight = ExecutiveSummaryHelper.generate(
-          activos: casosActivos,
-          localizados: totalUbicados,
-          nuevos: nuevosCasos,
-          titleContext: 'Operatividad Nacional PNP',
-        );
+    final insight = ExecutiveSummaryHelper.generate(
+      activos: currentStats.activos,
+      localizados: currentStats.ubicadosAnio,
+      nuevos: nuevosCasos,
+      titleContext: _selectedMapDepartment == null
+          ? 'Operatividad Nacional PNP'
+          : 'Operatividad ${currentStats.label}',
+    );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'PANEL OPERATIVO EN TIEMPO REAL',
-                  style: TextStyle(
-                    color: context.semantic.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.successColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.successColor, width: 0.8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppColors.successColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const Text(
-                        'EN VIVO PNP',
-                        style: TextStyle(
-                          color: AppColors.successColor,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Text(
+              'PANEL OPERATIVO EN TIEMPO REAL',
+              style: TextStyle(
+                color: context.semantic.textPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+              ),
             ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, execConstraints) {
-                final wide = execConstraints.maxWidth >= 820;
-                final donut = PeruInteractiveDonutCard(
-                  kicker: 'BALANCE OPERATIVO NACIONAL',
-                  total: casosActivos + totalUbicados,
-                  totalCaption: 'EXPEDIENTES CONSOLIDADOS',
-                  segments: [
-                    ExecutiveSegment(
-                      label: 'Alertas vigentes',
-                      count: casosActivos,
-                      color: AppColors.errorColor,
-                    ),
-                    ExecutiveSegment(
-                      label: 'Ubicados',
-                      count: totalUbicados,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.successColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.successColor, width: 0.8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
                       color: AppColors.successColor,
+                      shape: BoxShape.circle,
                     ),
-                  ],
-                  actionLabel: 'Gestionar casos',
-                  onActionTap: _navigateToManageMissing,
-                );
-                final lectura = ExecutiveReadingCallout(insight: insight);
-                if (wide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 4, child: donut),
-                      const SizedBox(width: 14),
-                      Expanded(flex: 6, child: lectura),
-                    ],
-                  );
-                }
-                return Column(
-                  children: [
-                    donut,
-                    const SizedBox(height: 12),
-                    lectura,
-                  ],
-                );
-              },
+                  ),
+                  const SizedBox(width: 5),
+                  const Text(
+                    'EN VIVO PNP',
+                    style: TextStyle(
+                      color: AppColors.successColor,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 14),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth > 650;
-                if (isWide) {
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: _buildMetricCard(
-                          title: 'Casos Activos',
-                          value: casosActivos > 0 ? NumberFormat('#,###').format(casosActivos) : 'En línea',
-                          subtitle: 'Alertas vigentes',
-                          icon: FontAwesomeIcons.personCircleExclamation,
-                          color: AppColors.errorColor,
-                          isDark: isDark,
-                          onTap: _navigateToManageMissing,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildMetricCard(
-                          title: 'Nuevos Reportes',
-                          value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
-                          subtitle: 'Última conciliación',
-                          icon: FontAwesomeIcons.bell,
-                          color: AppColors.kpiBronzeGold,
-                          isDark: isDark,
-                          onTap: _navigateToManageReports,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _buildMetricCard(
-                          title: 'Personas Ubicadas',
-                          value: totalUbicados > 0 ? NumberFormat('#,###').format(totalUbicados) : 'Ver casos',
-                          subtitle: 'Resueltos con éxito',
-                          icon: FontAwesomeIcons.circleCheck,
-                          color: AppColors.successColor,
-                          isDark: isDark,
-                          onTap: _navigateToManageFound,
-                        ),
-                      ),
-                    ],
-                  );
-                }
-
-                return Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildMetricCard(
-                            title: 'Casos Activos',
-                            value: casosActivos > 0 ? NumberFormat('#,###').format(casosActivos) : 'En línea',
-                            subtitle: 'Alertas vigentes',
-                            icon: FontAwesomeIcons.personCircleExclamation,
-                            color: AppColors.errorColor,
-                            isDark: isDark,
-                            onTap: _navigateToManageMissing,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildMetricCard(
-                            title: 'Nuevos Reportes',
-                            value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
-                            subtitle: 'Última conciliación',
-                            icon: FontAwesomeIcons.bell,
-                            color: AppColors.kpiBronzeGold,
-                            isDark: isDark,
-                            onTap: _navigateToManageReports,
-                          ),
-                        ),
-                      ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        PeruPuzzleMapSection(
+          snapshot: _deptStatsSnapshot,
+          selectedDepartment: _selectedMapDepartment,
+          userHomeDepartment: _policeHomeDepartment,
+          onSelectDepartment: (dep) {
+            if (mounted) {
+              setState(() => _selectedMapDepartment = dep);
+            }
+          },
+          onExploreActiveTap: _navigateToManageMissing,
+          onExploreFoundTap: _navigateToManageFound,
+          onExploreAmberTap: _navigateToManageMissing,
+          isPoliceMode: true,
+        ),
+        const SizedBox(height: 14),
+        ExecutiveReadingCallout(insight: insight),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth > 650;
+            if (isWide) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Casos Activos',
+                      value: casosActivos > 0
+                          ? NumberFormat('#,###').format(casosActivos)
+                          : 'En línea',
+                      subtitle: 'Alertas vigentes',
+                      icon: FontAwesomeIcons.personCircleExclamation,
+                      color: AppColors.errorColor,
+                      isDark: isDark,
+                      onTap: _navigateToManageMissing,
                     ),
-                    const SizedBox(height: 12),
-                    _buildMetricCard(
-                      title: 'Personas Ubicadas (Casos Resueltos)',
-                      value: totalUbicados > 0 ? NumberFormat('#,###').format(totalUbicados) : 'Consultar historial',
-                      subtitle: 'Reincorporadas a sus hogares por la PNP',
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Nuevos Reportes',
+                      value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
+                      subtitle: 'Última conciliación',
+                      icon: FontAwesomeIcons.bell,
+                      color: AppColors.kpiBronzeGold,
+                      isDark: isDark,
+                      onTap: _navigateToManageReports,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildMetricCard(
+                      title: 'Personas Ubicadas (${_deptStatsSnapshot.anioActual})',
+                      value: totalUbicados > 0
+                          ? NumberFormat('#,###').format(totalUbicados)
+                          : 'Ver casos',
+                      subtitle: 'Resueltos con éxito',
                       icon: FontAwesomeIcons.circleCheck,
                       color: AppColors.successColor,
                       isDark: isDark,
                       onTap: _navigateToManageFound,
-                      isFullWidth: true,
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildMetricCard(
+                        title: 'Casos Activos',
+                        value: casosActivos > 0
+                            ? NumberFormat('#,###').format(casosActivos)
+                            : 'En línea',
+                        subtitle: 'Alertas vigentes',
+                        icon: FontAwesomeIcons.personCircleExclamation,
+                        color: AppColors.errorColor,
+                        isDark: isDark,
+                        onTap: _navigateToManageMissing,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildMetricCard(
+                        title: 'Nuevos Reportes',
+                        value: nuevosCasos > 0 ? '+$nuevosCasos' : 'Al día',
+                        subtitle: 'Última conciliación',
+                        icon: FontAwesomeIcons.bell,
+                        color: AppColors.kpiBronzeGold,
+                        isDark: isDark,
+                        onTap: _navigateToManageReports,
+                      ),
                     ),
                   ],
-                );
-              },
-            ),
-          ],
-        );
-      },
+                ),
+                const SizedBox(height: 12),
+                _buildMetricCard(
+                  title: 'Personas Ubicadas (${_deptStatsSnapshot.anioActual})',
+                  value: totalUbicados > 0
+                      ? NumberFormat('#,###').format(totalUbicados)
+                      : 'Consultar historial',
+                  subtitle: 'Reincorporadas a sus hogares por la PNP',
+                  icon: FontAwesomeIcons.circleCheck,
+                  color: AppColors.successColor,
+                  isDark: isDark,
+                  onTap: _navigateToManageFound,
+                  isFullWidth: true,
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 

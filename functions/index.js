@@ -1066,17 +1066,162 @@ function determineSexo(fullName, category = "", sexoOficial = "") {
     return "MASCULINO";
 }
 
+const CANONICAL_DEPARTAMENTOS = [
+    "AMAZONAS", "ÁNCASH", "APURÍMAC", "AREQUIPA", "AYACUCHO", "CAJAMARCA",
+    "CALLAO", "CUSCO", "HUANCAVELICA", "HUÁNUCO", "ICA", "JUNÍN",
+    "LA LIBERTAD", "LAMBAYEQUE", "LIMA", "LORETO", "MADRE DE DIOS", "MOQUEGUA",
+    "PASCO", "PIURA", "PUNO", "SAN MARTÍN", "TACNA", "TUMBES", "UCAYALI",
+];
+
 /**
- * Normaliza el departamento extraído del lugar del hecho.
+ * Normaliza el departamento extraído del lugar del hecho a las 25 jurisdicciones canónicas.
  */
 function normalizeDepartment(raw) {
     if (!raw) return "LIMA";
-    const clean = raw.trim().toUpperCase();
+    const clean = String(raw)
+        .trim()
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    if (clean.includes("CALLAO")) return "CALLAO";
     if (clean.startsWith("LIMA")) return "LIMA";
     for (const [k, v] of Object.entries(DEPARTAMENTOS_MAP)) {
-        if (k === clean || clean.includes(k)) return v;
+        const kNoAccent = k.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (kNoAccent === clean || clean.includes(kNoAccent)) return v;
     }
     return clean;
+}
+
+function toTimestampMillis(val) {
+    if (!val) return 0;
+    if (typeof val.toDate === "function") return val.toDate().getTime();
+    if (val instanceof Date) return val.getTime();
+    if (typeof val === "number" && Number.isFinite(val)) return val;
+    if (typeof val === "string") {
+        const parsed = Date.parse(val);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+    return 0;
+}
+
+/**
+ * Consolida estadísticas reales por cada uno de los 24 departamentos + Callao
+ * desde la colección `desaparecidos` y publica `system_status/estadisticas_departamentos`.
+ */
+async function computeAndPublishDepartmentStats() {
+    const snap = await admin.firestore()
+        .collection("desaparecidos")
+        .select(
+            "departamento",
+            "estado",
+            "tipo_alerta",
+            "fecha_desaparicion",
+            "fecha_encontrado",
+            "fecha_aparicion",
+            "fecha_creacion",
+            "fecha_actualizacion",
+        )
+        .get();
+
+    const nowMs = Date.now();
+    const limaNow = new Date(nowMs - 5 * 3600000);
+    const anioActual = limaNow.getUTCFullYear();
+    const yearStartMs = Date.UTC(anioActual, 0, 1, 5, 0, 0);
+    const recent7dCutoff = nowMs - 7 * 86400000;
+
+    const departamentos = {};
+    for (const dep of CANONICAL_DEPARTAMENTOS) {
+        departamentos[dep] = {
+            activos: 0,
+            ubicados_2026: 0,
+            ubicados_anio: 0,
+            ubicados_total: 0,
+            amber_activos: 0,
+            nuevos_7d: 0,
+        };
+    }
+
+    snap.forEach((doc) => {
+        const d = doc.data() || {};
+        const depKey = normalizeDepartment(d.departamento);
+        if (!departamentos[depKey]) {
+            departamentos[depKey] = {
+                activos: 0,
+                ubicados_2026: 0,
+                ubicados_anio: 0,
+                ubicados_total: 0,
+                amber_activos: 0,
+                nuevos_7d: 0,
+            };
+        }
+        const bucket = departamentos[depKey];
+        const estado = String(d.estado || "activo").trim().toLowerCase();
+        const isAmber = String(d.tipo_alerta || "").trim().toUpperCase() === "AMBER";
+
+        if (estado === "encontrado") {
+            bucket.ubicados_total += 1;
+            const foundMs =
+                toTimestampMillis(d.fecha_encontrado) ||
+                toTimestampMillis(d.fecha_aparicion) ||
+                toTimestampMillis(d.fecha_actualizacion) ||
+                toTimestampMillis(d.fecha_desaparicion);
+            if (foundMs >= yearStartMs) {
+                bucket.ubicados_anio += 1;
+                if (anioActual === 2026) {
+                    bucket.ubicados_2026 += 1;
+                }
+            }
+        } else {
+            bucket.activos += 1;
+            if (isAmber) {
+                bucket.amber_activos += 1;
+            }
+            const regMs =
+                toTimestampMillis(d.fecha_desaparicion) ||
+                toTimestampMillis(d.fecha_creacion);
+            if (regMs >= recent7dCutoff) {
+                bucket.nuevos_7d += 1;
+            }
+        }
+    });
+
+    const nacional = {
+        activos: 0,
+        ubicados_2026: 0,
+        ubicados_anio: 0,
+        ubicados_total: 0,
+        amber_activos: 0,
+        nuevos_7d: 0,
+        total_registros: 0,
+    };
+    for (const bucket of Object.values(departamentos)) {
+        nacional.activos += bucket.activos;
+        nacional.ubicados_2026 += bucket.ubicados_2026;
+        nacional.ubicados_anio += bucket.ubicados_anio;
+        nacional.ubicados_total += bucket.ubicados_total;
+        nacional.amber_activos += bucket.amber_activos;
+        nacional.nuevos_7d += bucket.nuevos_7d;
+    }
+    nacional.total_registros = nacional.activos + nacional.ubicados_total;
+
+    const payload = {
+        anio_actual: anioActual,
+        actualizado: admin.firestore.FieldValue.serverTimestamp(),
+        fecha_hora: new Date().toLocaleString("es-PE", {timeZone: "America/Lima"}),
+        source: "firestore_consolidated",
+        nacional,
+        departamentos,
+    };
+
+    await admin.firestore()
+        .collection("system_status")
+        .doc("estadisticas_departamentos")
+        .set(payload);
+
+    console.log(
+        `📊 [STATS DEPARTAMENTOS] Activos=${nacional.activos} | Ubicados ${anioActual}=${nacional.ubicados_anio} | AMBER=${nacional.amber_activos}`,
+    );
+    return payload;
 }
 
 /**
@@ -1681,7 +1826,14 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
 
         const logRef = await admin.firestore().collection("pnp_sync_history").add(historyDoc);
 
-        // ─── FASE 5: Actualizar system_status/sync_pnp ───
+        // ─── FASE 5: Actualizar estadisticas departamentales y system_status/sync_pnp ───
+        let depSummary = null;
+        try {
+            depSummary = await computeAndPublishDepartmentStats();
+        } catch (statsErr) {
+            console.warn("⚠️ Error consolidando estadísticas departamentales:", statsErr.message);
+        }
+
         await admin.firestore().collection("system_status").doc("sync_pnp").set({
             ultima_sincronizacion: admin.firestore.FieldValue.serverTimestamp(),
             fecha_hora: new Date().toLocaleString("es-PE", {timeZone: "America/Lima"}),
@@ -1689,6 +1841,9 @@ async function executePnpSync(origen = "Cloud Function (Programada 4h)") {
             origen: origen,
             casos_nuevos: stats.nuevos,
             total_ubicados_portal: stats.total_ubicados_portal,
+            total_ubicados_anio: depSummary?.nacional?.ubicados_anio ?? stats.total_ubicados_portal,
+            total_activos_real: depSummary?.nacional?.activos ?? totalFirestore,
+            total_amber_activos: depSummary?.nacional?.amber_activos ?? 0,
             desaparecidos_a_ubicados: stats.ubicados_transicionados,
             total_portal_escaneados: stats.total_portal,
             total_firestore_actual: totalFirestore,
@@ -1923,11 +2078,34 @@ exports.apiSyncPnp = onRequest(
             }
 
             console.log("🌐 Solicitud HTTP autenticada de sincronización recibida");
+            if (req.query.onlyStats === "true" || req.body?.onlyStats === true) {
+                const statsPayload = await computeAndPublishDepartmentStats();
+                return res.status(200).json({success: true, onlyStats: true, nacional: statsPayload.nacional});
+            }
             const origen = req.query.origen || req.body?.origen || "HTTP SuperAdmin Web";
             const result = await executePnpSync(origen);
             return res.status(200).json(result);
         } catch (e) {
             return res.status(500).json({success: false, error: e.message});
+        }
+    },
+);
+
+/**
+ * Mantiene `system_status/estadisticas_departamentos` actualizado incluso si la
+ * sincronización fue ejecutada por el runner externo de GitHub Actions.
+ */
+exports.syncDepartmentStatsOnStatusUpdate = onDocumentWritten(
+    {
+        document: "system_status/sync_pnp",
+        memory: "512MiB",
+        timeoutSeconds: 120,
+    },
+    async () => {
+        try {
+            await computeAndPublishDepartmentStats();
+        } catch (err) {
+            console.warn("⚠️ Error en trigger de estadísticas departamentales:", err.message);
         }
     },
 );

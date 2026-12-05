@@ -64,6 +64,12 @@ class AppAssets {
   static const String thumbPistasComunidad = 'assets/images/thumbnails/thumb_pistas_comunidad.png';
 
   // ===========================================================================
+  // 6.5 DATOS VECTORIALES Y ESTADÍSTICAS DEL MAPA DEL PERÚ (25 JURISDICCIONES)
+  // ===========================================================================
+  static const String peruPuzzleJson = 'assets/data/peru_departamentos_puzzle.json';
+  static const String peruStatsSeedJson = 'assets/data/peru_departamentos_stats_seed.json';
+
+  // ===========================================================================
   // 7. COMPONENTES WIDGET HELPER PARA PANTALLAS
   // ===========================================================================
 

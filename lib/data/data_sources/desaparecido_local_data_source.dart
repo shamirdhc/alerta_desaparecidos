@@ -360,6 +360,35 @@ class DesaparecidoLocalDataSource {
     return null;
   }
 
+  /// Consolida estadísticas por departamento directamente desde SQLite en 1 sola lectura
+  Future<List<Map<String, dynamic>>> getDepartmentRawAggregates({
+    required int year,
+  }) async {
+    if (kIsWeb) return const [];
+    final db = await database;
+    if (db == null) return const [];
+    final yearStartMs = DateTime(year, 1, 1).millisecondsSinceEpoch;
+    final weekCutoffMs =
+        DateTime.now().subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    return await db.rawQuery(
+      '''
+      SELECT
+        UPPER(TRIM(COALESCE(departamento, ''))) AS dep,
+        SUM(CASE WHEN LOWER(COALESCE(estado, 'activo')) != 'encontrado' THEN 1 ELSE 0 END) AS activos,
+        SUM(CASE WHEN LOWER(COALESCE(estado, 'activo')) = 'encontrado'
+                  AND COALESCE(fecha_encontrado, fecha_actualizacion, fecha_desaparicion, 0) >= ?
+                 THEN 1 ELSE 0 END) AS ubicados_anio,
+        SUM(CASE WHEN LOWER(COALESCE(estado, 'activo')) = 'encontrado' THEN 1 ELSE 0 END) AS ubicados_total,
+        SUM(CASE WHEN LOWER(COALESCE(estado, 'activo')) != 'encontrado'
+                  AND fecha_desaparicion >= ?
+                 THEN 1 ELSE 0 END) AS nuevos_7d
+      FROM $tableName
+      GROUP BY UPPER(TRIM(COALESCE(departamento, '')))
+      ''',
+      [yearStartMs, weekCutoffMs],
+    );
+  }
+
   /// Guarda la marca de tiempo de sincronización exitosa
   Future<void> setLastSyncTime(DateTime time) async {
     final prefs = await SharedPreferences.getInstance();
