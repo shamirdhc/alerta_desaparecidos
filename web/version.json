@@ -1,27 +1,27 @@
 {
-  "version": "1.1.10",
-  "build_number": 20,
+  "version": "1.1.11",
+  "build_number": 21,
   "min_supported_version": 1,
-  "title": "Actualización Alerta Desaparecidos v1.1.10",
-  "release_notes": "• Nuevo Mapa Interactivo 3D del Perú tipo rompecabezas (24 departamentos + Callao) con ComboBox y leyenda en vivo.\n• Resaltado automático de tu departamento con cifras de desaparecidos activos, ubicados en 2026 y alertas AMBER.\n• Mejoras de seguridad, rendimiento optimizado para gama baja y estabilidad general.",
+  "title": "Actualización Alerta Desaparecidos v1.1.11",
+  "release_notes": "• Marcador circular rojo de alto contraste en el centro de cada departamento con Alerta AMBER D.L. 1428 activa.\n• Respaldo persistente de estadísticas departamentales y Mapa Interactivo 3D del Perú (24 departamentos + Callao).",
   "apk_url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_oficial.apk",
   "force_update": false,
-  "sha256": "d404c0d561b6d723e741be4220b25e084b4149f3fc1912452850009bd6cd8afd",
+  "sha256": "4f0fc2a4ae0b3e369193ddf459ce382046fd0458186cfd8e8462285cd81e4206",
   "abi_artifacts": {
     "arm64-v8a": {
       "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_arm64-v8a.apk",
-      "sha256": "89b3a63b25b360d04505ec589d04782eb3aa488c3bda6774da45182e2cde7964",
-      "size_bytes": 46273181
+      "sha256": "c777ac9813286d7ba10c1684eb8aa223ca8795cc03cbc4ca2b3ca98ca146315c",
+      "size_bytes": 46273248
     },
     "armeabi-v7a": {
       "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_armeabi-v7a.apk",
-      "sha256": "9b16cb9f044395fd905484888dbf7d5a4e1e73048cf936ab4a8823fed058012e",
-      "size_bytes": 42958521
+      "sha256": "4cdb39253ad74c05d85145f90071feddd850ecb2952e149f77b4f3845d6b7cff",
+      "size_bytes": 42958593
     },
     "x86_64": {
       "url": "https://storage.googleapis.com/alerta-desaparecidos-pnp.firebasestorage.app/apks/alerta_desaparecidos_x86_64.apk",
-      "sha256": "dbe34292a4b9c7392d2488280f94b9de2c6f0da7704da5191cb9ddd38d2750ce",
-      "size_bytes": 47711226
+      "sha256": "2854ccffec6aedaf3f8400f4d610fc241aabfd8979411cf28d998c974ccb079b",
+      "size_bytes": 47711297
     }
   }
 }

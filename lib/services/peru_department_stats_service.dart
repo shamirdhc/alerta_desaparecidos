@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -369,6 +370,119 @@ class PeruDepartmentStatsService {
       fechaHora: fechaHora,
       explicitNacional: rawNat,
     );
+  }
+
+  static const String _cachePrefKey = 'peru_dept_stats_cache_v1';
+
+  /// Conserva conteos AMBER conocidos cuando el snapshot proviene únicamente de SQLite local
+  static PeruStatsSnapshot mergeAmberFromBaseline(
+    PeruStatsSnapshot base,
+    PeruStatsSnapshot? baseline,
+  ) {
+    if (baseline == null || baseline.nacional.amberActivos <= 0) {
+      return base;
+    }
+    final mergedDepts = <String, DepartmentCaseStats>{};
+    int totalAmber = 0;
+    base.departamentos.forEach((key, st) {
+      final amber = st.amberActivos > 0
+          ? st.amberActivos
+          : (baseline.departamentos[key]?.amberActivos ?? 0);
+      totalAmber += amber;
+      mergedDepts[key] = DepartmentCaseStats(
+        key: st.key,
+        label: st.label,
+        activos: st.activos,
+        ubicadosAnio: st.ubicadosAnio,
+        ubicadosTotal: st.ubicadosTotal,
+        amberActivos: amber,
+        nuevos7d: st.nuevos7d,
+      );
+    });
+    return PeruStatsSnapshot(
+      anioActual: base.anioActual,
+      source: base.source,
+      fechaHora: base.fechaHora ?? baseline.fechaHora,
+      nacional: DepartmentCaseStats(
+        key: base.nacional.key,
+        label: base.nacional.label,
+        activos: base.nacional.activos,
+        ubicadosAnio: base.nacional.ubicadosAnio,
+        ubicadosTotal: base.nacional.ubicadosTotal,
+        amberActivos: totalAmber > 0 ? totalAmber : baseline.nacional.amberActivos,
+        nuevos7d: base.nacional.nuevos7d,
+      ),
+      departamentos: mergedDepts,
+    );
+  }
+
+  /// Guarda el último snapshot consolidado de Firestore en SharedPreferences (offline)
+  static Future<void> saveCachedFirestoreStats(Map<String, dynamic> data) async {
+    try {
+      final sanitized = <String, dynamic>{
+        'anio_actual': data['anio_actual'],
+        'fecha_hora': data['fecha_hora'],
+        'source': 'cached_firestore',
+        'nacional': data['nacional'],
+        'departamentos': data['departamentos'],
+      };
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cachePrefKey, jsonEncode(sanitized));
+    } catch (_) {}
+  }
+
+  /// Carga el último snapshot de Firestore cacheado localmente
+  static Future<PeruStatsSnapshot?> loadCachedFirestoreStats() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachePrefKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return fromFirestoreMap(decoded, fallbackSource: 'cached_firestore');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Combina caché persistido de Firestore, SQLite local y semilla base sin perder alertas AMBER
+  static Future<PeruStatsSnapshot> loadBestInstantBaseline(
+    DesaparecidoLocalDataSource localSource,
+  ) async {
+    final seedFuture = loadSeedBaseline();
+    final cachedFuture = loadCachedFirestoreStats();
+    final localFuture = loadLocalSqliteStats(localSource);
+
+    final cached = await cachedFuture;
+    final seed = await seedFuture;
+    if (cached != null && cached.nacional.activos > 0) {
+      return cached;
+    }
+
+    final localStats = await localFuture;
+    if (localStats != null) {
+      return mergeAmberFromBaseline(localStats, seed);
+    }
+    return seed;
+  }
+
+  /// Suscripción en vivo a `system_status/estadisticas_departamentos` con persistencia offline
+  static StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>
+      listenDepartmentStats(void Function(PeruStatsSnapshot snapshot) onData) {
+    return FirebaseFirestore.instance
+        .collection('system_status')
+        .doc('estadisticas_departamentos')
+        .snapshots()
+        .listen(
+          (snap) {
+            final data = snap.data();
+            if (data != null) {
+              unawaited(saveCachedFirestoreStats(data));
+              onData(fromFirestoreMap(data));
+            }
+          },
+          onError: (_) {},
+        );
   }
 
   /// Combina un snapshot base (ej. AMBER o totales) si el stream global `sync_pnp` aporta totales más recientes

@@ -159,13 +159,9 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
   }
 
   Future<void> _initPuzzleStatsAndRegion() async {
-    // 1. Resolver departamento del usuario (Sesión -> GPS silencioso -> Perfil -> Lima)
     final regionFuture =
         PeruDepartmentStatsService.resolveDefaultUserDepartment();
-    // 2. Semilla inmediata para evitar tarjetas en 0 durante el arranque
-    final seedFuture = PeruDepartmentStatsService.loadSeedBaseline();
-    // 3. Consulta SQLite local rápida en Android/iOS
-    final localFuture = PeruDepartmentStatsService.loadLocalSqliteStats(
+    final instantFuture = PeruDepartmentStatsService.loadBestInstantBaseline(
       DesaparecidoLocalDataSource(),
     );
 
@@ -182,42 +178,24 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen>
       });
     }
 
-    final localStats = await localFuture;
-    final seedStats = await seedFuture;
+    final instantStats = await instantFuture;
     if (mounted && _deptStatsSnapshot.source == 'empty') {
       setState(() {
-        _deptStatsSnapshot = localStats ?? seedStats;
-      });
-    } else if (mounted &&
-        localStats != null &&
-        _deptStatsSnapshot.source == 'seed_baseline') {
-      setState(() {
-        _deptStatsSnapshot = localStats;
+        _deptStatsSnapshot = instantStats;
       });
     }
 
-    // 4. Asegurar auth antes de suscribirse a `system_status` para evitar errores iniciales de permisos
+    // Asegurar auth antes de suscribirse a `system_status` para evitar errores iniciales de permisos
     final authUser = await SessionService.ensureFirebaseAuth();
     if (!mounted || authUser == null) return;
 
     try {
       _deptStatsSub?.cancel();
-      _deptStatsSub = FirebaseFirestore.instance
-          .collection('system_status')
-          .doc('estadisticas_departamentos')
-          .snapshots()
-          .listen(
-            (snap) {
-              final data = snap.data();
-              if (data != null && mounted) {
-                setState(() {
-                  _deptStatsSnapshot =
-                      PeruDepartmentStatsService.fromFirestoreMap(data);
-                });
-              }
-            },
-            onError: (_) {},
-          );
+      _deptStatsSub = PeruDepartmentStatsService.listenDepartmentStats((snap) {
+        if (mounted) {
+          setState(() => _deptStatsSnapshot = snap);
+        }
+      });
 
       _syncStatusSub?.cancel();
       _syncStatusSub = FirebaseFirestore.instance

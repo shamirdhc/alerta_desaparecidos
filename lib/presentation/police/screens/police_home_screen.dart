@@ -127,8 +127,7 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
   }
 
   Future<void> _initPolicePuzzleStats() async {
-    final seedFuture = PeruDepartmentStatsService.loadSeedBaseline();
-    final localFuture = PeruDepartmentStatsService.loadLocalSqliteStats(
+    final instantFuture = PeruDepartmentStatsService.loadBestInstantBaseline(
       DesaparecidoLocalDataSource(),
     );
 
@@ -151,17 +150,10 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
       });
     }
 
-    final localStats = await localFuture;
-    final seedStats = await seedFuture;
+    final instantStats = await instantFuture;
     if (mounted && _deptStatsSnapshot.source == 'empty') {
       setState(() {
-        _deptStatsSnapshot = localStats ?? seedStats;
-      });
-    } else if (mounted &&
-        localStats != null &&
-        _deptStatsSnapshot.source == 'seed_baseline') {
-      setState(() {
-        _deptStatsSnapshot = localStats;
+        _deptStatsSnapshot = instantStats;
       });
     }
 
@@ -170,22 +162,11 @@ class _PoliceHomeScreenState extends State<PoliceHomeScreen>
 
     try {
       _deptStatsSub?.cancel();
-      _deptStatsSub = FirebaseFirestore.instance
-          .collection('system_status')
-          .doc('estadisticas_departamentos')
-          .snapshots()
-          .listen(
-            (snap) {
-              final data = snap.data();
-              if (data != null && mounted) {
-                setState(() {
-                  _deptStatsSnapshot =
-                      PeruDepartmentStatsService.fromFirestoreMap(data);
-                });
-              }
-            },
-            onError: (_) {},
-          );
+      _deptStatsSub = PeruDepartmentStatsService.listenDepartmentStats((snap) {
+        if (mounted) {
+          setState(() => _deptStatsSnapshot = snap);
+        }
+      });
 
       _syncStatusSub?.cancel();
       _syncStatusSub = FirebaseFirestore.instance

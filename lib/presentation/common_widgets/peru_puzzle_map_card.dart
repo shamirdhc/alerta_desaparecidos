@@ -646,13 +646,18 @@ class _PeruPuzzleMapSectionState extends State<PeruPuzzleMapSection>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 6,
-                          height: 6,
+                          width: callaoStats.amberActivos > 0 ? 8 : 6,
+                          height: callaoStats.amberActivos > 0 ? 8 : 6,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isCallaoSelected
-                                ? AppColors.primaryColor
-                                : AppColors.kpiSteelBlue,
+                            color: callaoStats.amberActivos > 0
+                                ? AppColors.errorColor
+                                : (isCallaoSelected
+                                      ? AppColors.primaryColor
+                                      : AppColors.kpiSteelBlue),
+                            border: callaoStats.amberActivos > 0
+                                ? Border.all(color: Colors.white, width: 1.2)
+                                : null,
                           ),
                         ),
                         const SizedBox(width: 5),
@@ -1255,18 +1260,13 @@ class _PeruPuzzle3DPainter extends CustomPainter {
         );
       }
 
-      // Discreto punto carmesí en el centroide si hay Alerta AMBER activa
+      // Marcador circular carmesí claro en el centro si hay Alerta AMBER activa
       if (stats.amberActivos > 0) {
         final c = transform.mapPoint(piece.center);
-        canvas.drawCircle(
+        _drawAmberCenterMarker(
+          canvas,
           Offset(c.dx, c.dy + hoverLift),
-          4.2,
-          Paint()..color = Colors.white,
-        );
-        canvas.drawCircle(
-          Offset(c.dx, c.dy + hoverLift),
-          2.8,
-          Paint()..color = AppColors.errorColor,
+          selected: false,
         );
       }
     }
@@ -1369,20 +1369,52 @@ class _PeruPuzzle3DPainter extends CustomPainter {
       // Marcador sobre el centroide de la pieza seleccionada
       final centerCanvas = transform.mapPoint(selectedPiece.center);
       final elevatedCenter = Offset(centerCanvas.dx, centerCanvas.dy + elevateY);
-      canvas.drawCircle(
-        elevatedCenter,
-        5.5,
-        Paint()..color = AppColors.primaryColor,
-      );
-      canvas.drawCircle(
-        elevatedCenter,
-        3.0,
-        Paint()
-          ..color = selectedStats.amberActivos > 0
-              ? AppColors.errorColor
-              : AppColors.goldLight,
-      );
+      if (selectedStats.amberActivos > 0) {
+        _drawAmberCenterMarker(canvas, elevatedCenter, selected: true);
+      } else {
+        canvas.drawCircle(
+          elevatedCenter,
+          5.5,
+          Paint()..color = AppColors.primaryColor,
+        );
+        canvas.drawCircle(
+          elevatedCenter,
+          3.0,
+          Paint()..color = AppColors.goldLight,
+        );
+      }
     }
+  }
+
+  void _drawAmberCenterMarker(
+    Canvas canvas,
+    Offset center, {
+    required bool selected,
+  }) {
+    final haloRadius = selected ? 9.5 : 8.2;
+    final ringRadius = selected ? 6.4 : 5.6;
+    final dotRadius = selected ? 4.8 : 4.2;
+
+    canvas.drawCircle(
+      center,
+      haloRadius,
+      Paint()..color = AppColors.errorColor.withValues(alpha: 0.28),
+    );
+    canvas.drawCircle(
+      center,
+      ringRadius,
+      Paint()..color = isDark ? AppColors.surfaceDark : Colors.white,
+    );
+    canvas.drawCircle(
+      center,
+      dotRadius,
+      Paint()..color = AppColors.errorColor,
+    );
+    canvas.drawCircle(
+      center,
+      1.5,
+      Paint()..color = Colors.white,
+    );
   }
 
   Path _buildScaledPath(

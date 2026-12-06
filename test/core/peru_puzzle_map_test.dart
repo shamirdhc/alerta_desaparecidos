@@ -21,6 +21,13 @@ void main() {
       expect(seed.departamentos.length, equals(25));
       expect(seed.nacional.activos, greaterThan(0));
       expect(seed.nacional.ubicadosAnio, greaterThan(0));
+      expect(seed.nacional.amberActivos, greaterThan(0));
+
+      final merged = PeruDepartmentStatsService.mergeAmberFromBaseline(
+        PeruDepartmentStatsService.emptySnapshot(),
+        seed,
+      );
+      expect(merged.nacional.amberActivos, equals(seed.nacional.amberActivos));
 
       expect(
         PeruDepartmentStatsService.normalizeToCanonical('PROVINCIA CONSTITUCIONAL DEL CALLAO'),
